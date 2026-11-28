@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-28T04:38:35Z",
+ "generated": "2026-11-28T20:19:19Z",
  "legacy": false,
  "cmangos": {
   "path": "Full_DB/ClassicDB_1_12_1_z2815.sql.gz",
@@ -22,7 +22,7 @@
  "config_sha256": "65965b3b37551090949e58a71f0d36e48ac3d0f03134e5b15e56832358d2586b",
  "output": {
   "path": "SourceData.lua",
-  "bytes": 698727
+  "bytes": 714909
  },
  "counts": {
   "items": 149,

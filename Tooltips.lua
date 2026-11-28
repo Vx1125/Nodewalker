@@ -211,6 +211,12 @@ local function skinIndex()
       skinOf[t[i]] = l
     end
   end
+  -- dungeon, raid and city creatures (no farming source, so not in items): tooltips only
+  for npc, t in pairs(S and S.tipskin or {}) do
+    local l = skinOf[npc] or {}
+    for i = 4, #t, 4 do l[#l + 1] = { t[i], t[i + 1], t[i + 2], t[i + 3] } end
+    skinOf[npc] = l
+  end
   for _, l in pairs(skinOf) do table.sort(l, function(a, b) return a[2] > b[2] end) end
   return skinOf
 end
@@ -236,7 +242,7 @@ function TT.Skinning(tip, unit)
   -- no entry, or Classic doesn't say it's skinnable: say nothing (missing data isn't "not skinnable")
   if not list and not (u and u[8]) then return end
   local lvl = UnitLevel(unit)
-  if not readable(lvl) or not lvl or lvl <= 0 then lvl = u and u[3] end
+  if not readable(lvl) or not lvl or lvl <= 0 then lvl = (u and u[3]) or (S and S.tipskin and S.tipskin[npc] and S.tipskin[npc][3]) end
   local req = NW.Hunt and NW.Hunt.SkinReq(lvl)
   local have = NW.ProfSkill and NW.ProfSkill("skinning")
   tip:AddLine(" ")

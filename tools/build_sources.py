@@ -362,6 +362,10 @@ class Build:
                                'herb/mine/salvage creature or critter (flags %d, type %d)' % (r[CT_TFLAGS] or 0, r[CT_TYPE]))
         pl = self.placement(npc)
         if pl['n'] == 0:
+            # no open-world spawn (dungeon, raid, city, unused): no farming source, but its skinning
+            # still shows on the creature's tooltip (S.tipskin)
+            if method == 'skin':
+                self.tipskin[npc].append((item, chance, qmin, qmax))
             why = []
             if pl['battleground']:
                 why.append('battleground x%d' % pl['battleground'])
@@ -552,6 +556,7 @@ class Build:
         self.ref_tables = collections.defaultdict(list)
         for r in self.cm['reference_loot_template']:
             self.ref_tables[r[LT_ENTRY]].append(r)
+        self.tipskin = collections.defaultdict(list)
         self.skin_sources()
         self.loot_sources()
         if not self.legacy:
@@ -572,6 +577,11 @@ class Build:
             name = self.pf['unit_names'].get(npc) or r[CT_NAME]
             self.units[npc] = (name, r[CT_MINLVL], r[CT_MAXLVL], r[CT_TYPE], r[CT_RANK], pfu.get('fac') or '',
                                self.placement(npc)['respawn'], really_skinned(r))
+        self.tipunits = {}
+        for npc in sorted(self.tipskin):
+            r = self.ct[npc]
+            name = self.pf['unit_names'].get(npc) or r[CT_NAME]
+            self.tipunits[npc] = (name, r[CT_MINLVL], r[CT_MAXLVL])
         objs = set()
         for d in self.kept.values():
             objs.update(s[0] for s in d['obj'])
@@ -637,6 +647,16 @@ def write_lua(b, path, manifest):
     for npc, u in b.units.items():
         L.append('[%d]={%s,%s,%s,%s,%s,%s,%s,%s},' % (npc, luastr(u[0]), num(u[1]), num(u[2]), num(u[3]), num(u[4]),
                                                     luastr(u[5]), num(u[6]), num(u[7])))
+    L.append('}')
+    L.append('-- skinning of creatures with no open-world spawn (dungeons, raids, cities): tooltips only,')
+    L.append('-- never a farming source. [npc] = { name, minLevel, maxLevel, item, chance %, min, max, ... }')
+    L.append('S.tipskin = {')
+    for npc, rows in sorted(b.tipskin.items()):
+        u = b.tipunits[npc]
+        cells = ['%s,%s,%s' % (luastr(u[0]), num(u[1]), num(u[2]))]
+        for item, chance, qmin, qmax in sorted(rows, key=lambda r: (-r[1], r[0])):
+            cells.append('%d,%s,%d,%d' % (item, num(round(chance, 4)), qmin, qmax))
+        L.append('[%d]={%s},' % (npc, ','.join(cells)))
     L.append('}')
     L.append('-- [npc] = { zone index, "points", ... }')
     L.append('S.spawns = {')
