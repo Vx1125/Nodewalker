@@ -73,24 +73,26 @@ local fresh = {}
 local durs = {} -- [spell ID] = full duration, when the client gives it
 local byOther = {} -- [spell ID] = true when someone else cast it on you (never a consumable's)
 local srcOf = {}   -- this reading: [spell ID] = caster unit, or false for none named
+local named, freshNamed = {}, {} -- [aura name] = expiration, kept like auras
 local function readAuras()
   wipe(fresh)
   local hidden = false
   wipe(srcOf)
+  wipe(freshNamed)
   local modern = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
   for i = 1, 40 do
-    local sid, exp, dur, done, hid, src
+    local sid, exp, dur, done, hid, src, nm
     if modern then
       local ok, d = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
       if not ok then hid = true
       elseif not d then done = true
       else
-        local ok2, a, b, c, e = pcall(function() return d.spellId, d.expirationTime, d.duration, d.sourceUnit end)
-        if ok2 then sid, exp, dur, src = a, b, c, e else hid = true end
+        local ok2, a, b, c, e, f = pcall(function() return d.spellId, d.expirationTime, d.duration, d.sourceUnit, d.name end)
+        if ok2 then sid, exp, dur, src, nm = a, b, c, e, f else hid = true end
       end
     elseif UnitBuff then
       local ok, n, _, _, _, du, e, so, _, _, id = pcall(UnitBuff, "player", i)
-      if not ok then hid = true elseif not n then done = true else sid, exp, dur, src = id, e, du, so end
+      if not ok then hid = true elseif not n then done = true else sid, exp, dur, src, nm = id, e, du, so, n end
     else
       done = true
     end
@@ -98,6 +100,7 @@ local function readAuras()
     if hid or not R(sid) then hidden = true
     else
       fresh[sid] = (R(exp) and type(exp) == "number") and exp or 0
+      if R(nm) and type(nm) == "string" then freshNamed[nm] = fresh[sid] end
       if R(dur) and type(dur) == "number" and dur > 0 then durs[sid] = dur end
       -- a buff another player (or creature) put on you; one with no caster isn't counted
       if R(src) then srcOf[sid] = src
@@ -121,7 +124,10 @@ local function readAuras()
   hiddenNow = hidden
   if hidden then
     for k, v in pairs(fresh) do auras[k] = v end
+    for k, v in pairs(freshNamed) do named[k] = v end
   else
+    wipe(named)
+    for k, v in pairs(freshNamed) do named[k] = v end
     wipe(auras)
     for k, v in pairs(fresh) do auras[k] = v end
     for k in pairs(durs) do if not fresh[k] then durs[k] = nil end end
@@ -250,8 +256,40 @@ local function rebuildTracked(rebuildConsumes)
 end
 T.tracked = tracked
 
+-- Consumables a class buff replaces: with the class buff on you, the item isn't missing.
+-- [item] = spell IDs of the class buff (any rank; matched by the client's own name for them).
+--   Elixir of Greater Intellect: doesn't stack with Arcane Intellect or Arcane Brilliance in
+--   WoW Forever (seen in game, 2026-11-28). Classic IDs: Arcane Intellect ranks 1-5, Brilliance.
+local COVERED = {
+  [9179] = { 1459, 1460, 1461, 10156, 10157, 23028 },
+}
+local coverNames = {} -- [item] = { names } once the client has given them
+local function spellName(id)
+  if C_Spell and C_Spell.GetSpellName then local ok, n = pcall(C_Spell.GetSpellName, id) if ok and R(n) then return n end end
+  if GetSpellInfo then local ok, n = pcall(GetSpellInfo, id) if ok and R(n) then return n end end
+end
+-- the class buff on you that covers this item, or nil
+local function coveredBy(id)
+  local ids = COVERED[id]
+  if not ids then return nil end
+  local names = coverNames[id]
+  if not names then
+    names = {}
+    for _, sid in ipairs(ids) do
+      if auras[sid] then return spellName(sid) or "class buff", auras[sid] end
+      local n = spellName(sid)
+      if n then names[n] = true end
+    end
+    if next(names) then coverNames[id] = names end
+  end
+  for _, sid in ipairs(ids) do if auras[sid] then return spellName(sid) or "class buff", auras[sid] end end
+  for n in pairs(names) do if named[n] then return n, named[n] end end
+end
+T.coveredBy = coveredBy
+
 -- states: on, expiring, missing, out (missing, none in your bags), unknown; use: ready, cd, none
 local function buffState(x)
+  x.cover = nil
   local sn = seen()
   local cands = x.alts or { x.id }
   local best, bestExp, knownAny, bestAura = nil, nil, false, nil
@@ -274,6 +312,9 @@ local function buffState(x)
     if bestExp > 0 and bestExp <= now() then best = nil -- ran out (counted down through combat)
     else x.dur = bestAura and durs[bestAura] return "on", best, bestExp end
   end
+  -- a class buff that replaces it is on you: not missing
+  local cover, cexp = coveredBy(x.id)
+  if cover and not (cexp > 0 and cexp <= now()) then x.cover = cover return "on", nil, cexp end
   -- not seen on you: missing only when Nodewalker knows what it looks like
   if not knownAny then return "unknown" end
   local miss = bagCount(x.id) > 0 and "missing" or "out"
@@ -323,7 +364,7 @@ local function evaluate()
       local state, by, exp
       if x.kind == "weapon" then state, by, exp = weaponState(x) else state, by, exp = buffState(x) end
       x.by, x.exp = by, (exp and exp > 0) and exp or nil
-      if state == "on" and x.exp and x.exp - t <= warn then state = "expiring" end
+      if state == "on" and x.exp and not x.cover and x.exp - t <= warn then state = "expiring" end
       x.prev, x.last, x.state = x.state, (state == "expiring" and "on" or state), state
     end
   end
@@ -430,6 +471,7 @@ local function iconTip(self)
     line = x.state == "cd" and ("Cooldown: " .. fmtTime(x.cdStart + x.cdDur - now())) or (x.state == "none" and "None in your bags" or "Ready")
   elseif x.state == "on" or x.state == "expiring" then
     line = x.exp and ("On you: " .. fmtTime(x.exp - now()) .. " left") or "On you"
+    if x.cover then line = x.cover .. (x.exp and (": " .. fmtTime(x.exp - now()) .. " left") or "") .. "\nDoesn't stack with it" end
     if x.by and x.by ~= x.id then line = line .. "\nCovers " .. itemName(x.id) end
     if not x.by and x.kind == "weapon" then line = line .. "\nA weapon enchant Nodewalker hasn't seen applied" end
   elseif x.state == "missing" then line = "Not on you"
