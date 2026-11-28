@@ -957,9 +957,10 @@ infoLine(1, "LibDBIcon", function()
 end, "A library other add-ons may load. When one does, Nodewalker's minimap button goes through it; otherwise it draws its own.")
 local gmBtn = UI.Button(page, "Import GatherMate2", 170, function()
   if not _G.GatherMate2 then return end
-  NW.ImportGatherMate2()
-  if NW.RefreshPlanner then NW.RefreshPlanner() end
-  refreshAll()
+  NW.ImportGatherMate2(function()
+    if NW.RefreshPlanner then NW.RefreshPlanner() end
+    refreshAll()
+  end)
 end, 24)
 if gmBtn.SetMotionScriptsWhileDisabled then gmBtn:SetMotionScriptsWhileDisabled(true) end
 place(1, gmBtn, 30, 2)

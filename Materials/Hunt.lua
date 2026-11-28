@@ -139,11 +139,16 @@ local function scaleOf(S)
   return scale, #tostring(scale - 1)
 end
 
+local byte = string.byte
 local function decode(S, str, fn)
   local scale, d = scaleOf(S)
   local f = 100 / scale
+  -- digits read as bytes (no substring per number: the big materials have thousands of points)
   for i = 1, #str, 2 * d do
-    fn((tonumber(str:sub(i, i + d - 1)) + 0.5) * f, (tonumber(str:sub(i + d, i + 2 * d - 1)) + 0.5) * f)
+    local x, y = 0, 0
+    for k = i, i + d - 1 do x = x * 10 + byte(str, k) - 48 end
+    for k = i + d, i + 2 * d - 1 do y = y * 10 + byte(str, k) - 48 end
+    fn((x + 0.5) * f, (y + 0.5) * f)
   end
 end
 
@@ -208,11 +213,27 @@ local function clusterZone(z, mapID)
   table.sort(bins, function(a, b) return a.w > b.w end)
   local w, h = NW.MapSize(mapID or 0)
   local grounds = {}
+  -- bins by position, so a seed looks only at its neighbours (taken in weight order as before)
+  local rank, at = {}, {}
+  for i, b in ipairs(bins) do
+    rank[b] = i
+    local k = b.bx * 1000 + b.by
+    at[k] = at[k] or {}
+    at[k][#at[k] + 1] = b
+  end
+  local function byRank(a, b) return rank[a] < rank[b] end
   for _, seed in ipairs(bins) do
     if not seed.g then
       local g = { w = 0, n = 0, sx = 0, sy = 0, npcs = {}, cells = {} }
-      for _, b in ipairs(bins) do
-        if not b.g and math.abs(b.bx - seed.bx) <= JOIN and math.abs(b.by - seed.by) <= JOIN then
+      local cand = {}
+      for bx = seed.bx - JOIN, seed.bx + JOIN do
+        for by = seed.by - JOIN, seed.by + JOIN do
+          for _, b in ipairs(at[bx * 1000 + by] or {}) do if not b.g then cand[#cand + 1] = b end end
+        end
+      end
+      table.sort(cand, byRank)
+      for _, b in ipairs(cand) do
+        do
           b.g = g
           g.w, g.n, g.sx, g.sy = g.w + b.w, g.n + b.n, g.sx + b.sx, g.sy + b.sy
           for npc, n in pairs(b.npcs) do g.npcs[npc] = (g.npcs[npc] or 0) + n end

@@ -1148,12 +1148,20 @@ function NW.BuildPlan(key, from, to)
     offI[i] = NW.NO_LEVEL[r.name] or (trainerI[i] and not knownI[i] and NW.NotAtTrainer(key, r)) or false
     favI[i] = (not knownI[i] and NW.FavorBlocked and NW.FavorBlocked(r)) or false
   end
+  -- only recipes you could use at this point and that still give skill-ups can be
+  -- picked: the list (in recipe order) changes only where one comes in or goes grey
+  local bound, active = {}, {}
+  for i, r in ipairs(recipes) do bound[reqI[i]] = true bound[r.grey] = true end
   -- pick the cheapest recipe for each skill point
   local pick = {}
   local gaps = 0
   local costAt = {} -- [sk][i] = cost per point of every recipe that could do it
   local stickyI, stickyC, stickyNeeds
   for sk = from, to - 1 do
+    if sk == from or bound[sk] then
+      active = {}
+      for i, r in ipairs(recipes) do if reqI[i] <= sk and sk < r.grey then active[#active + 1] = i end end
+    end
     local best, bestCost, bestNeeds
     local here, here2 = {}, {} -- here2: recipes to buy weighed beside a trainer pick
     costAt[sk] = here
@@ -1161,8 +1169,9 @@ function NW.BuildPlan(key, from, to)
     -- likely to give a point (under half a chance), not only once it's grey
     local knownP = 0
     if strategy == "known" then
-      for i, r in ipairs(recipes) do
-        if (knownI[i] or r.src == "rank") and reqI[i] <= sk and not NW.NO_LEVEL[r.name] then
+      for _, i in ipairs(active) do
+        local r = recipes[i]
+        if (knownI[i] or r.src == "rank") and not NW.NO_LEVEL[r.name] then
           knownP = math.max(knownP, NW.SkillUpChance(r, sk))
         end
       end
@@ -1177,7 +1186,8 @@ function NW.BuildPlan(key, from, to)
     local b2, b2C -- the best recipe to buy, weighed in pass 1
     for pass = 1, 3 do
       local floor = pass < 3 and 0.25 or 0
-      for i, r in ipairs(recipes) do
+      for _, i in ipairs(active) do
+        local r = recipes[i]
         local trainer = trainerI[i]
         local avail = trainer or knownI[i]
         -- Known recipes: what you know first, the trainer's only where nothing you know works; never a bought one

@@ -346,6 +346,14 @@ local function makeGrid(mapID)
   end
 end
 
+-- the import runs a little each frame: the data pack holds tens of thousands of
+-- spots, and reading them in one go ran past the game's script time limit
+local importing, importSteps = false, 0
+local function importPause()
+  importSteps = importSteps + 1
+  if importing and importSteps >= 400 then importSteps = 0 coroutine.yield() end
+end
+
 local function importTable(GM, gmType, kind, db, stats)
   if type(db) ~= "table" then return end
   for mapID, coords in pairs(db) do
@@ -358,6 +366,7 @@ local function importTable(GM, gmType, kind, db, stats)
           local x = math.floor(coord / 1000000) / 10000
           local y = math.floor((coord % 1000000) / 100) / 10000
           stats.seen = stats.seen + 1
+          importPause()
           if x > 0 and y > 0 and isFree(x, y, kind) then
             local name
             if GM and GM.GetNameForNode then
@@ -373,12 +382,41 @@ local function importTable(GM, gmType, kind, db, stats)
   end
 end
 
-function NW.ImportGatherMate2()
+local importRunner, importJob
+-- done() runs once the import has finished (it takes a few seconds with the data pack)
+function NW.ImportGatherMate2(done)
   local GM = _G.GatherMate2
   if not GM then
     NW.Print("GatherMate2 isn't loaded, so there is nothing to import. Turn it on for one login, run /nw import, then you can turn it off.")
     return
   end
+  if importJob then return end
+  importJob = { co = coroutine.create(function() NW.ImportGatherMate2Now(GM) end), done = done }
+  if not importRunner then
+    importRunner = CreateFrame("Frame")
+    importRunner:SetScript("OnUpdate", function(self)
+      local job = importJob
+      if not job then self:Hide() return end
+      local started = debugprofilestop and debugprofilestop() or 0
+      repeat
+        importing, importSteps = true, 0
+        local ok, err = coroutine.resume(job.co)
+        importing = false
+        if not ok then NW.Print("import error: " .. tostring(err)) end
+        if not ok or coroutine.status(job.co) == "dead" then
+          importJob = nil
+          self:Hide()
+          if job.done then job.done() end
+          return
+        end
+      until not debugprofilestop or debugprofilestop() - started > 10
+    end)
+  end
+  importRunner:Show()
+  NW.Print("Importing GatherMate2 spots...")
+end
+
+function NW.ImportGatherMate2Now(GM)
 
   -- 1. Your own GatherMate2 nodes
   local mine = { seen = 0, added = 0, src = "gm2" }
@@ -476,8 +514,9 @@ local function buildPrompt()
   f.status:SetWidth(480)
   f.status:SetSpacing(3)
   f.import = UI.Button(box, "Import now", 150, function()
-    NW.ImportGatherMate2()
-    if knownNodes() >= FEW_NODES then f:Hide() else f:Refresh() end
+    NW.ImportGatherMate2(function()
+      if knownNodes() >= FEW_NODES then f:Hide() else f:Refresh() end
+    end)
   end, 26, "primary")
   f.import:SetPoint("BOTTOMLEFT", 20, 18)
   local later = UI.Button(box, "Not now", 110, function() promptSkip = true f:Hide() end, 26)

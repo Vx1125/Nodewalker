@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Faster leveling plans, Material Finder hunting grounds and route building in big zones; the GatherMate2 import runs over a few seconds instead of at once (fixes "script ran too long").
 - Skinning tooltips for dungeon, raid and city creatures too, except Blackwing Lair, Zul'Gurub and Ahn'Qiraj (Classic data; not added as farming sources).
 
 ## 1.5.0

@@ -40,11 +40,18 @@ local function cover(points, S, boxes)
     end
     near[i], gain[i] = list, #list
   end
+  -- the node that covers the most still uncovered nodes (the first one on a tie), found
+  -- level by level: gains only fall, so while a level is the highest nothing joins it
+  -- and its first node only moves forward (a scan of every node per stop was slow in
+  -- zones with thousands of known spots)
+  local cnt, L, cursor = {}, 0, 1
+  for i = 1, n do local g = gain[i] cnt[g] = (cnt[g] or 0) + 1 if g > L then L = g end end
   local covered, left, stops = {}, n, {}
   while left > 0 do
-    local best, bestGain = nil, 0
-    for i = 1, n do if gain[i] > bestGain then best, bestGain = i, gain[i] end end
-    if not best then break end
+    while L > 0 and (cnt[L] or 0) == 0 do L, cursor = L - 1, 1 end
+    if L == 0 then break end
+    while gain[cursor] ~= L do cursor = cursor + 1 end
+    local best = cursor
     local members, sx, sy, herbs, ores = {}, 0, 0, 0, 0
     for _, j in ipairs(near[best]) do
       if not covered[j] then
@@ -54,7 +61,12 @@ local function cover(points, S, boxes)
         local q = points[j]
         sx, sy = sx + q.yx, sy + q.yy
         if q.kind == "herb" then herbs = herbs + 1 else ores = ores + 1 end
-        for _, k in ipairs(near[j]) do gain[k] = gain[k] - 1 end
+        for _, k in ipairs(near[j]) do
+          local g = gain[k]
+          cnt[g] = cnt[g] - 1
+          gain[k] = g - 1
+          cnt[g - 1] = (cnt[g - 1] or 0) + 1
+        end
       end
     end
     -- the middle of what it covers, as long as all of it stays in sight from there
@@ -280,6 +292,14 @@ end
 
 local function makeCost(X, Y, boxes, zoneW, zoneH)
   local N = #X
+  -- no avoid zones: a leg is its straight line, worked out each time (remembering
+  -- millions of them grew a table that stalled the game while it resized)
+  if #boxes == 0 then
+    return function(i, j)
+      if i == j then return 0 end
+      return math.sqrt((X[i] - X[j]) ^ 2 + (Y[i] - Y[j]) ^ 2)
+    end
+  end
   local memo = {}
   return function(i, j)
     if i == j then return 0 end
@@ -307,18 +327,24 @@ end
 
 -- nearest K stops for each stop (straight-line)
 local function neighbourLists(X, Y)
+  -- the K closest kept in order as they're found: no table per pair and no sort of
+  -- every stop (that made thousands of garbage tables a stop in big zones)
   local N, near = #X, {}
   for i = 1, N do
-    local cand = {}
+    local list, dist, n = {}, {}, 0
+    local xi, yi = X[i], Y[i]
     for j = 1, N do
       if j ~= i then
-        local dx, dy = X[i] - X[j], Y[i] - Y[j]
-        cand[#cand + 1] = { j, dx * dx + dy * dy }
+        local dx, dy = xi - X[j], yi - Y[j]
+        local d = dx * dx + dy * dy
+        if n < K_NEAR or d < dist[n] then
+          local k = n < K_NEAR and n + 1 or n
+          while k > 1 and dist[k - 1] > d do list[k], dist[k] = list[k - 1], dist[k - 1] k = k - 1 end
+          list[k], dist[k] = j, d
+          if n < K_NEAR then n = n + 1 end
+        end
       end
     end
-    table.sort(cand, function(a, b) return a[2] < b[2] end)
-    local list = {}
-    for k = 1, math.min(K_NEAR, #cand) do list[k] = cand[k][1] end
     near[i] = list
     tick(N)
   end
