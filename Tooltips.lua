@@ -67,6 +67,7 @@ local function money(v) return NW.Money(v, "mid") end
 -- Disenchanting
 ------------------------------------------------------------------------
 local MUTED = { 0.76, 0.66, 0.45 } -- probabilities
+local GREENISH = { 0.55, 0.78, 0.50 } -- a favourable choice
 local AH_CUT = 0.05                -- the auction house keeps 5% of a sale
 local BOUND_TEXT = { "ITEM_SOULBOUND", "ITEM_ACCOUNTBOUND", "ITEM_BNETACCOUNTBOUND" }
 
@@ -88,23 +89,39 @@ local function bound(tip, itemID)
   return false
 end
 
--- The better of vendor, disenchant and auction, from exact copper. Disenchant
--- and auction are net of the auction cut. Any choice this item has whose value
--- isn't known means there's no answer.
-function TT.BestValue(vendor, de, deKnown, canAuction, ah)
+-- The best of the given choices, from exact copper: a list of { label, copper },
+-- with copper false when it isn't known. Vendor goes first, so a tie (or a gain
+-- under half a copper) stays with the certain vendor price. Any unknown choice
+-- means there's no answer.
+function TT.BestValue(choices)
   local best, bestV
-  local function try(label, v) if not bestV or v > bestV then best, bestV = label, v end end
-  if vendor and vendor > 0 then try("Vendor", vendor) end
-  if not deKnown then return nil end
-  try("Disenchant", de)
-  if canAuction then
-    if not ah then return nil end
-    try("Auction", ah)
+  for _, c in ipairs(choices) do
+    if c[2] == false then return nil end
+    if not bestV or c[2] - bestV >= 0.5 then best, bestV = c[1], c[2] end
   end
-  return best
+  return best, bestV
 end
 
-function TT.Disenchant(tip, itemID)
+-- The sell price the game's own tooltip shows (exact, as the game counts it),
+-- or true when it shows one we can't read, or nil when it shows none.
+local function nativeSell(tip, data)
+  local lines = data and readable(data.lines) and data.lines
+  local SP = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.SellPrice
+  if type(lines) == "table" then
+    for _, l in ipairs(lines) do
+      if type(l) == "table" and SP and l.type == SP then return (type(l.price) == "number" and l.price) or true end
+    end
+  end
+  local name = SELL_PRICE and tip.GetName and tip:GetName()
+  if not name then return nil end
+  for i = 2, tip:NumLines() do
+    local fs = _G[name .. "TextLeft" .. i]
+    local t = fs and fs.GetText and fs:GetText()
+    if t and readable(t) and t:find(SELL_PRICE, 1, true) then return true end
+  end
+end
+
+function TT.Disenchant(tip, itemID, data)
   if not on("tipDisenchant") then return end
   local out, how, quality, ilvl, incomplete = NW.DisenchantOutcomes(itemID)
   if not out then return end
@@ -112,10 +129,10 @@ function TT.Disenchant(tip, itemID)
   tip:AddDoubleLine("Disenchant", incomplete and "Incomplete data" or (how == "classic" and "Classic data" or "By item level"),
     GOLD[1], GOLD[2], GOLD[3], DIM[1], DIM[2], DIM[3])
   local skill = NW.DisenchantSkill(quality, ilvl)
+  local have = NW.ProfSkill and NW.ProfSkill("enchanting")
   if skill then
-    local have = NW.ProfSkill and NW.ProfSkill("enchanting")
-    local c = (have and have < skill) and RED or DIM
-    tip:AddLine("  Enchanting " .. skill, c[1], c[2], c[3])
+    local c = (not have or have < skill) and RED or DIM
+    tip:AddLine("  Requires Enchanting " .. skill, c[1], c[2], c[3])
   end
   local counts, chances = on("tipCounts"), on("tipChances")
   local value, priced, missing = 0, 0, false -- copper, unrounded
@@ -126,29 +143,58 @@ function TT.Disenchant(tip, itemID)
     if p then value = value + p * (1 - AH_CUT) * o[2] * (o[3] + o[4]) / 2; priced = priced + 1 else missing = true end
   end
   if not on("tipValues") then return end
-  local W = 1
+  local function cash(v) return NW.Money(v) end -- keeps the copper under 1 gold
   -- disenchant: average yield x chance x material price, after the cut
   local deText
   if incomplete then deText = "Unknown"
   elseif priced == 0 then deText = "No price"
-  else deText = "~" .. money(value) .. (missing and " |cffd17665+?|r" or "") end
-  tip:AddDoubleLine("  Disenchant value (net)", deText, DIM[1], DIM[2], DIM[3], W, W, W)
-  local sell = select(11, NW.ItemInfo(itemID))
-  if sell and sell > 0 then tip:AddDoubleLine("  Vendor", money(sell), DIM[1], DIM[2], DIM[3], W, W, W) end
-  local isBound = bound(tip, itemID)
+  else deText = "~" .. cash(value) .. (missing and " |cffd17665+?|r" or "") end
+  tip:AddDoubleLine("  Est. net value", deText, DIM[1], DIM[2], DIM[3], 1, 1, 1)
+  -- vendor: the game's own figure when its tooltip shows one (no second line then)
+  local native = nativeSell(tip, data)
+  local sell = type(native) == "number" and native or select(11, NW.ItemInfo(itemID)) or 0
+  if not native and sell > 0 then tip:AddDoubleLine("  Vendor", cash(sell), DIM[1], DIM[2], DIM[3], 1, 1, 1) end
+  local canAuction = not bound(tip, itemID)
   local ah = auction(itemID)
   local ahNet = ah and ah * (1 - AH_CUT)
-  if isBound then
-    tip:AddDoubleLine("  Auction", "Soulbound", DIM[1], DIM[2], DIM[3], DIM[1], DIM[2], DIM[3])
-  else
-    tip:AddDoubleLine("  Auction (net)", ahNet and ("~" .. money(ahNet)) or "No price", DIM[1], DIM[2], DIM[3], W, W, W)
+  if canAuction then
+    tip:AddDoubleLine("  Auction (net)", ahNet and ("~" .. cash(ahNet)) or "No price", DIM[1], DIM[2], DIM[3], 1, 1, 1)
   end
-  local best = TT.BestValue(sell, value, not incomplete and not missing, not isBound, ahNet)
-  if best then
-    tip:AddDoubleLine("  Best value", best, DIM[1], DIM[2], DIM[3], GOLD[1], GOLD[2], GOLD[3])
-  else
-    tip:AddDoubleLine("  Best value", "Insufficient price data", DIM[1], DIM[2], DIM[3], DIM[1], DIM[2], DIM[3])
+  -- what pays most, and what this character can do
+  local canDE = have and (not skill or have >= skill)
+  local deV = (not incomplete and not missing) and value or false
+  local all, mine = {}, {}
+  if sell > 0 then all[#all + 1] = { "Vendor", sell } mine[#mine + 1] = all[#all] end
+  all[#all + 1] = { "Disenchant", deV }
+  if canDE then mine[#mine + 1] = all[#all] end
+  if canAuction then all[#all + 1] = { "Auction", ahNet or false } mine[#mine + 1] = all[#all] end
+  local function say(best, v, theirs)
+    if best == "Vendor" then
+      tip:AddDoubleLine("  Vendor", "Best value", DIM[1], DIM[2], DIM[3], 1, 1, 1)
+    elseif best then
+      local gain = sell > 0 and ("+" .. cash(v - sell) .. " over vendor") or ("~" .. cash(v))
+      local c = theirs and DIM or GREENISH
+      tip:AddDoubleLine("  " .. best, gain, c[1], c[2], c[3], c[1], c[2], c[3])
+    end
   end
+  local best, bestV = TT.BestValue(all)
+  if not best then
+    -- no answer for everyone; maybe still one for you, without disenchanting
+    local mb, mv
+    if not canDE then mb, mv = TT.BestValue(mine) end
+    if mb == "Vendor" then tip:AddDoubleLine("  You", "Vendor", DIM[1], DIM[2], DIM[3], 1, 1, 1) return end
+    if mb then say(mb, mv) return end
+    tip:AddLine("  Insufficient price data", DIM[1], DIM[2], DIM[3])
+    return
+  end
+  if best == "Disenchant" and not canDE then
+    say(best, bestV, true) -- what an enchanter would get (dim)
+    local mb, mv = TT.BestValue(mine)
+    if mb and mb ~= "Vendor" then say(mb, mv)
+    elseif mb then tip:AddDoubleLine("  You", "Vendor", DIM[1], DIM[2], DIM[3], 1, 1, 1) end
+    return
+  end
+  say(best, bestV)
 end
 
 ------------------------------------------------------------------------
@@ -320,7 +366,7 @@ local function onItem(tip, data)
   if d and d[1] == mark and tip:NumLines() >= d[2] then return end -- this fill has them already
   watch(tip)
   local n = tip:NumLines()
-  pcall(TT.Disenchant, tip, id)
+  pcall(TT.Disenchant, tip, id, data)
   pcall(TT.Needs, tip, id)
   done[tip] = { mark, tip:NumLines() }
   if tip:NumLines() > n then tip:Show() end
