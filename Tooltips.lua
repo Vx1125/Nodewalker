@@ -41,8 +41,6 @@ local function itemName(id)
   return d and d[1] or ("item " .. id)
 end
 local function range(a, b) return a == b and tostring(a) or (a .. "-" .. b) end
--- " x2-3", nothing for exactly one
-local function count(a, b) if a == 1 and b == 1 then return "" end return " " .. DIMHEX .. "x" .. range(a, b) .. "|r" end
 local function pct(c)
   if c >= 0.9995 then return "" end
   local p = c * 100
@@ -239,27 +237,32 @@ function TT.Skinning(tip, unit)
   if not readable(lvl) or not lvl or lvl <= 0 then lvl = u and u[3] end
   local req = NW.Hunt and NW.Hunt.SkinReq(lvl)
   local have = NW.ProfSkill and NW.ProfSkill("skinning")
-  local c = GOLD
-  if req and have and have < req then c = RED end
-  tip:AddDoubleLine("Skinning" .. (req and (" " .. req) or ""), "Classic data", c[1], c[2], c[3], DIM[1], DIM[2], DIM[3])
+  tip:AddLine(" ")
+  tip:AddDoubleLine("Skinning", "Classic data", GOLD[1], GOLD[2], GOLD[3], DIM[1], DIM[2], DIM[3])
+  if req then
+    local c = (not have or have < req) and RED or DIM
+    tip:AddLine("  Requires Skinning " .. req, c[1], c[2], c[3])
+  end
   if not list then
-    tip:AddLine("  " .. DIMHEX .. "Skinnable; what it gives isn't in Nodewalker's materials|r")
+    tip:AddLine("  Skinnable; materials unknown", DIM[1], DIM[2], DIM[3])
     return
   end
   local counts, chances = on("tipCounts"), on("tipChances")
-  local value, missing = 0, false
   for i = 1, math.min(3, #list) do
     local o = list[i]
-    local left = "  " .. icon(o[1]) .. itemName(o[1]) .. (counts and count(o[3], o[4]) or "")
-    tip:AddDoubleLine(left, chances and pct(o[2] / 100) or "", 1, 1, 1, DIM[1], DIM[2], DIM[3])
+    local left = "  " .. icon(o[1]) .. (counts and (DIMHEX .. range(o[3], o[4]) .. "|r  ") or "") .. itemName(o[1])
+    local p = pct(o[2] / 100)
+    tip:AddDoubleLine(left, chances and (p == "" and "100%" or p) or "", 1, 1, 1, MUTED[1], MUTED[2], MUTED[3])
   end
+  if not on("tipValues") then return end
+  -- one skin: chance x average yield x price, after the auction cut (exact copper)
+  local value, priced, missing = 0, 0, false
   for _, o in ipairs(list) do
     local p = auction(o[1])
-    if p then value = value + p * o[2] / 100 * (o[3] + o[4]) / 2 else missing = true end
+    if p then value = value + p * (1 - AH_CUT) * o[2] / 100 * (o[3] + o[4]) / 2; priced = priced + 1 else missing = true end
   end
-  if on("tipValues") and value > 0 then
-    tip:AddDoubleLine("  Each skin", "~" .. money(value) .. (missing and " |cffd17665+?|r" or ""), DIM[1], DIM[2], DIM[3], 1, 1, 1)
-  end
+  tip:AddDoubleLine("  Est. net value", priced == 0 and "No price" or ("~" .. NW.Money(value) .. (missing and " |cffd17665+?|r" or "")),
+    DIM[1], DIM[2], DIM[3], 1, 1, 1)
 end
 
 ------------------------------------------------------------------------
