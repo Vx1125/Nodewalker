@@ -166,7 +166,7 @@ Zone fishing skill and catch rates aren't published for WoW Forever, so Nodewalk
 
 ## Commands and key bindings
 
-`/nw` overlay · `/nw prof` professions · `/nw guide` Material Finder · `/nw plan` Routes · `/nw consumes` · `/nw buffs` tracker · `/nw journal` Fishing Journal · `/nw fishhud` · `/nw options` · `/nw import` · `/nw status` · `/nw next` · `/nw reset session`
+`/nw` overlay · `/nw prof` professions · `/nw guide` Material Finder · `/nw plan` Routes · `/nw consumes` · `/nw buffs` tracker · `/nw journal` Fishing Journal · `/nw fishhud` · `/nw options` · `/nw tips` tooltips · `/nw import` · `/nw status` · `/nw next` · `/nw reset session`
 
 Key bindings (Key Bindings › AddOns): Toggle overlay, Toggle Routes, Skip to next stop, Smart Fishing, Toggle fishing HUD, Fishing Journal.
 

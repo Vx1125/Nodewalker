@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
-- Smart Tooltips: gear shows what it disenchants into, the Enchanting skill and its value; creatures show the Skinning skill and what they give; materials show which saved character lists still need them (Settings › Tooltips, /nw tips).
+## 1.5.0
+- Smart Tooltips: gear shows what it disenchants into, the Enchanting skill, its value and whether to vendor, disenchant or auction it; creatures show the Skinning skill and what they give; materials show which saved character lists still need them (Settings › Tooltips, /nw tips).
 - Disenchanting now uses cMaNGOS's per-item tables: exact chances and counts, shields and off-hands right, and items Classic can't disenchant left out of Profit.
+- Consume Tracker: Elixir of Greater Intellect isn't missing while Arcane Intellect or Brilliance is on you.
+- Consume Tracker: another player's buff is no longer mistaken for your food's.
+- Material Finder: reagent names the game hadn't sent yet ("item 248819") now fill in.
 
 ## 1.4.1
 - Quick start and FAQ updated for Consumes, Characters and the tracker.

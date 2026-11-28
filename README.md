@@ -50,6 +50,7 @@ Client: WoW Forever (interface 16001).
 | `/nw journal` | Fishing Journal |
 | `/nw fishhud` | Fishing HUD on or off |
 | `/nw options` | Settings |
+| `/nw tips` | Smart Tooltips on or off |
 | `/nw window` | The Nodewalker window |
 | `/nw import` · `/nw import help` | Import GatherMate2 spots, and the steps |
 | `/nw status` | Spots and route in this zone |
