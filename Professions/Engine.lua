@@ -1137,6 +1137,17 @@ function NW.BuildPlan(key, from, to)
   local sticky = NW.charDB.planSticky and NW.charDB.planSticky[key]
   local stickyOn = sticky ~= nil and not building
 
+  -- what doesn't change from one skill point to the next, worked out once (the
+  -- loop below runs for every point, pass and recipe: in game, asking the
+  -- reputation and trainer checks there ran past the client's script limit)
+  local knownI, trainerI, reqI, offI, favI = {}, {}, {}, {}, {}
+  for i, r in ipairs(recipes) do
+    knownI[i] = isKnown(key, r)
+    trainerI[i] = r.src == "rank" or r.src == "trainer"
+    reqI[i] = required(key, r)
+    offI[i] = NW.NO_LEVEL[r.name] or (trainerI[i] and not knownI[i] and NW.NotAtTrainer(key, r)) or false
+    favI[i] = (not knownI[i] and NW.FavorBlocked and NW.FavorBlocked(r)) or false
+  end
   -- pick the cheapest recipe for each skill point
   local pick = {}
   local gaps = 0
@@ -1150,8 +1161,8 @@ function NW.BuildPlan(key, from, to)
     -- likely to give a point (under half a chance), not only once it's grey
     local knownP = 0
     if strategy == "known" then
-      for _, r in ipairs(recipes) do
-        if (isKnown(key, r) or r.src == "rank") and required(key, r) <= sk and not NW.NO_LEVEL[r.name] then
+      for i, r in ipairs(recipes) do
+        if (knownI[i] or r.src == "rank") and reqI[i] <= sk and not NW.NO_LEVEL[r.name] then
           knownP = math.max(knownP, NW.SkillUpChance(r, sk))
         end
       end
@@ -1167,22 +1178,21 @@ function NW.BuildPlan(key, from, to)
     for pass = 1, 3 do
       local floor = pass < 3 and 0.25 or 0
       for i, r in ipairs(recipes) do
-        local trainer = r.src == "rank" or r.src == "trainer"
-        local notTaught = trainer and not isKnown(key, r) and NW.NotAtTrainer(key, r)
-        local avail = trainer or isKnown(key, r)
+        local trainer = trainerI[i]
+        local avail = trainer or knownI[i]
         -- Known recipes: what you know first, the trainer's only where nothing you know works; never a bought one
         if strategy == "known" then
-          if isKnown(key, r) or r.src == "rank" then avail = true
+          if knownI[i] or r.src == "rank" then avail = true
           elseif trainer and (pass >= 2 or knownP < 0.5) then avail = true
           else avail = nil end
         end
-        if NW.NO_LEVEL[r.name] or notTaught then avail = nil end
+        if offI[i] then avail = nil end
         if allow and avail ~= nil and not allow(r, sk) then avail = nil end
         -- a recipe your reputation can't buy yet: Merchant's Favor or the recipe item's faction (unless you know it)
-        if avail ~= nil and NW.FavorBlocked and NW.FavorBlocked(r) and not isKnown(key, r) then avail = nil end
+        if avail ~= nil and favI[i] then avail = nil end
         local needsRecipe = not avail
         -- pass 1 also weighs the recipes to buy (in their own best, b2): no second pass over everything
-        if avail ~= nil and (avail or pass >= 1 or s.planRecipeItems) and required(key, r) <= sk then
+        if avail ~= nil and (avail or pass >= 1 or s.planRecipeItems) and reqI[i] <= sk then
           local p = NW.SkillUpChance(r, sk)
           if p > 0 and p >= floor and onceOf[i] < 1e9 and not (r.cooldownMat and pass < 3) then -- (1e9: can't be learned yet)
             -- unknown prices count as expensive (10g each) so priced options win
