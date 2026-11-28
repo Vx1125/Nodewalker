@@ -1924,6 +1924,18 @@ local function viewVendor(e)
   end, nil, nil, pick ~= nil and pick.mapID ~= nil)
 end
 
+-- an item's name, or "item <id>" while the game hasn't sent it (asked for once;
+-- the Finder refreshes when it arrives)
+local namesPending = false
+local function craftName(id)
+  local n = NW.ItemName(id)
+  if n then return n end
+  namesPending = true
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+  return "item " .. id
+end
+local function namesArrived() local p = namesPending namesPending = false return p end
+
 -- Crafting: recipe, materials for the target, ways to get it, what it's used in
 local function viewCraft(e)
   local r, key = NW.RecipeFor(e.id)
@@ -1970,7 +1982,7 @@ local function viewCraft(e)
   W.cIcon:SetTexture(NW.ItemIcon(e.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
   W.cName:SetText(r.name)
   local parts = {}
-  for _, re in ipairs(r.reagents) do parts[#parts + 1] = re[2] .. " " .. (NW.ItemName(re[1]) or ("item " .. re[1])) end
+  for _, re in ipairs(r.reagents) do parts[#parts + 1] = re[2] .. " " .. craftName(re[1]) end
   -- (the materials are in the table under it)
   W.cDesc:SetText((p and p.name or key) .. ((r.yield or 1) > 1 and ("  ·  makes " .. r.yield) or ""))
   -- skill bar: orange, yellow, green, grey
@@ -2015,7 +2027,7 @@ local function viewCraft(e)
       local miss = math.max(0, need - have)
       mr.id, mr.missing = re[1], miss > 0 and miss or nil
       mr.icon:SetTexture(NW.ItemIcon(re[1]))
-      mr.name:SetText(NW.ItemName(re[1]) or ("item " .. re[1]))
+      mr.name:SetText(craftName(re[1]))
       mr.cells[1]:SetText(need)
       mr.cells[2]:SetText(have)
       mr.cells[3]:SetText(miss > 0 and ("|cffd17665" .. miss .. "|r") or "|cff94ba780|r")
@@ -2042,7 +2054,7 @@ local function viewCraft(e)
   for _, m in ipairs(missingList) do
     local me = M.Get(m.id)
     if not (me and (me.src.nodes or me.src.obj or me.src.skin or me.src.loot or me.src.fishing)) then farmable = false
-    else farmWhere[#farmWhere + 1] = NW.ItemName(m.id) or ("item " .. m.id) end
+    else farmWhere[#farmWhere + 1] = craftName(m.id) end
   end
   local ways = {}
   if #missingList == 0 then
@@ -2625,6 +2637,7 @@ M.OnChange(later)
 H.OnChange(later)
 if NW.GatherLog then NW.GatherLog.OnChange(later) end
 NW.On("BAG_UPDATE_DELAYED", later)
+NW.On("GET_ITEM_INFO_RECEIVED", function() if namesArrived() then later() end end)
 
 function NW.ToggleGuide()
   if NW.Routes and NW.Routes.IsOpen() then NW.Routes.Close() return end
