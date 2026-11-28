@@ -187,8 +187,10 @@ function TT.Disenchant(tip, itemID, data)
   -- choice, with what disenchanting would add beside it when that pays more
   local mb, mv = TT.BestValue(mine)
   if mb == "Vendor" then
-    local extra = best == "Disenchant" and ("Disenchant " .. gain(bestV):gsub(" over vendor", "")) or ""
-    tip:AddDoubleLine("  Sell to a vendor", extra, DIM[1], DIM[2], DIM[3], G[1], G[2], G[3])
+    if best == "Disenchant" then
+      tip:AddDoubleLine("  Potential return over vendor", "+" .. cash(bestV - sell), DIM[1], DIM[2], DIM[3], G[1], G[2], G[3])
+    end
+    tip:AddDoubleLine("  Best available option", "Vendor", DIM[1], DIM[2], DIM[3], 1, 1, 1)
   elseif mb then say(mb, mv)
   elseif not best then tip:AddLine("  Insufficient price data", DIM[1], DIM[2], DIM[3]) end
 end
