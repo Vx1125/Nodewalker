@@ -71,23 +71,26 @@ local function enchSeen() NW.db.enchSeen = NW.db.enchSeen or {} return NW.db.enc
 local auras, hiddenNow = {}, false
 local fresh = {}
 local durs = {} -- [spell ID] = full duration, when the client gives it
+local byOther = {} -- [spell ID] = true when someone else cast it on you (never a consumable's)
+local srcOf = {}   -- this reading: [spell ID] = caster unit, or false for none named
 local function readAuras()
   wipe(fresh)
   local hidden = false
+  wipe(srcOf)
   local modern = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
   for i = 1, 40 do
-    local sid, exp, dur, done, hid
+    local sid, exp, dur, done, hid, src
     if modern then
       local ok, d = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
       if not ok then hid = true
       elseif not d then done = true
       else
-        local ok2, a, b, c = pcall(function() return d.spellId, d.expirationTime, d.duration end)
-        if ok2 then sid, exp, dur = a, b, c else hid = true end
+        local ok2, a, b, c, e = pcall(function() return d.spellId, d.expirationTime, d.duration, d.sourceUnit end)
+        if ok2 then sid, exp, dur, src = a, b, c, e else hid = true end
       end
     elseif UnitBuff then
-      local ok, n, _, _, _, du, e, _, _, _, id = pcall(UnitBuff, "player", i)
-      if not ok then hid = true elseif not n then done = true else sid, exp, dur = id, e, du end
+      local ok, n, _, _, _, du, e, so, _, _, id = pcall(UnitBuff, "player", i)
+      if not ok then hid = true elseif not n then done = true else sid, exp, dur, src = id, e, du, so end
     else
       done = true
     end
@@ -96,7 +99,22 @@ local function readAuras()
     else
       fresh[sid] = (R(exp) and type(exp) == "number") and exp or 0
       if R(dur) and type(dur) == "number" and dur > 0 then durs[sid] = dur end
+      -- a buff another player (or creature) put on you; one with no caster isn't counted
+      if R(src) then srcOf[sid] = src
+      else
+        local ok, none = pcall(function() return src == nil end) -- (a hidden value can't be compared)
+        if ok and none then srcOf[sid] = false end
+      end
     end
+  end
+  -- someone else's buff: another caster named, or none named while this client names casters
+  -- (one from a player outside your group comes with none); never a consumable's
+  local names = false
+  for _, v in pairs(srcOf) do if v == "player" then names = true break end end
+  for k in pairs(fresh) do
+    local v = srcOf[k]
+    if v == "player" or v == "pet" or v == "vehicle" then byOther[k] = nil
+    elseif type(v) == "string" or (names and v == false) then byOther[k] = true end
   end
   -- in combat the client may hide auras by returning none at all: there, a reading only adds
   if combat() then hidden = true end
@@ -107,6 +125,7 @@ local function readAuras()
     wipe(auras)
     for k, v in pairs(fresh) do auras[k] = v end
     for k in pairs(durs) do if not fresh[k] then durs[k] = nil end end
+    for k in pairs(byOther) do if not fresh[k] then byOther[k] = nil end end
   end
   return not hidden
 end
@@ -176,7 +195,7 @@ local function learn()
   for k, exp in pairs(fresh) do
     local was = p.before[k]
     local started = was == nil or (exp > 0 and was > 0 and exp > was + 60)
-    if started and not taken[k] and k ~= p.spell and (exp == 0 or exp - t > 60) then new, n = k, n + 1 end
+    if started and not taken[k] and not byOther[k] and k ~= p.spell and (exp == 0 or exp - t > 60) then new, n = k, n + 1 end
   end
   if n == 1 then seen()[p.item] = new pending = nil return end
   if age > (p.food and 45 or 5) then pending = nil end
@@ -238,6 +257,8 @@ local function buffState(x)
   local best, bestExp, knownAny, bestAura = nil, nil, false, nil
   for _, c in ipairs(cands) do
     local aura = sn[c]
+    -- learned wrong (someone else's buff landed while you ate): forget it, learn again next use
+    if aura and auras[aura] and byOther[aura] then sn[c] = nil aura = nil end
     local direct = spellOf(c)
     if aura then knownAny = true end
     local hit = (aura and auras[aura]) or (direct and x.group ~= "Food" and auras[direct])
