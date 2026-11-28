@@ -139,6 +139,26 @@ def load_cmangos(root, cache):
     return data, {'path': os.path.relpath(dump, root).replace('\\', '/'), 'sha256': key, 'commit': git_head(root)}
 
 
+def load_creature_maps(root, cache):
+    """[creature id] = {map id: spawn count}, from cMaNGOS's creature table (id and map only)."""
+    dump = sorted(glob.glob(os.path.join(root, 'Full_DB', 'ClassicDB_*.sql.gz')))[-1]
+    key = sha256(dump)
+    cpath = cache and os.path.join(cache, 'cmangos-maps-%s.json' % key[:16])
+    if cpath and os.path.exists(cpath):
+        return {int(k): {int(m): n for m, n in v.items()} for k, v in json.load(open(cpath)).items()}
+    maps = collections.defaultdict(collections.Counter)
+    pat = re.compile(r'\((\d+),(\d+),(\d+),')
+    with gzip.open(dump, 'rt', encoding='utf-8', errors='replace') as f:
+        for line in f:
+            if line.startswith('INSERT INTO `creature` VALUES'):
+                for _, cid, mp in pat.findall(line):
+                    maps[int(cid)][int(mp)] += 1
+    if cpath:
+        os.makedirs(cache, exist_ok=True)
+        json.dump(maps, open(cpath, 'w'))
+    return {k: dict(v) for k, v in maps.items()}
+
+
 # pfQuest db files are Lua table literals; a small reader turns them into Python values.
 _WS = re.compile(r'(?:\s+|--[^\n]*)*')
 _STR = re.compile(r'"((?:[^"\\]|\\.)*)"')
@@ -577,6 +597,13 @@ class Build:
             name = self.pf['unit_names'].get(npc) or r[CT_NAME]
             self.units[npc] = (name, r[CT_MINLVL], r[CT_MAXLVL], r[CT_TYPE], r[CT_RANK], pfu.get('fac') or '',
                                self.placement(npc)['respawn'], really_skinned(r))
+        # creatures only in the raids the config leaves out (not in WoW Forever): no tooltip either
+        ex = {int(m) for m in self.cfg.get('tipskin_excluded_maps', {})}
+        if ex:
+            for npc in list(self.tipskin):
+                m = self.cmaps.get(npc)
+                if m and set(m) <= ex:
+                    del self.tipskin[npc]
         self.tipunits = {}
         for npc in sorted(self.tipskin):
             r = self.ct[npc]
@@ -771,6 +798,7 @@ def main():
         if pin and meta.get('commit') and meta['commit'] != pin:
             sys.exit('%s checkout is %s, config pins %s' % (want, meta['commit'], pin))
     b = Build(cm, pf, cfg, a.legacy)
+    b.cmaps = load_creature_maps(a.cmangos, a.cache) if cfg.get('tipskin_excluded_maps') else {}
     b.run()
     size = write_lua(b, a.out, manifest)
     manifest['output'] = {'path': os.path.basename(a.out), 'bytes': size}

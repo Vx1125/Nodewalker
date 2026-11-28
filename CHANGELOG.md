@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Skinning tooltips for dungeon, raid and city creatures too (Classic data; not added as farming sources).
+- Skinning tooltips for dungeon, raid and city creatures too, except Blackwing Lair, Zul'Gurub and Ahn'Qiraj (Classic data; not added as farming sources).
 
 ## 1.5.0
 - Smart Tooltips: gear shows what it disenchants into, the Enchanting skill, its value and whether to vendor, disenchant or auction it; creatures show the Skinning skill and what they give; materials show which saved character lists still need them (Settings › Tooltips, /nw tips).

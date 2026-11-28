@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-28T20:19:19Z",
+ "generated": "2026-11-28T20:25:10Z",
  "legacy": false,
  "cmangos": {
   "path": "Full_DB/ClassicDB_1_12_1_z2815.sql.gz",
@@ -19,10 +19,10 @@
    "enUS/objects.lua": "2d22e4f71913a2a9f47fac23bb38129106e41646d00e2dac5611cf97bc327fe5"
   }
  },
- "config_sha256": "65965b3b37551090949e58a71f0d36e48ac3d0f03134e5b15e56832358d2586b",
+ "config_sha256": "0252f9e4d09637516ec7a71e2e732aa5c20e5573fcf6ee1f634ed77ef25ba796",
  "output": {
   "path": "SourceData.lua",
-  "bytes": 714909
+  "bytes": 711410
  },
  "counts": {
   "items": 149,
