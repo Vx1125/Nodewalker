@@ -66,34 +66,88 @@ local function money(v) return NW.Money(v, "mid") end
 ------------------------------------------------------------------------
 -- Disenchanting
 ------------------------------------------------------------------------
+local MUTED = { 0.76, 0.66, 0.45 } -- probabilities
+local AH_CUT = 0.05                -- the auction house keeps 5% of a sale
+local BOUND_TEXT = { "ITEM_SOULBOUND", "ITEM_ACCOUNTBOUND", "ITEM_BNETACCOUNTBOUND" }
+
+-- Can this copy go on the auction house? Bind on pickup and quest items never
+-- can; any other copy can't once its tooltip says Soulbound (or account bound).
+-- Only the hovered tooltip's first few lines are read.
+local function bound(tip, itemID)
+  local bind = select(14, NW.ItemInfo(itemID))
+  if bind == 1 or bind == 4 then return true end
+  local name = tip.GetName and tip:GetName()
+  if not name then return false end
+  for i = 2, math.min(tip:NumLines(), 6) do
+    local fs = _G[name .. "TextLeft" .. i]
+    local t = fs and fs.GetText and fs:GetText()
+    if t and readable(t) then
+      for _, k in ipairs(BOUND_TEXT) do if _G[k] and t == _G[k] then return true end end
+    end
+  end
+  return false
+end
+
+-- The better of vendor, disenchant and auction, from exact copper. Disenchant
+-- and auction are net of the auction cut. Any choice this item has whose value
+-- isn't known means there's no answer.
+function TT.BestValue(vendor, de, deKnown, canAuction, ah)
+  local best, bestV
+  local function try(label, v) if not bestV or v > bestV then best, bestV = label, v end end
+  if vendor and vendor > 0 then try("Vendor", vendor) end
+  if not deKnown then return nil end
+  try("Disenchant", de)
+  if canAuction then
+    if not ah then return nil end
+    try("Auction", ah)
+  end
+  return best
+end
+
 function TT.Disenchant(tip, itemID)
   if not on("tipDisenchant") then return end
   local out, how, quality, ilvl, incomplete = NW.DisenchantOutcomes(itemID)
   if not out then return end
+  tip:AddLine(" ")
+  tip:AddDoubleLine("Disenchant", incomplete and "Incomplete data" or (how == "classic" and "Classic data" or "By item level"),
+    GOLD[1], GOLD[2], GOLD[3], DIM[1], DIM[2], DIM[3])
   local skill = NW.DisenchantSkill(quality, ilvl)
-  local have = NW.ProfSkill and NW.ProfSkill("enchanting")
-  local c = GOLD
-  if skill and have and have < skill then c = RED end
-  tip:AddDoubleLine("Disenchant" .. (skill and ("  " .. DIMHEX .. "Enchanting " .. skill .. "|r") or ""),
-    incomplete and "incomplete data" or (how == "classic" and "Classic data" or "by item level"), c[1], c[2], c[3], DIM[1], DIM[2], DIM[3])
-  local counts, chances = on("tipCounts"), on("tipChances")
-  local value, missing = 0, false
-  for _, o in ipairs(out) do
-    local left = "  " .. icon(o[1]) .. itemName(o[1]) .. (counts and count(o[3], o[4]) or "")
-    tip:AddDoubleLine(left, chances and pct(o[2]) or "", 1, 1, 1, DIM[1], DIM[2], DIM[3])
-    local p = auction(o[1])
-    if p then value = value + p * o[2] * (o[3] + o[4]) / 2 else missing = true end
+  if skill then
+    local have = NW.ProfSkill and NW.ProfSkill("enchanting")
+    local c = (have and have < skill) and RED or DIM
+    tip:AddLine("  Enchanting " .. skill, c[1], c[2], c[3])
   end
-  if on("tipValues") then
-    local parts = {}
-    if incomplete then parts[#parts + 1] = "|cffd17665?|r"
-    elseif value > 0 then parts[#parts + 1] = "~" .. money(value) .. (missing and " |cffd17665+?|r" or "")
-    else parts[#parts + 1] = "no price" end
-    local sell = select(11, NW.ItemInfo(itemID))
-    if sell and sell > 0 then parts[#parts + 1] = DIMHEX .. "vendor|r " .. money(sell) end
-    local ah = auction(itemID)
-    if ah then parts[#parts + 1] = DIMHEX .. "auction|r " .. money(ah) end
-    tip:AddDoubleLine("  Value", table.concat(parts, "  "), DIM[1], DIM[2], DIM[3], 1, 1, 1)
+  local counts, chances = on("tipCounts"), on("tipChances")
+  local value, priced, missing = 0, 0, false -- copper, unrounded
+  for _, o in ipairs(out) do
+    local left = "  " .. icon(o[1]) .. (counts and (DIMHEX .. range(o[3], o[4]) .. "|r  ") or "") .. itemName(o[1])
+    tip:AddDoubleLine(left, chances and (pct(o[2]) == "" and "100%" or pct(o[2])) or "", 1, 1, 1, MUTED[1], MUTED[2], MUTED[3])
+    local p = auction(o[1])
+    if p then value = value + p * (1 - AH_CUT) * o[2] * (o[3] + o[4]) / 2; priced = priced + 1 else missing = true end
+  end
+  if not on("tipValues") then return end
+  local W = 1
+  -- disenchant: average yield x chance x material price, after the cut
+  local deText
+  if incomplete then deText = "Unknown"
+  elseif priced == 0 then deText = "No price"
+  else deText = "~" .. money(value) .. (missing and " |cffd17665+?|r" or "") end
+  tip:AddDoubleLine("  Disenchant value (net)", deText, DIM[1], DIM[2], DIM[3], W, W, W)
+  local sell = select(11, NW.ItemInfo(itemID))
+  if sell and sell > 0 then tip:AddDoubleLine("  Vendor", money(sell), DIM[1], DIM[2], DIM[3], W, W, W) end
+  local isBound = bound(tip, itemID)
+  local ah = auction(itemID)
+  local ahNet = ah and ah * (1 - AH_CUT)
+  if isBound then
+    tip:AddDoubleLine("  Auction", "Soulbound", DIM[1], DIM[2], DIM[3], DIM[1], DIM[2], DIM[3])
+  else
+    tip:AddDoubleLine("  Auction (net)", ahNet and ("~" .. money(ahNet)) or "No price", DIM[1], DIM[2], DIM[3], W, W, W)
+  end
+  local best = TT.BestValue(sell, value, not incomplete and not missing, not isBound, ahNet)
+  if best then
+    tip:AddDoubleLine("  Best value", best, DIM[1], DIM[2], DIM[3], GOLD[1], GOLD[2], GOLD[3])
+  else
+    tip:AddDoubleLine("  Best value", "Insufficient price data", DIM[1], DIM[2], DIM[3], DIM[1], DIM[2], DIM[3])
   end
 end
 
