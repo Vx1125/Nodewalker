@@ -150,9 +150,18 @@ function TT.Disenchant(tip, itemID, data)
   elseif priced == 0 then deText = "No price"
   else deText = "~" .. cash(value) .. (missing and " |cffd17665+?|r" or "") end
   tip:AddDoubleLine("  Est. net value", deText, DIM[1], DIM[2], DIM[3], 1, 1, 1)
-  -- vendor: the game's own figure when its tooltip shows one (no second line then)
+  -- vendor: the game's own figure when its tooltip shows one (no second line then);
+  -- else the item's base price, less the repair cost when the game reports one
+  -- (damaged gear sells for its price minus the repair, at least 1 copper, as
+  -- cMaNGOS classic models it)
   local native = nativeSell(tip, data)
-  local sell = type(native) == "number" and native or select(11, NW.ItemInfo(itemID)) or 0
+  local sell
+  if type(native) == "number" then sell = native
+  else
+    sell = select(11, NW.ItemInfo(itemID)) or 0
+    local rc = data and readable(data.repairCost) and data.repairCost
+    if sell > 0 and type(rc) == "number" and rc > 0 then sell = math.max(1, sell - rc) end
+  end
   if not native and sell > 0 then tip:AddDoubleLine("  Vendor", cash(sell), DIM[1], DIM[2], DIM[3], 1, 1, 1) end
   local canAuction = not bound(tip, itemID)
   local ah = auction(itemID)
@@ -168,33 +177,22 @@ function TT.Disenchant(tip, itemID, data)
   all[#all + 1] = { "Disenchant", deV }
   if canDE then mine[#mine + 1] = all[#all] end
   if canAuction then all[#all + 1] = { "Auction", ahNet or false } mine[#mine + 1] = all[#all] end
-  local function say(best, v, theirs)
-    if best == "Vendor" then
-      tip:AddDoubleLine("  Vendor", "Best value", DIM[1], DIM[2], DIM[3], 1, 1, 1)
-    elseif best then
-      local gain = sell > 0 and ("+" .. cash(v - sell) .. " over vendor") or ("~" .. cash(v))
-      local c = theirs and DIM or GREENISH
-      tip:AddDoubleLine("  " .. best, gain, c[1], c[2], c[3], c[1], c[2], c[3])
-    end
+  local G = GREENISH
+  local function gain(v) return sell > 0 and ("+" .. cash(v - sell) .. " over vendor") or ("~" .. cash(v)) end
+  local function say(best, v)
+    if best == "Vendor" then tip:AddDoubleLine("  Vendor", "Best value", DIM[1], DIM[2], DIM[3], 1, 1, 1)
+    elseif best then tip:AddDoubleLine("  " .. best, gain(v), G[1], G[2], G[3], G[1], G[2], G[3]) end
   end
   local best, bestV = TT.BestValue(all)
-  if not best then
-    -- no answer for everyone; maybe still one for you, without disenchanting
-    local mb, mv
-    if not canDE then mb, mv = TT.BestValue(mine) end
-    if mb == "Vendor" then tip:AddDoubleLine("  You", "Vendor", DIM[1], DIM[2], DIM[3], 1, 1, 1) return end
-    if mb then say(mb, mv) return end
-    tip:AddLine("  Insufficient price data", DIM[1], DIM[2], DIM[3])
-    return
-  end
-  if best == "Disenchant" and not canDE then
-    say(best, bestV, true) -- what an enchanter would get (dim)
-    local mb, mv = TT.BestValue(mine)
-    if mb and mb ~= "Vendor" then say(mb, mv)
-    elseif mb then tip:AddDoubleLine("  You", "Vendor", DIM[1], DIM[2], DIM[3], 1, 1, 1) end
-    return
-  end
-  say(best, bestV)
+  if best and (best ~= "Disenchant" or canDE) then say(best, bestV) return end
+  -- you can't disenchant it (the requirement above is red): your own best
+  -- choice, with what disenchanting would add beside it when that pays more
+  local mb, mv = TT.BestValue(mine)
+  if mb == "Vendor" then
+    local extra = best == "Disenchant" and ("Disenchant " .. gain(bestV):gsub(" over vendor", "")) or ""
+    tip:AddDoubleLine("  Sell to a vendor", extra, DIM[1], DIM[2], DIM[3], G[1], G[2], G[3])
+  elseif mb then say(mb, mv)
+  elseif not best then tip:AddLine("  Insufficient price data", DIM[1], DIM[2], DIM[3]) end
 end
 
 ------------------------------------------------------------------------
