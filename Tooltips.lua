@@ -164,8 +164,17 @@ function TT.Disenchant(tip, itemID, data)
   local canAuction = not bound(tip, itemID)
   local ah = auction(itemID)
   local ahNet = ah and ah * (1 - AH_CUT)
+  -- gear sells rarely: one scan's cheapest listing isn't a price to plan on. Auction
+  -- counts toward the advice once Auctionator has seen it on 3 days and today's
+  -- price isn't a stray far from the usual one
+  local st = ah and NW.PriceStats(itemID)
+  local settled = st and (st.days or 0) >= 3 and not st.flag
   if canAuction then
-    tip:AddDoubleLine("  Auction (net)", ahNet and ("~" .. cash(ahNet)) or "No price", DIM[1], DIM[2], DIM[3], 1, 1, 1)
+    if ahNet and not settled then
+      tip:AddDoubleLine("  Auction (listed)", "~" .. cash(ahNet), DIM[1], DIM[2], DIM[3], DIM[1], DIM[2], DIM[3])
+    else
+      tip:AddDoubleLine("  Auction (net)", ahNet and ("~" .. cash(ahNet)) or "No price", DIM[1], DIM[2], DIM[3], 1, 1, 1)
+    end
   end
   -- what pays most, and what this character can do
   local canDE = have and (not skill or have >= skill)
@@ -174,7 +183,8 @@ function TT.Disenchant(tip, itemID, data)
   if sell > 0 then all[#all + 1] = { "Vendor", sell } mine[#mine + 1] = all[#all] end
   all[#all + 1] = { "Disenchant", deV }
   if canDE then mine[#mine + 1] = all[#all] end
-  if canAuction then all[#all + 1] = { "Auction", ahNet or false } mine[#mine + 1] = all[#all] end
+  -- an unsettled listing is shown but left out of the advice; no listing at all leaves it open
+  if canAuction and (settled or not ahNet) then all[#all + 1] = { "Auction", ahNet or false } mine[#mine + 1] = all[#all] end
   local G = GREENISH
   local function gain(v) return sell > 0 and ("+" .. cash(v - sell) .. " over vendor") or ("~" .. cash(v)) end
   local function say(best, v)
