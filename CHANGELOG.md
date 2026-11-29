@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.6.0
 - Smart Tooltips: herbs and veins in the world show the Herbalism or Mining skill needed and the price of what they give.
 - Faster leveling plans, Material Finder hunting grounds and route building in big zones; the GatherMate2 import runs over a few seconds instead of at once (fixes "script ran too long").
 - Skinning tooltips for dungeon, raid and city creatures too, except Blackwing Lair, Zul'Gurub and Ahn'Qiraj (Classic data; not added as farming sources).
+- Disenchant tooltip: the advice reads Best available option: Auction, Disenchant or Vendor; a gear price Auctionator has seen on under 3 days shows as listed and isn't used for it.
 
 ## 1.5.0
 - Smart Tooltips: gear shows what it disenchants into, the Enchanting skill, its value and whether to vendor, disenchant or auction it; creatures show the Skinning skill and what they give; materials show which saved character lists still need them (Settings › Tooltips, /nw tips).
