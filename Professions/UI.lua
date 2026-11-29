@@ -822,6 +822,23 @@ right:SetPoint("TOPLEFT", RIGHT_X, -8)
 right:SetSize(RIGHT_W, 530)
 local rHead = UI.Heading(right, "Shopping list", RIGHT_W)
 rHead:SetPoint("TOPLEFT")
+-- Track: keep this profession's shopping list in Characters (saved as you level)
+MS.trackBtn = UI.Button(right, "Track", 78, function()
+  local p = MS.trackKey
+  if not p then return end
+  local ck = MS.charKey()
+  MS.setTracked(ck, p, not NW.AltTracked(ck, p))
+  MS.refresh()
+end, 20)
+MS.trackBtn:SetPoint("RIGHT", rHead, "RIGHT", 0, 0)
+MS.trackBtn:SetFrameLevel(rHead:GetFrameLevel() + 2)
+UI.Tip(MS.trackBtn, "Track", "Keeps this shopping list in Characters, where your other characters can see it. Untrack to remove it.")
+MS.trackBtn:Hide()
+function MS.updateTrack(trackable, key)
+  MS.trackKey = trackable and key or nil
+  MS.trackBtn:SetShown(trackable and true or false)
+  if trackable then MS.trackBtn:SetText(NW.AltTracked(MS.charKey(), key) and "Tracked" or "Track") end
+end
 -- Fishing draws its own page in this space (Professions/Fishing.lua)
 NW.ProfUI = { page = page, MID_X = MID_X, MID_W = MID_W, RIGHT_X = RIGHT_X, RIGHT_W = RIGHT_W }
 local rTotal = UI.Text(right, 12, S.text)
@@ -4171,6 +4188,7 @@ refresh = function()
     MS.ctl:SetShown(isMissing and not isProfit)
   end
   rHead.text:SetText(isProfit and "Profit" or isMissing and "Recipe collection" or isCraft and "Shopping list" or "Gathering plan")
+  MS.updateTrack(planPanel and isCraft and not isProfit and not isMissing and mode ~= "alts", p.key)
   scrollDraw = isProfit and function() drawProfitRows(p.key) end
     or isMissing and function() drawMissingRows(p.key) end
     or (not isCraft and function() drawGatherRows(p.key) end) or nil
@@ -4948,15 +4966,34 @@ do
 end
 
 -- Characters: the last shopping list each character saved (NodewalkerDB.altShop), read-only.
--- Saved whenever a Leveling plan builds its list: one compact snapshot per character and
+-- Saved when a tracked Leveling plan builds its list: one compact snapshot per character and
 -- profession (item IDs, counts, group), never the plan or the catalog. The view plans nothing.
 -- Keys stay "Name-Realm" as saved (Forever's client can report an empty realm: "Name-").
 function MS.charKey() return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?") end
+-- only the professions you Track (Leveling › Track) are saved and listed (NodewalkerDB.altTrack)
+function NW.AltTracked(ck, key)
+  local t = NW.db and NW.db.altTrack and NW.db.altTrack[ck]
+  return t and t[key] and true or false
+end
+function MS.setTracked(ck, key, on)
+  local db = NW.db
+  db.altTrack = db.altTrack or {}
+  if on then
+    db.altTrack[ck] = db.altTrack[ck] or {}
+    db.altTrack[ck][key] = true
+  else
+    if db.altTrack[ck] then db.altTrack[ck][key] = nil if not next(db.altTrack[ck]) then db.altTrack[ck] = nil end end
+    local all = db.altShop
+    if all and all[ck] then all[ck][key] = nil if not next(all[ck]) then all[ck] = nil end end
+  end
+  if NW.Tooltips and NW.Tooltips.ForgetNeeds then NW.Tooltips.ForgetNeeds() end
+end
 function MS.snapshotShop(key, from, to, spend, list, plan)
   local db = NW.db
   if not db then return end
-  db.altShop = db.altShop or {}
   local ck = MS.charKey()
+  if not NW.AltTracked(ck, key) then return end
+  db.altShop = db.altShop or {}
   db.altShop[ck] = db.altShop[ck] or {}
   local tools = {}
   if plan and NW.PlanTools then for _, tl in ipairs(NW.PlanTools(key, plan)) do tools[tl.item] = true end end
@@ -5001,7 +5038,9 @@ function MS.altPlans()
     if realm == "" or realm == "?" then realm = nil end
     names[name] = (names[name] or 0) + 1
     for key, s in pairs(profs) do
-      out[#out + 1] = { ck = ck, key = key, s = s, me = ck == me, name = name, realm = realm, sameRealm = realm == myRealm }
+      if NW.AltTracked(ck, key) then
+        out[#out + 1] = { ck = ck, key = key, s = s, me = ck == me, name = name, realm = realm, sameRealm = realm == myRealm }
+      end
     end
   end
   for _, p in ipairs(out) do
@@ -5132,8 +5171,7 @@ end
 -- remove a saved plan, after asking
 function MS.altRemove(p)
   local function go()
-    local all = NW.db.altShop
-    if all and all[p.ck] then all[p.ck][p.key] = nil if not next(all[p.ck]) then all[p.ck] = nil end end
+    MS.setTracked(p.ck, p.key, false)
     if MS.altSel == p.ck .. "|" .. p.key then MS.altSel = nil end
     refresh()
   end
@@ -5191,7 +5229,7 @@ function MS.altsBuild()
   f.empty = UI.Text(f, 12, S.dim, "CENTER")
   f.empty:SetPoint("CENTER")
   f.empty:SetWidth(MID_W - 40)
-  f.empty:SetText("No saved lists yet. Open a Leveling plan on each character: its shopping list is saved here.")
+  f.empty:SetText("No tracked lists yet. On each character, open a Leveling plan and press Track.")
   f:Hide()
   MS.altsFrame = f
 end

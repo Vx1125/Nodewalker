@@ -300,7 +300,7 @@ local function needs()
   local shop, sent = NW.db.altShop or {}, NW.db.altSent or {}
   for ck, plans in pairs(shop) do
     for key, p in pairs(plans) do
-      for _, it in ipairs(p.items or {}) do
+      for _, it in ipairs(NW.AltTracked and not NW.AltTracked(ck, key) and {} or p.items or {}) do
         if it.id and it.g ~= "r" and it.g ~= "t" then
           local l = needIndex[it.id] or {}
           l[#l + 1] = { ck = ck, key = key, need = it.need or 0, have = it.have or 0, t = p.t,

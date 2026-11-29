@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Characters: only professions you Track (button on the Leveling shopping list) are saved and listed; looking at other professions no longer adds them.
 - Smart Tooltips: Wool, Silk, Mageweave and Runecloth show what each capital still needs to Exalted in cloth turn-ins, and what the Runecloth costs.
 
 ## 1.6.0
