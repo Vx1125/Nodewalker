@@ -395,10 +395,18 @@ end
 
 -- reputation from the start of Neutral, or nil when the game doesn't know the faction yet
 local function standing(factionID)
-  if not GetFactionInfoByID then return nil end
-  local ok, name, _, sid, _, _, value = pcall(GetFactionInfoByID, factionID)
-  if not ok or not name or not readable(value) or type(value) ~= "number" then return nil end
-  return value, sid
+  -- the current client's call first (a table; currentStanding counts from the start of Neutral)
+  if C_Reputation and C_Reputation.GetFactionDataByID then
+    local ok, d = pcall(C_Reputation.GetFactionDataByID, factionID)
+    if ok and type(d) == "table" and d.name and readable(d.currentStanding) and type(d.currentStanding) == "number" then
+      return d.currentStanding, d.reaction
+    end
+  end
+  if GetFactionInfoByID then
+    local ok, name, _, sid, _, _, value = pcall(GetFactionInfoByID, factionID)
+    if ok and name and readable(value) and type(value) == "number" then return value, sid end
+  end
+  return nil
 end
 
 -- what one faction still needs: reputation, Runecloth, and the open one-time donations
