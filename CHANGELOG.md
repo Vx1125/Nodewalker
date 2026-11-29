@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Smart Tooltips: herbs and veins in the world show the Herbalism or Mining skill needed and the price of what they give.
 - Faster leveling plans, Material Finder hunting grounds and route building in big zones; the GatherMate2 import runs over a few seconds instead of at once (fixes "script ran too long").
 - Skinning tooltips for dungeon, raid and city creatures too, except Blackwing Lair, Zul'Gurub and Ahn'Qiraj (Classic data; not added as farming sources).
 

@@ -361,6 +361,34 @@ function TT.Needs(tip, itemID)
 end
 
 ------------------------------------------------------------------------
+-- Herb and ore nodes in the world: the skill they need and what they give
+------------------------------------------------------------------------
+function TT.Node(tip, name)
+  if not on("tipNodes") then return end
+  local node = NW.NODES and NW.NODES[name]
+  local item = NW.NODE_ITEMS and NW.NODE_ITEMS[name]
+  if not node then return end
+  local prof = node[1] == "ore" and "mining" or "herbalism"
+  local label = node[1] == "ore" and "Mining" or "Herbalism"
+  tip:AddLine(" ")
+  tip:AddLine(label, GOLD[1], GOLD[2], GOLD[3])
+  local req = node[2]
+  if req then
+    local have = NW.ProfSkill and NW.ProfSkill(prof)
+    local c = (not have or have < req) and RED or DIM
+    tip:AddLine("  Requires " .. label .. " " .. req, c[1], c[2], c[3])
+  end
+  if item then
+    local right = ""
+    if on("tipValues") then
+      local p = auction(item)
+      right = p and ("~" .. NW.Money(p * (1 - AH_CUT)) .. " each") or "No price"
+    end
+    tip:AddDoubleLine("  " .. icon(item) .. itemName(item), right, 1, 1, 1, 1, 1, 1)
+  end
+end
+
+------------------------------------------------------------------------
 -- The hooks
 ------------------------------------------------------------------------
 local done = setmetatable({}, { __mode = "k" }) -- [tooltip] = what this fill already has
@@ -411,7 +439,33 @@ local function onUnit(tip)
   done[tip] = { mark, tip:NumLines() }
   if tip:NumLines() > n then tip:Show() end
 end
-TT.OnItem, TT.OnUnit = onItem, onUnit
+-- a world object's tooltip (a herb or a vein): its first line is the node's name
+local function onObject(tip)
+  if not NW.db or st().tipOn == false then return end
+  if tip.IsForbidden and tip:IsForbidden() then return end
+  if not modifierOK() then return end
+  if tip.GetUnit then local _, unit = tip:GetUnit() if unit then return end end
+  if tip.GetItem then local _, link = tip:GetItem() if link then return end end
+  local name = tip.GetName and tip:GetName()
+  local fs = name and _G[name .. "TextLeft1"]
+  local text = fs and fs.GetText and fs:GetText()
+  if not (text and readable(text) and type(text) == "string") then return end
+  text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  if not (NW.NODES and NW.NODES[text]) then return end
+  local mark = "n" .. text
+  local d = done[tip]
+  if d and d[1] == mark and tip:NumLines() >= d[2] then return end
+  watch(tip)
+  local n = tip:NumLines()
+  pcall(TT.Node, tip, text)
+  done[tip] = { mark, tip:NumLines() }
+  if tip:NumLines() > n then tip:Show() end
+end
+TT.OnItem, TT.OnUnit, TT.OnObject = onItem, onUnit, onObject
+if GameTooltip and GameTooltip.HookScript then GameTooltip:HookScript("OnShow", function(t) onObject(t) end) end
+if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Object then
+  TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Object, function(tip) if tip == GameTooltip then onObject(tip) end end)
+end
 
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
   TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data)

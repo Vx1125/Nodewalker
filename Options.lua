@@ -914,13 +914,14 @@ end
 ------------------------------------------------------------------------
 newPage("tips", "Tooltips", "Interface\\Icons\\INV_Misc_Note_01")
 heading(1, "Smart Tooltips")
-check(1, "Show Nodewalker lines", "tipOn", "In the game's item and creature tooltips. /nw tips turns them on or off.")
+check(1, "Show Nodewalker lines", "tipOn", "In the game's item, creature, herb and vein tooltips. /nw tips turns them on or off.")
 track("tipMode", "Show")
 dependsOn(place(1, UI.Dropdown(page, COL_W - 20, "Show", { { "always", "Always" }, { "shift", "Hold Shift" }, { "ctrl", "Hold Ctrl" }, { "alt", "Hold Alt" } },
   function() return s().tipMode or "always" end, function(v) s().tipMode = v end, 200), 30, 2), "tipOn")
 heading(1, "Sections")
 dependsOn(check(1, "Disenchanting", "tipDisenchant", "Uncommon, rare and epic weapons and armour: what they break into and the Enchanting skill needed."), "tipOn")
 dependsOn(check(1, "Skinning", "tipSkinning", "Creatures: the Skinning skill needed and what they give."), "tipOn")
+dependsOn(check(1, "Herbs and ore", "tipNodes", "Herbs and veins in the world: the skill needed and what they give."), "tipOn")
 dependsOn(check(1, "Character needs", "tipNeeds", "Materials your saved shopping lists still need (Professions › Characters).",
   function() if NW.Tooltips then NW.Tooltips.ForgetNeeds() end end), "tipOn")
 heading(2, "Details")
