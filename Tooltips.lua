@@ -187,9 +187,12 @@ function TT.Disenchant(tip, itemID, data)
   if canAuction and (settled or not ahNet) then all[#all + 1] = { "Auction", ahNet or false } mine[#mine + 1] = all[#all] end
   local G = GREENISH
   local function gain(v) return sell > 0 and ("+" .. cash(v - sell) .. " over vendor") or ("~" .. cash(v)) end
+  local GHEX = ("|cff%02x%02x%02x"):format(math.floor(G[1] * 255 + 0.5), math.floor(G[2] * 255 + 0.5), math.floor(G[3] * 255 + 0.5))
+  -- one line, the same in every case: which action, and what it adds over the vendor
   local function say(best, v)
-    if best == "Vendor" then tip:AddDoubleLine("  Vendor", "Best value", DIM[1], DIM[2], DIM[3], 1, 1, 1)
-    elseif best then tip:AddDoubleLine("  " .. best, gain(v), G[1], G[2], G[3], G[1], G[2], G[3]) end
+    if not best then return end
+    local right = best == "Vendor" and "Vendor" or (best .. "  " .. GHEX .. gain(v) .. "|r")
+    tip:AddDoubleLine("  Best available option", right, DIM[1], DIM[2], DIM[3], 1, 1, 1)
   end
   local best, bestV = TT.BestValue(all)
   if best and (best ~= "Disenchant" or canDE) then say(best, bestV) return end
