@@ -361,6 +361,100 @@ function TT.Needs(tip, itemID)
 end
 
 ------------------------------------------------------------------------
+-- Cloth reputation: what's left to Exalted with each capital, in cloth
+------------------------------------------------------------------------
+-- cMaNGOS classic-db @ 13e9337 (GPL-3.0), quest_template: each quartermaster's one-time
+-- donations of 60 Wool, Silk, Mageweave and Runecloth (150 reputation each), then
+-- Additional Runecloth, 20 for 50, repeatable. WoW Classic values; Forever unconfirmed.
+local WOOL, SILK, MAGE, RUNE = 2592, 4306, 4338, 14047
+local DONATION, EXTRA, EXTRA_CLOTH = 150, 50, 20
+local EXALTED = 42000 -- from the start of Neutral
+local CLOTH_FACTIONS = {
+  Horde = {
+    { 76, "Orgrimmar", { [WOOL] = 7826, [SILK] = 7827, [MAGE] = 7831, [RUNE] = 7824 } },
+    { 68, "Undercity", { [WOOL] = 7813, [SILK] = 7814, [MAGE] = 7817, [RUNE] = 7818 } },
+    { 81, "Thunder Bluff", { [WOOL] = 7820, [SILK] = 7821, [MAGE] = 7822, [RUNE] = 7823 } },
+    { 530, "Darkspear Trolls", { [WOOL] = 7833, [SILK] = 7834, [MAGE] = 7835, [RUNE] = 7836 } },
+  },
+  Alliance = {
+    { 72, "Stormwind", { [WOOL] = 7791, [SILK] = 7793, [MAGE] = 7794, [RUNE] = 7795 } },
+    { 47, "Ironforge", { [WOOL] = 7802, [SILK] = 7803, [MAGE] = 7804, [RUNE] = 7805 } },
+    { 69, "Darnassus", { [WOOL] = 7792, [SILK] = 7798, [MAGE] = 7799, [RUNE] = 7800 } },
+    { 54, "Gnomeregan Exiles", { [WOOL] = 7807, [SILK] = 7808, [MAGE] = 7809, [RUNE] = 7811 } },
+  },
+}
+TT.CLOTH_FACTIONS = CLOTH_FACTIONS
+
+local function questDone(q)
+  if C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
+    local ok, v = pcall(C_QuestLog.IsQuestFlaggedCompleted, q) if ok and readable(v) then return v and true or false end
+  end
+  if IsQuestFlaggedCompleted then local ok, v = pcall(IsQuestFlaggedCompleted, q) if ok and readable(v) then return v and true or false end end
+  return false
+end
+
+-- reputation from the start of Neutral, or nil when the game doesn't know the faction yet
+local function standing(factionID)
+  if not GetFactionInfoByID then return nil end
+  local ok, name, _, sid, _, _, value = pcall(GetFactionInfoByID, factionID)
+  if not ok or not name or not readable(value) or type(value) ~= "number" then return nil end
+  return value, sid
+end
+
+-- what one faction still needs: reputation, Runecloth, and the open one-time donations
+function TT.ClothPlan(f, value)
+  local need = math.max(0, EXALTED - value)
+  local mult = 1
+  local race = UnitRace and select(2, UnitRace("player"))
+  if race == "Human" then mult = 1.1 end -- Diplomacy: +10% reputation
+  local plan = { need = need, rune = 0, open = {} }
+  for _, item in ipairs({ WOOL, SILK, MAGE, RUNE }) do
+    if need > 0 and not questDone(f[3][item]) then
+      plan.open[item] = true
+      need = need - DONATION * mult
+      if item == RUNE then plan.rune = plan.rune + 60 end
+    end
+  end
+  if need > 0 then plan.rune = plan.rune + math.ceil(need / (EXTRA * mult) - 1e-9) * EXTRA_CLOTH end
+  return plan
+end
+
+local function num(n)
+  if BreakUpLargeNumbers then local ok, v = pcall(BreakUpLargeNumbers, n) if ok and v then return v end end
+  return tostring(n)
+end
+
+function TT.Cloth(tip, itemID)
+  if not on("tipCloth") then return end
+  if itemID ~= WOOL and itemID ~= SILK and itemID ~= MAGE and itemID ~= RUNE then return end
+  local side = UnitFactionGroup and UnitFactionGroup("player")
+  local list = side and CLOTH_FACTIONS[side]
+  if not list then return end
+  local rows = {}
+  for _, f in ipairs(list) do
+    local value = standing(f[1])
+    if value then
+      local plan = TT.ClothPlan(f, value)
+      local right
+      if plan.need <= 0 then right = DIMHEX .. "Exalted|r"
+      elseif itemID == RUNE then right = num(plan.rune) .. " Runecloth"
+      elseif plan.open[itemID] then right = "Donation +" .. DONATION
+      end
+      if right then rows[#rows + 1] = { f[2], right, plan } end
+    end
+  end
+  if #rows == 0 then return end
+  tip:AddLine(" ")
+  tip:AddDoubleLine("Reputation to Exalted", "Classic data", GOLD[1], GOLD[2], GOLD[3], DIM[1], DIM[2], DIM[3])
+  local price = itemID == RUNE and on("tipValues") and auction(RUNE)
+  for _, r in ipairs(rows) do
+    local right = r[2]
+    if price and r[3].rune > 0 then right = right .. "  " .. DIMHEX .. "~" .. NW.Money(r[3].rune * price, "mid") .. "|r" end
+    tip:AddDoubleLine("  " .. r[1], right, 1, 1, 1, 1, 1, 1)
+  end
+end
+
+------------------------------------------------------------------------
 -- Herb and ore nodes in the world: the skill they need and what they give
 ------------------------------------------------------------------------
 function TT.Node(tip, name)
@@ -417,6 +511,7 @@ local function onItem(tip, data)
   watch(tip)
   local n = tip:NumLines()
   pcall(TT.Disenchant, tip, id, data)
+  pcall(TT.Cloth, tip, id)
   pcall(TT.Needs, tip, id)
   done[tip] = { mark, tip:NumLines() }
   if tip:NumLines() > n then tip:Show() end

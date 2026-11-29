@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Smart Tooltips: Wool, Silk, Mageweave and Runecloth show what each capital still needs to Exalted in cloth turn-ins, and what the Runecloth costs.
+
 ## 1.6.0
 - Smart Tooltips: herbs and veins in the world show the Herbalism or Mining skill needed and the price of what they give.
 - Faster leveling plans, Material Finder hunting grounds and route building in big zones; the GatherMate2 import runs over a few seconds instead of at once (fixes "script ran too long").

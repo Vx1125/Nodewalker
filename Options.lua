@@ -922,6 +922,7 @@ heading(1, "Sections")
 dependsOn(check(1, "Disenchanting", "tipDisenchant", "Uncommon, rare and epic weapons and armour: what they break into and the Enchanting skill needed."), "tipOn")
 dependsOn(check(1, "Skinning", "tipSkinning", "Creatures: the Skinning skill needed and what they give."), "tipOn")
 dependsOn(check(1, "Herbs and ore", "tipNodes", "Herbs and veins in the world: the skill needed and what they give."), "tipOn")
+dependsOn(check(1, "Cloth reputation", "tipCloth", "Wool, Silk, Mageweave and Runecloth: what each capital still needs to Exalted."), "tipOn")
 dependsOn(check(1, "Character needs", "tipNeeds", "Materials your saved shopping lists still need (Professions › Characters).",
   function() if NW.Tooltips then NW.Tooltips.ForgetNeeds() end end), "tipOn")
 heading(2, "Details")
