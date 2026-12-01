@@ -2,7 +2,7 @@
 
 ## Unreleased
 - Material Finder: hover "Used in N recipes" to see which recipes, their profession and how many each needs.
-- Cooking: the search box no longer runs under the Profit and Characters tabs (Cooking's five views fill the row, so it's left out there).
+- Professions: the search box moved above the profession list, the same place for every profession and view (it ran under Cooking's Profit and Characters tabs).
 
 ## 1.7.0
 - Characters: only professions you Track (button on the Leveling shopping list) are saved and listed; looking at other professions no longer adds them.

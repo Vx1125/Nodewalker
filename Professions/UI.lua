@@ -40,7 +40,7 @@ NW.On("GET_ITEM_INFO_RECEIVED", function() page.dirty = true end)
 ------------------------------------------------------------------------
 local LIST_W, PROF_H = 164, 30
 local list = UI.Box(page, LIST_W, #NW.PROFS * PROF_H + 8)
-list:SetPoint("TOPLEFT", 16, -8)
+list:SetPoint("TOPLEFT", 16, -38) -- under the search box
 local profRows = {}
 local mode, openMode, craftClick, knowsRecipe
 local firstOpen = true -- the first look picks the view that fits your skill
@@ -256,17 +256,7 @@ do
       if on then x = x + WIDTHS[i] + 4 end
       b.hide = not on
     end
-    -- the search box takes what's left of the row; with Cooking's five views there's no
-    -- room left, so it stays out (it ran under Profit and Characters)
-    MS.searchRoom = MID_W - x >= 100
-    if MS.search then
-      MS.search:SetWidth(math.max(100, MID_W - x))
-      MS.search:SetShown(MS.searchRoom and not MS.altsOn)
-      -- a filter typed elsewhere doesn't stay on, unseen (cleared after this redraw)
-      if not MS.searchRoom and (MS.search:GetText() or "") ~= "" and C_Timer then
-        C_Timer.After(0, function() if not MS.searchRoom then MS.search:SetText("") end end)
-      end
-    end
+
   end
   -- the Fishing + Cooking plan (Fishing.lua) shows the same row as Cooking's
   NW.COOK_VIEWS = VIEWS
@@ -389,10 +379,11 @@ local profitFilters = UI.CheckMenu(profitCtl, "Filters", 100, {
 }, function() refresh() end)
 profitFilters:SetPoint("RIGHT", 0, 0)
 
--- Search: filters the list below (recipes, materials, zones)
-local search = CreateFrame("EditBox", nil, mid, "BackdropTemplate")
-search:SetSize(176, 24)
-search:SetPoint("RIGHT", viewRow, "RIGHT", 0, 0)
+-- Search: filters the open view's list (recipes, materials, zones). It sits above the
+-- professions, in the same place for every profession and view (as in Material Finder)
+local search = CreateFrame("EditBox", nil, page, "BackdropTemplate")
+search:SetSize(LIST_W, 24)
+search:SetPoint("TOPLEFT", 16, -8)
 MS.search = search
 UI.Flat(search, S.sunk, S.edge)
 search:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 12, "")
@@ -4096,6 +4087,7 @@ refresh = function()
   local fishPanel = fishing or mode == "fishcook"
   mid:SetShown(not fishPanel)
   right:SetShown(not fishPanel)
+  MS.search:SetShown(not fishPanel and not MS.altsOn) -- nothing to filter on the fishing panel
   if NW.FishPanel then NW.FishPanel(fishPanel, fishing and "fishing" or "cooking") end
   if fishPanel then NW.SetWindowSubtitle(p.name) return end
   local vk = selected .. ":" .. mode .. ":" .. searchText
@@ -5672,7 +5664,7 @@ function MS.altsRight(p)
 end
 function MS.altsShow(on)
   MS.altsOn = on
-  if MS.search then MS.search:SetShown(not on and MS.searchRoom ~= false) end
+  if MS.search then MS.search:SetShown(not on) end
   if not on then
     hSkill:SetWidth(MID_W - 48 - 272)
     if MS.altsFrame then MS.altsFrame:Hide() end
