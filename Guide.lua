@@ -480,7 +480,26 @@ fullOnHover(W.nameHit, W.name)
 W.subHit = CreateFrame("Frame", nil, right)
 W.subHit:SetAllPoints(W.sub)
 W.subHit:EnableMouse(true)
-fullOnHover(W.subHit, W.sub)
+-- the recipes it's used in, by name (the line only says how many)
+W.subHit:SetScript("OnEnter", function(self)
+  local list = type(sel.id) == "number" and M.UsedBy and M.UsedBy(sel.id)
+  local cut = W.sub.IsTruncated and W.sub:IsTruncated()
+  if not (list and #list > 0) and not cut then return end
+  GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+  if cut then GameTooltip:AddLine(W.sub:GetText() or "", 1, 1, 1, true) end
+  if list and #list > 0 then
+    GameTooltip:AddLine(("Used in %d recipe%s"):format(#list, #list == 1 and "" or "s"), S.gold[1], S.gold[2], S.gold[3])
+    local MAX = 20
+    for i = 1, math.min(MAX, #list) do
+      local u = list[i]
+      local prof = NW.PROF_BY_KEY and NW.PROF_BY_KEY[u[1]]
+      GameTooltip:AddDoubleLine(u[2].name .. ((u[3] or 1) > 1 and ("  x" .. u[3]) or ""), prof and prof.name or u[1], 1, 1, 1, S.dim[1], S.dim[2], S.dim[3])
+    end
+    if #list > MAX then GameTooltip:AddLine(("and %d more"):format(#list - MAX), S.dim[1], S.dim[2], S.dim[3]) end
+  end
+  GameTooltip:Show()
+end)
+W.subHit:SetScript("OnLeave", GameTooltip_Hide)
 W.ah = UI.Button(right, "Search AH", 86, function()
   if type(sel.id) ~= "number" or not NW.SearchAH then return end
   local n = NW.ItemName(sel.id)

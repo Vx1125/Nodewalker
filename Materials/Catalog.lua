@@ -40,7 +40,22 @@ M.ACCENT = {
   meat = "|cffb87a68", elemental = "|cffd6a85a", reagent = "|cffb8806a", vendor = "|cffe0dbd0", crafted = "|cffd6b266",
 }
 
-local entries, byID, uses
+local entries, byID, uses, usedBy
+-- the recipes that use an item: { { profession key, recipe, count }, ... }, sorted by profession then skill
+function M.UsedBy(id)
+  M.Build()
+  local l = usedBy and usedBy[id]
+  if l and not l.sorted then
+    table.sort(l, function(a, b)
+      if a[1] ~= b[1] then return a[1] < b[1] end
+      local sa, sb = a[2].orange or a[2].learn or 0, b[2].orange or b[2].learn or 0
+      if sa ~= sb then return sa < sb end
+      return (a[2].name or "") < (b[2].name or "")
+    end)
+    l.sorted = true
+  end
+  return l
+end
 local function add(id, cat, name)
   if not id then return end
   local e = byID[id]
@@ -106,10 +121,16 @@ function M.Build()
   local made = {}
   -- both recipe sources: the profession lists and the catalog rows they don't already hold
   -- (NW.CatalogAdder merges a catalog row into a matching list recipe instead of adding it)
+  usedBy = {}
   for _, book in ipairs({ NW.RECIPES or {}, NW.CATALOG or {} }) do
-    for _, list in pairs(book) do
+    for key, list in pairs(book) do
       for _, r in ipairs(list) do
-        for _, re in ipairs(r.reagents or {}) do uses[re[1]] = (uses[re[1]] or 0) + 1 end
+        for _, re in ipairs(r.reagents or {}) do
+          uses[re[1]] = (uses[re[1]] or 0) + 1
+          local l = usedBy[re[1]] or {}
+          l[#l + 1] = { key, r, re[2] }
+          usedBy[re[1]] = l
+        end
         if r.item and not made[r.item] then made[r.item] = r end
       end
     end

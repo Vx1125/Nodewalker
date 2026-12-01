@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Material Finder: hover "Used in N recipes" to see which recipes, their profession and how many each needs.
 - Cooking: the search box no longer runs under the Profit and Characters tabs (Cooking's five views fill the row, so it's left out there).
 
 ## 1.7.0
