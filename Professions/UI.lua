@@ -256,8 +256,17 @@ do
       if on then x = x + WIDTHS[i] + 4 end
       b.hide = not on
     end
-    -- the search box takes what's left of the row
-    if MS.search then MS.search:SetWidth(math.max(100, MID_W - x)) end
+    -- the search box takes what's left of the row; with Cooking's five views there's no
+    -- room left, so it stays out (it ran under Profit and Characters)
+    MS.searchRoom = MID_W - x >= 100
+    if MS.search then
+      MS.search:SetWidth(math.max(100, MID_W - x))
+      MS.search:SetShown(MS.searchRoom and not MS.altsOn)
+      -- a filter typed elsewhere doesn't stay on, unseen (cleared after this redraw)
+      if not MS.searchRoom and (MS.search:GetText() or "") ~= "" and C_Timer then
+        C_Timer.After(0, function() if not MS.searchRoom then MS.search:SetText("") end end)
+      end
+    end
   end
   -- the Fishing + Cooking plan (Fishing.lua) shows the same row as Cooking's
   NW.COOK_VIEWS = VIEWS
@@ -5663,7 +5672,7 @@ function MS.altsRight(p)
 end
 function MS.altsShow(on)
   MS.altsOn = on
-  if MS.search then MS.search:SetShown(not on) end
+  if MS.search then MS.search:SetShown(not on and MS.searchRoom ~= false) end
   if not on then
     hSkill:SetWidth(MID_W - 48 - 272)
     if MS.altsFrame then MS.altsFrame:Hide() end
