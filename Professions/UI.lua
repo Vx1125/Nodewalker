@@ -320,6 +320,8 @@ local opts = {
   UI.CheckMenu(optRow, "Options", 104, {
     { "Include purchasable recipes", function() return st().planRecipeItems end,
       function(v) st().planRecipeItems = v; NW.InvalidatePlans() end, "Plans with vendor and drop recipes too, and adds them to the shopping list." },
+    { "Merchant's Favor recipes", function() return st().planFavor end,
+      function(v) st().planFavor = v; NW.InvalidatePlans() end, "Plans with recipes bought with Merchant's Favor (from Waylaid Crates) too. Recipes that need Friendly or better stay out until you have the standing." },
     { "Start from skill 1", function() return st().planFromStart end, function(v) st().planFromStart = v end,
       "Plans every step from 1, not from your skill." },
     { "Re-plan at today's prices", action = function() if MS.kitKey then NW.RebuildKit(MS.kitKey) end end,
@@ -2874,6 +2876,7 @@ function MS.itemRepText(r, plain)
   return (have >= need and "|cff94ba78" or "|cffd17665") .. text .. "|r"
 end
 -- a recipe you can't buy yet: Favor or the recipe item's reputation too low (only when the game says your standing)
+NW.FactionStanding = function(id) return MS.factionStanding(id) end
 function NW.FavorBlocked(r)
   local need = MS.favorRep(r)
   if need then

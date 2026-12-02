@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Leveling plans leave out Merchant's Favor recipes (Waylaid Crates) and recipes that need Friendly or better until you have the standing (Options › Merchant's Favor recipes to include them).
 - Leveling plans include recipes from vendors and the auction house by default (Options › Include purchasable recipes to turn it off).
 - A step that needs a vendor recipe names your faction's vendor; click it to show the vendor on the map. Missing recipes' Show on map goes to the vendor too.
 - Smart Tooltips: recipe items show the profession and skill, whether you know the recipe (or need more skill), and its skill-up colours.

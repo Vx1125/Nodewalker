@@ -1009,6 +1009,21 @@ local function craftCost(r, sell)
   return math.max(cost, 0), unknown
 end
 
+-- Recipes too slow to get for a leveling plan (unless you know them): Merchant's Favor ones
+-- (the Favor comes from Waylaid Crates), unless Options says otherwise, and ones whose recipe
+-- needs Friendly or better with a faction you aren't at yet (or the game can't say)
+function NW.SlowRecipe(r)
+  if not NW.db.settings.planFavor and r.where then
+    for tok in r.where:gmatch("[^;]+") do if tok == "F" then return true end end
+  end
+  local n = r.recipeItem and NW.RECIPE_REP and NW.RECIPE_REP[r.recipeItem]
+  if n and n[2] and n[2] >= 5 then
+    local have = NW.FactionStanding and select(2, NW.FactionStanding(n[1]))
+    if not have or have < n[2] then return true end
+  end
+  return false
+end
+
 -- a vendor of your faction, or a neutral one, sells the recipe item (Catalog "V" codes)
 function NW.OwnVendor(r)
   local w = r.where
@@ -1052,7 +1067,7 @@ end
 local function kitSig(key)
   local s = NW.db.settings
   local sell = key ~= "cooking" and s.planSellBack or false
-  return "k5|" .. (s.planStrategy or "") .. "|" .. tostring(sell) .. "|" .. (s.planRecipeItems and "r" or "")
+  return "k5|" .. (s.planStrategy or "") .. "|" .. tostring(sell) .. "|" .. (s.planRecipeItems and "r" or "") .. (s.planFavor and "f" or "")
     .. "|" .. (key == "cooking" and NW.CookAllow and NW.CookAllowKey() or "")
 end
 -- The baseline kit: one plan from 1 to 300 at today's prices, ignoring
@@ -1088,7 +1103,7 @@ function NW.BuildPlan(key, from, to)
   -- Cooking has no resale choice on its page, so it never counts one
   local sell = key ~= "cooking" and s.planSellBack or false
   local cacheKey = ("%s:%d:%d:%s%s:%s:%s"):format(key, from, to, s.planRecipeItems and "r" or "", sell == "de" and "d" or sell and "s" or "", strategy or "",
-    allow and NW.CookAllowKey() or "") .. ":" .. (NW.FavorKey and NW.FavorKey() or "")
+    allow and NW.CookAllowKey() or "") .. ":" .. (NW.FavorKey and NW.FavorKey() or "") .. (s.planFavor and "f" or "")
   local recipes = NW.RECIPES[key] or {}
   local kit
   if building then
@@ -1175,7 +1190,7 @@ function NW.BuildPlan(key, from, to)
     trainerI[i] = r.src == "rank" or r.src == "trainer"
     reqI[i] = required(key, r)
     offI[i] = NW.NO_LEVEL[r.name] or (trainerI[i] and not knownI[i] and NW.NotAtTrainer(key, r)) or false
-    favI[i] = (not knownI[i] and NW.FavorBlocked and NW.FavorBlocked(r)) or false
+    favI[i] = (not knownI[i] and ((NW.FavorBlocked and NW.FavorBlocked(r)) or NW.SlowRecipe(r))) or false
   end
   -- only recipes you could use at this point and that still give skill-ups can be
   -- picked: the list (in recipe order) changes only where one comes in or goes grey
