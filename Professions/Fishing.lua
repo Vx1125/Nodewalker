@@ -55,7 +55,9 @@ F.BRACKETS = {
     later = { "Wetlands", "Ashenvale", "Hillsbrad Foothills", "Stonetalon Mountains" }, laterAt = 125 },
   { 150, 225, zones = { "Dustwallow Marsh", "Alterac Mountains", "Arathi Highlands", "Desolace", "Stranglethorn Vale",
     "Swamp of Sorrows", "Thousand Needles" }, best = "Dustwallow Marsh", lure = 6532 },
-  { 225, 300, zones = { "Tanaris", "Feralas", "The Hinterlands", "Felwood", "Un'Goro Crater", "Western Plaguelands" }, lure = 6532 },
+  -- best: wow-professions.com's WoW Forever guide fishes Feralas lakes and rivers (not Jademir
+  -- Lake) from 255 to 300 with Bright Baubles; checked 2026-12-01
+  { 225, 300, zones = { "Tanaris", "Feralas", "The Hinterlands", "Felwood", "Un'Goro Crater", "Western Plaguelands" }, best = "Feralas", lure = 6532 },
 }
 -- Fish: skill = where the guides fish it; zones only where a source names them.
 -- No skill: a fish the cooking data uses that no source places.
@@ -80,7 +82,10 @@ F.FISH = {
   -- condition 322, the Winter Season Fishing event. Classic data; not verified in Forever.
   [13756] = { skill = 225, bracket = 4, zones = { "Tanaris", "Azshara" }, note = "Coast", src = "guide", zoneSrc = "classic" },
   [13755] = { skill = 225, bracket = 4, zones = { "Tanaris", "Azshara", "Stranglethorn Vale", "The Hinterlands", "Feralas" }, note = "Coast, winter only", season = "winter", src = "guide", zoneSrc = "classic" },
-  [13758] = { skill = 300, zones = { "Western Plaguelands", "The Hinterlands", "Moonglade", "Felwood", "Un'Goro Crater" }, note = "Lakes and rivers", src = "forever" },
+  -- Raw Redgill: Method's zones, plus Feralas from wow-professions.com and ConquestCapped's WoW
+  -- Forever guides (inland water; wow-professions: not Jademir Lake), checked 2026-12-01. In the
+  -- Classic loot tables Feralas's only Redgill water is Jademir Lake, so Forever differs or a guide is wrong.
+  [13758] = { skill = 300, zones = { "Feralas", "Western Plaguelands", "The Hinterlands", "Moonglade", "Felwood", "Un'Goro Crater" }, note = "Lakes and rivers; in Feralas not Jademir Lake (guides)", src = "forever" },
   [4603] = { skill = 300, zones = { "Tanaris", "The Hinterlands" }, note = "Coast", src = "forever" },
   -- Stonescale Eel: cMaNGOS classic-db fishing loot (Tanaris and Azshara coastal areas, reference
   -- tables 11009 and 11105) and the Stonescale Eel Swarm pool (gameobject 180712). Classic data.

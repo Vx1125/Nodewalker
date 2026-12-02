@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Fishing: Feralas is marked best for 225-300, and Raw Redgill now lists Feralas (lakes and rivers, not Jademir Lake), from the current WoW Forever guides.
+
 ## 1.8.0
 - Material Finder: hover "Used in N recipes" to see which recipes, their profession and how many each needs.
 - Professions: the search box moved above the profession list, the same place for every profession and view (it ran under Cooking's Profit and Characters tabs).
