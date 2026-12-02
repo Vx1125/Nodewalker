@@ -725,6 +725,11 @@ for i = 1, STEP_FRAMES do
     GameTooltip:AddDoubleLine("Source", src, S.dim[1], S.dim[2], S.dim[3], 1, 1, 1)
     if stp.needsRecipe then
       GameTooltip:AddLine("You need this recipe first.", 1, 0.5, 0.25, true)
+      local v = NW.RecipeVendors(r.recipeItem)[1]
+      if v and v.ok then
+        GameTooltip:AddDoubleLine("Vendor", v.name .. ", " .. v.zone, S.dim[1], S.dim[2], S.dim[3], 1, 1, 1)
+        if v.mapID then GameTooltip:AddLine("Click: show on map", S.dim[1], S.dim[2], S.dim[3]) end
+      end
       if not st().planRecipeItems then GameTooltip:AddLine("No trainer recipe gives skill-ups here.", S.dim[1], S.dim[2], S.dim[3], true) end
     end
     if stp.rankUp then
@@ -3652,6 +3657,11 @@ function MS.fillAcquisition(key, r)
       rows[#rows + 1] = { "Source", "Vendor / World drop" }
     end
   end
+  -- a recipe sold by a vendor of your faction: Show on map goes to it
+  if not CW.mapAt and MS.acqKind ~= "trainer" and kind ~= "merchant" then
+    local v = NW.RecipeVendors(r.recipeItem)[1]
+    if v and v.ok and v.mapID then CW.mapAt = { v.mapID, v.x, v.y, v.name } end
+  end
   for i, row in ipairs(CW.acqRows) do
     local d = rows[i]
     row[1]:SetText(d and d[1] or "")
@@ -3965,6 +3975,13 @@ for _, row in ipairs(stepRows) do
       GameTooltip:AddLine((sourceText(selected, r, NW.ProfSkill(selected))), 1, 1, 1, true)
     end
     GameTooltip:Show()
+  end)
+  row:HookScript("OnClick", function(self)
+    -- a step that needs a recipe from a vendor: pin the vendor
+    local stp = self.step
+    if self.linked or not (stp and stp.needsRecipe and stp.recipe) or stp.banner then return end
+    local v = NW.RecipeVendors(stp.recipe.recipeItem)[1]
+    if v and v.ok and v.mapID then NW.PinMap(v.mapID, v.x, v.y, v.name) end
   end)
   row:HookScript("OnClick", function(self)
     -- a Train row: pin the trainer on the map

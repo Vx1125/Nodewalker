@@ -542,9 +542,22 @@ class Build:
                     self.reject(item, method, s[0], s[1], 'legacy-cap-80', 'score %.2f' % (s[1] * self.placement(s[0])['n']))
                 d[method] = lst[:LEGACY_CAP]
 
+    RECIPE_PREFIX = ('Recipe: ', 'Pattern: ', 'Plans: ', 'Schematic: ', 'Formula: ', 'Manual: ')
+
+    def recipe_vendor_items(self):
+        """Recipe items (by their name's prefix) that pfQuest lists with vendors: Professions points to them."""
+        out = []
+        for item, name in self.pf['item_names'].items():
+            if isinstance(name, str) and name.startswith(self.RECIPE_PREFIX) and ((self.pf['items'].get(item) or {}).get('V')):
+                out.append(item)
+        return sorted(out)
+
     def vendors(self):
         out, at = {}, {}
-        for item in self.cfg.get('vendor_items', []):
+        wanted = list(self.cfg.get('vendor_items', []))
+        have = set(wanted)
+        wanted += [i for i in self.recipe_vendor_items() if i not in have]
+        for item in wanted:
             V = ((self.pf['items'].get(item) or {}).get('V')) or {}
             npcs = []
             for npc in sorted(V):

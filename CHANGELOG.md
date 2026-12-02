@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Leveling plans include recipes from vendors and the auction house by default (Options › Include purchasable recipes to turn it off).
+- A step that needs a vendor recipe names your faction's vendor; click it to show the vendor on the map. Missing recipes' Show on map goes to the vendor too.
 - Smart Tooltips: recipe items show the profession and skill, whether you know the recipe (or need more skill), and its skill-up colours.
 - Fishing: Feralas is marked best for 225-300, and Raw Redgill now lists Feralas (lakes and rivers, not Jademir Lake), from the current WoW Forever guides.
 

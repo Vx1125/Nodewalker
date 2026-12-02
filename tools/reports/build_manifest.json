@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-28T20:25:10Z",
+ "generated": "2026-12-02T17:03:51Z",
  "legacy": false,
  "cmangos": {
   "path": "Full_DB/ClassicDB_1_12_1_z2815.sql.gz",
@@ -22,17 +22,17 @@
  "config_sha256": "0252f9e4d09637516ec7a71e2e732aa5c20e5573fcf6ee1f634ed77ef25ba796",
  "output": {
   "path": "SourceData.lua",
-  "bytes": 711410
+  "bytes": 720187
  },
  "counts": {
   "items": 149,
-  "units": 3193,
-  "vendors": 3701,
+  "units": 3224,
+  "vendors": 4264,
   "skin_kept": 2446,
   "loot_kept": 6981,
   "obj_kept": 4,
   "objects": 4,
-  "rejected": 3061,
+  "rejected": 3099,
   "config_items_unknown_upstream": [],
   "rejected_by_reason": {
    "loot/battleground": 145,
@@ -44,9 +44,9 @@
    "skin/city-only": 16,
    "skin/gathered-or-critter": 25,
    "skin/no-spawns": 618,
-   "vendor/unplaceable": 121
+   "vendor/unplaceable": 159
   },
-  "spawn_records_open_world": 55488,
-  "spawn_points_written": 55427
+  "spawn_records_open_world": 55519,
+  "spawn_points_written": 55458
  }
 }

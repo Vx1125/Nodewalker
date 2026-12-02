@@ -182,6 +182,33 @@ function NW.RankWhere(key, rankName)
 end
 
 -- Pin a spot on the world map and track it. x, y are 0-100.
+-- Vendors that sell a recipe item (Materials/SourceData.lua, pfQuest: Classic data), your
+-- faction's first and one in your zone ahead of the rest: { name, zone, x, y, mapID, ok }
+function NW.RecipeVendors(item)
+  local S = NW.SRC
+  local list = {}
+  if not (S and S.vendors and item) then return list end
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  local myF = fac == "Alliance" and "A" or fac == "Horde" and "H" or ""
+  local here = GetRealZoneText and GetRealZoneText()
+  for _, npc in ipairs(S.vendors[item] or {}) do
+    local u, at = S.units[npc], S.vendorAt and S.vendorAt[npc]
+    if u and at then
+      local zone = S.zones[at[1]]
+      local ok = (u[6] or "") == "" or myF == "" or u[6]:find(myF, 1, true) ~= nil
+      list[#list + 1] = { name = u[1], zone = zone, x = at[2], y = at[3], ok = ok, here = zone == here,
+        mapID = NW.ZoneID and NW.ZoneID(zone) }
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.ok ~= b.ok then return a.ok end
+    if a.here ~= b.here then return a.here end
+    if a.zone ~= b.zone then return a.zone < b.zone end
+    return a.name < b.name
+  end)
+  return list
+end
+
 function NW.PinMap(mapID, x, y, label)
   local ok = pcall(function()
     C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(mapID, x / 100, y / 100))
@@ -535,7 +562,9 @@ table.insert(NW.OnLoad, function()
   db.vendorPrices = db.vendorPrices or {}
   db.itemIDs = db.itemIDs or {}
   local s = db.settings
-  if s.planRecipeItems == nil then s.planRecipeItems = false end
+  -- recipes from vendors (and the auction house) are part of the plan by default: the
+  -- easiest way up for most professions (switched on once for everyone, 2026-12-02)
+  if not s.planRecipesOn2 then s.planRecipeItems = true s.planRecipesOn2 = true end
   if s.planUseBags == nil then s.planUseBags = true end
   if s.planSellBack == nil then s.planSellBack = false end
   if s.planOwnMats == nil then s.planOwnMats = false end
