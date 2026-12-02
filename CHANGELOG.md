@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Fishing: Raw Whitescale Salmon (for Baked Salmon) added, with its zones from Wowhead's WoW Forever data.
+
 ## 1.9.0
 - Leveling plans leave out Merchant's Favor recipes (Waylaid Crates) and recipes that need Friendly or better until you have the standing (Options › Merchant's Favor recipes to include them).
 - Leveling plans include recipes from vendors and the auction house by default (Options › Include purchasable recipes to turn it off).

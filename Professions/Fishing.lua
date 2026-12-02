@@ -91,6 +91,12 @@ F.FISH = {
   -- tables 11009 and 11105) and the Stonescale Eel Swarm pool (gameobject 180712). Classic data.
   -- No skill: no guide value is cited for it, and a zone's base level isn't the same thing.
   [13422] = { zones = { "Tanaris", "Azshara" }, note = "Coast; Stonescale Eel Swarm pools", src = "classic" },
+  -- Raw Whitescale Salmon (Baked Salmon, Cooking 275): Wowhead's WoW Forever page, checked
+  -- 2026-12-02 (zones; 330 to catch, 425 to never lose one; Alterac Valley left out). Players there
+  -- name Jademir Lake in Feralas, Eastern Plaguelands lakes and Frostfire Hot Springs. Above 300
+  -- you need a lure or gear, so plans count on buying it.
+  [13889] = { skill = 330, bracket = 4, zones = { "Feralas", "Eastern Plaguelands", "Winterspring", "Deadwind Pass", "Silithus", "Burning Steppes" },
+    note = "Lakes; needs 330 with lures and gear", src = "wowhead" },
   [21071] = {}, [21153] = {}, [6522] = {}, [13890] = {}, [8959] = {},
 }
 F.ORDER = {}
@@ -658,7 +664,7 @@ F.items, F.offset = {}, 0
 W.rows = {}
 -- fish and dish icons on the rows: the professions' reagent strip, with the
 -- fishing facts in the tooltip and Material Finder on click
-local SRC_NAME = { forever = "Method's WoW Forever guide", guide = "Classic leveling guides", classic = "Classic data (cMaNGOS)" }
+local SRC_NAME = { forever = "Method's WoW Forever guide", guide = "Classic leveling guides", classic = "Classic data (cMaNGOS)", wowhead = "Wowhead (WoW Forever)" }
 W.fh = {}
 function W.fh.tip(icon)
   local id, c = icon.id, icon.ctx
