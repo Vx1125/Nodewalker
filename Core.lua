@@ -62,7 +62,7 @@ local DEFAULTS = {
     buffShowTime = true, buffWarnMin = 5, buffCooldowns = true, buffHideResting = false, buffHideMounted = false, buffHideEmpty = false,
     buffNotifyMissing = true, buffNotifyExpiring = true, buffNotifyStock = false, buffNotifyReady = true, buffSound = false,
     -- Smart Tooltips (Settings › Tooltips)
-    tipOn = true, tipMode = "always", tipDisenchant = true, tipSkinning = true, tipNodes = true, tipCloth = true, tipNeeds = true,
+    tipOn = true, tipMode = "always", tipDisenchant = true, tipSkinning = true, tipNodes = true, tipCloth = true, tipRecipes = true, tipNeeds = true,
     tipValues = true, tipCounts = true, tipChances = true,
   },
 }

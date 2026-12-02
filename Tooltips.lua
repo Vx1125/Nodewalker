@@ -361,6 +361,52 @@ function TT.Needs(tip, itemID)
 end
 
 ------------------------------------------------------------------------
+-- Recipe items: the recipe they teach, whether you know it, and its skill-up colours
+------------------------------------------------------------------------
+local recipeOf -- [recipe item] = { profession key, recipe } (built on first use)
+function TT.RecipeFor(itemID)
+  if not recipeOf then
+    recipeOf = {}
+    for _, book in ipairs({ NW.RECIPES or {}, NW.CATALOG or {} }) do
+      for key, list in pairs(book) do
+        for _, r in ipairs(list) do
+          if r.recipeItem and not recipeOf[r.recipeItem] then recipeOf[r.recipeItem] = { key, r } end
+        end
+      end
+    end
+  end
+  return recipeOf[itemID]
+end
+
+local function hex(c) return ("|cff%02x%02x%02x"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5)) end
+local RANK = { { 1, 0.5, 0.25 }, { 1, 1, 0 }, { 0.25, 0.75, 0.25 }, { 0.5, 0.5, 0.5 } }
+
+function TT.Recipe(tip, itemID)
+  if not on("tipRecipes") then return end
+  local hit = TT.RecipeFor(itemID)
+  if not hit then return end
+  local key, r = hit[1], hit[2]
+  local prof = NW.PROF_BY_KEY and NW.PROF_BY_KEY[key]
+  local learn = r.orange or r.yellow
+  local have = NW.ProfSkill and NW.ProfSkill(key)
+  local scanned = NW.charDB and NW.charDB.recipeScan and NW.charDB.recipeScan[key]
+  local known = NW.charDB and NW.charDB.known and NW.charDB.known[key] and NW.charDB.known[key][r.name]
+  local status, c
+  if known then status, c = "Known", DIM
+  elseif not have then status, c = "Not learned", RED
+  elseif learn and have < learn then status, c = "Requires " .. learn, RED
+  elseif scanned then status, c = "Learnable", { 0.55, 0.78, 0.50 }
+  else status, c = "", DIM end -- the profession hasn't been opened yet: known or not is unknown
+  tip:AddLine(" ")
+  tip:AddDoubleLine((prof and prof.name or key) .. (learn and (" " .. learn) or ""), status, GOLD[1], GOLD[2], GOLD[3], c[1], c[2], c[3])
+  local ranks = {}
+  for i, v in ipairs({ r.orange, r.yellow, r.green, r.grey }) do
+    if v then ranks[#ranks + 1] = hex(RANK[i]) .. v .. "|r" end
+  end
+  if #ranks > 1 then tip:AddDoubleLine("  Skill-ups", table.concat(ranks, "  "), DIM[1], DIM[2], DIM[3], 1, 1, 1) end
+end
+
+------------------------------------------------------------------------
 -- Cloth reputation: what's left to Exalted with each capital, in cloth
 ------------------------------------------------------------------------
 -- cMaNGOS classic-db @ 13e9337 (GPL-3.0), quest_template: each quartermaster's one-time
@@ -519,6 +565,7 @@ local function onItem(tip, data)
   watch(tip)
   local n = tip:NumLines()
   pcall(TT.Disenchant, tip, id, data)
+  pcall(TT.Recipe, tip, id)
   pcall(TT.Cloth, tip, id)
   pcall(TT.Needs, tip, id)
   done[tip] = { mark, tip:NumLines() }

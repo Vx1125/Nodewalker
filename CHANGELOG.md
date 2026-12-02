@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Smart Tooltips: recipe items show the profession and skill, whether you know the recipe (or need more skill), and its skill-up colours.
 - Fishing: Feralas is marked best for 225-300, and Raw Redgill now lists Feralas (lakes and rivers, not Jademir Lake), from the current WoW Forever guides.
 
 ## 1.8.0
