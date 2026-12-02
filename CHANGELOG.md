@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.1
 - Fishing: Raw Whitescale Salmon (for Baked Salmon) added, with its zones from Wowhead's WoW Forever data.
 
 ## 1.9.0
