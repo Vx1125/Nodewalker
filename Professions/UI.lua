@@ -111,6 +111,15 @@ local hSkill = UI.Text(mid, 12, S.dim)
 hSkill:SetPoint("TOPLEFT", hName, "BOTTOMLEFT", 0, -5)
 hSkill:SetWidth(MID_W - 48 - 272)
 hSkill:SetWordWrap(false)
+-- the name and the line under it stop short of the cost cells on the right (their width
+-- changes with the amounts); a long line under the name takes a second line
+function MS.fitHeader()
+  local w = math.max(120, MID_W - 48 - ((MS.sumShown and MS.sumW) or 0) - 14)
+  hName:SetWidth(w)
+  hSkill:SetWidth(w)
+  hSkill:SetWordWrap(true)
+  if hSkill.SetMaxLines then hSkill:SetMaxLines(2) end
+end
 local hCost = UI.Text(mid, 15, S.text, "RIGHT")
 hCost:SetPoint("TOPRIGHT", 0, -2)
 local hCostSub = UI.Text(mid, 11, S.dim, "RIGHT")
@@ -182,7 +191,8 @@ do
   -- cells: { { label, value, color }, ... }; lines: tooltip rows
   function MS.summary(cells, lines)
     box:SetShown(cells ~= nil)
-    if not cells then return end
+    MS.sumShown = cells ~= nil
+    if not cells then MS.fitHeader() return end
     for i, c in ipairs(box.cells) do
       local d = cells[i]
       c[1]:SetText(d and d[1] or "")
@@ -201,6 +211,7 @@ do
     box:SetWidth(math.max(SUM_W, x))
     MS.sumW = math.max(SUM_W, x)
     box.lines = lines
+    MS.fitHeader()
   end
 end
 
@@ -5679,14 +5690,12 @@ function MS.altsRight(p)
   MS.summary({ { "Remaining cost", NW.Money(total, "mid") .. (unpriced > 0 and " |cffd17665+?|r" or ""), S.gold }, { "Item types", tostring(left) }, { "Remaining", tostring(rem) } },
     { { p.label .. " · " .. (prof and prof.name or p.key) }, { MS.updated(p.s.t) }, { "Costs use last-scanned auction prices, not guaranteed." } })
   -- the plan's name and range use the room the three numbers leave
-  hSkill:SetWidth(math.max(120, MID_W - 48 - (MS.sumW or 272) - 12))
   MS.altsSendDraw(p, all)
 end
 function MS.altsShow(on)
   MS.altsOn = on
   if MS.search then MS.search:SetShown(not on) end
   if not on then
-    hSkill:SetWidth(MID_W - 48 - 272)
     if MS.altsFrame then MS.altsFrame:Hide() end
     if MS.altsSend then MS.altsSend:Hide() end
     MS.altStatus = nil

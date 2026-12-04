@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Professions: the profession name and the skill line under it stop short of the cost figures and take a second line when needed (they ran under Estimated cost).
+
 ## 1.9.1
 - Fishing: Raw Whitescale Salmon (for Baked Salmon) added, with its zones from Wowhead's WoW Forever data.
 
