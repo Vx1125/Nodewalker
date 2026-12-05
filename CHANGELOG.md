@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Find a craft: hovering a result shows the item it makes, or the enchant's spell.
 - Professions: the profession name and the skill line under it stop short of the cost figures and take a second line when needed (they ran under Estimated cost).
 
 ## 1.9.1

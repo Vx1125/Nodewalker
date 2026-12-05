@@ -4789,11 +4789,17 @@ do
       NW.RefreshFind()
     end)
     row:SetScript("OnEnter", function(self)
-      if self.r and self.r.item then
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        pcall(GameTooltip.SetItemByID, GameTooltip, self.r.item)
-        GameTooltip:Show()
+      -- the item it makes, or the spell for an enchant (no item)
+      local r = self.r
+      if not r then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      local ok
+      if r.item then ok = pcall(GameTooltip.SetItemByID, GameTooltip, r.item)
+      elseif r.spell then
+        ok = pcall(GameTooltip.SetHyperlink, GameTooltip, "enchant:" .. r.spell)
+        if not ok or GameTooltip:NumLines() == 0 then ok = pcall(GameTooltip.SetSpellByID, GameTooltip, r.spell) end
       end
+      if ok and GameTooltip:NumLines() > 0 then GameTooltip:Show() else GameTooltip:Hide() end
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     rows[i] = row
