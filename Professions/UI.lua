@@ -4947,8 +4947,7 @@ end
 
 local ICON = "Interface\\AddOns\\Nodewalker\\Media\\Icon"
 NW.ICON = ICON
--- the compass: only on the tab beside the game's profession windows (the icon stays everywhere else)
-NW.TAB_ICON = "Interface\\AddOns\\Nodewalker\\Media\\TabIcon"
+NW.TAB_ICON = ICON
 
 -- Square icon button that sits in the column of profession buttons on the
 -- right of the profession window, under the last one

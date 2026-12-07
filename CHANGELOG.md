@@ -5,7 +5,7 @@
 - Item Finder: a crafted item opens on Ways to get it (Buy ready-made, Craft, Have it crafted, Vendor, Farm or loot), each with its price and action; Cheapest only among complete prices you can use; No price when there's none. Materials and recipe details fold away.
 - Item Finder: a reagent opens in place with the amount still missing, and Back returns to the item with your search.
 - Leveling: when something comes first (learn, train, a tool, a recipe) the Next panel leads with it and shows the craft after it in one line; profession tabs use the main tabs' underline; short shopping lists fit their rows; vendor supplies say Vendor; the search names the item when there's one.
-- The Nodewalker tab beside the game's profession windows has its own compass icon.
+- New Nodewalker icon, also on the tab beside the game's profession windows.
 - Professions › Leveling: a Next panel above the plan shows the step you're on, your progress, each reagent against what the step needs, and the one thing to do now (learn, train, get the tool or recipe, get materials, or craft), with why when it can't.
 - Leveling: the shopping pane has Needed for this step and Full shopping list; a search from the step view says which items it looks for.
 - Leveling: Target skill sits beside your skill; Strategy, crafted items and options are under Plan options; Track is now Save for alts.

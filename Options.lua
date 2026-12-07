@@ -1262,6 +1262,8 @@ table.insert(NW.OnLoad, function()
   icon:SetSize(20, 20)
   icon:SetPoint("CENTER", 0, 1)
   icon:SetTexture("Interface\\AddOns\\Nodewalker\\Media\\Icon")
+  -- square art, round button
+  if icon.SetMask then pcall(icon.SetMask, icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
   local border = mmBtn:CreateTexture(nil, "OVERLAY")
   border:SetSize(53, 53)
   border:SetPoint("TOPLEFT")
