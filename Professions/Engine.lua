@@ -480,9 +480,15 @@ end
 -- profession's trainers teach at all. A "trainer" recipe from the data that
 -- no trainer you've opened offers, at a level that trainer's list reached,
 -- isn't planned (Rough Bronze Bracers isn't taught in WoW Forever).
+-- the NPC you're talking to, by id
+local function npcID()
+  local guid = UnitGUID and UnitGUID("npc")
+  return guid and tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)")) or nil
+end
 local function scanTrainer()
   if not (NW.db and GetNumTrainerServices and GetTrainerServiceSkillReq) then return end
   local seenNow = {}
+  local most, mostN, byKey = nil, 0, {}
   for i = 1, GetNumTrainerServices() do
     local name, _, category = GetTrainerServiceInfo(i)
     local skillName, rank = GetTrainerServiceSkillReq(i)
@@ -494,7 +500,25 @@ local function scanTrainer()
       seenNow[key] = t
       t.names[name] = true
       if rank > t.max then t.max = rank end
+      byKey[key] = (byKey[key] or 0) + 1
+      if byKey[key] > mostN then most, mostN = key, byKey[key] end
     end
+  end
+  -- this trainer taught you at your skill: it takes you from here on, and teaches these
+  local id = most and npcID()
+  local skill = most and NW.ProfSkill and NW.ProfSkill(most)
+  if id and skill then
+    NW.db.trainerNpc = NW.db.trainerNpc or {}
+    local d = NW.db.trainerNpc[id] or {}
+    NW.db.trainerNpc[id] = d
+    d.k, d.n, d.ok = most, UnitName and UnitName("npc") or d.n, math.min(d.ok or skill, skill)
+    if d.no and d.no >= skill then d.no = nil end
+    local m = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local pos = m and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(m, "player")
+    local px, py
+    if pos then px, py = pos.x, pos.y if not px and pos.GetXY then px, py = pos:GetXY() end end
+    if px and py then d.m, d.x, d.y = m, math.floor(px * 1000 + 0.5) / 10, math.floor(py * 1000 + 0.5) / 10 end
+    d.t = seenNow[most].names
   end
   NW.db.trainerSeen = NW.db.trainerSeen or {}
   for key, t in pairs(seenNow) do
@@ -514,6 +538,104 @@ function NW.NotAtTrainer(key, r)
   local need = r.orange or r.yellow or 0
   return t.max >= need + 10
 end
+
+-- Trainers: who teaches a recipe (Professions/Trainers.lua and the trainers you've
+-- opened), and who takes you at your skill. A trainer asks for the skill of the
+-- highest rank it teaches (Classic rank rules: an estimate) until you've seen it:
+-- opening its window at a skill, or "you don't yet have the skill" in its talk.
+local TITLE_TOP = { Journeyman = 1, Expert = 2, Artisan = 3, Master = 4 }
+function NW.TrainerTop(npc)
+  local t = NW.TRAINER_NPCS and NW.TRAINER_NPCS[npc]
+  if not t then return 0 end
+  if t[8] > 0 then return t[8] end
+  for w, n in pairs(TITLE_TOP) do if t[2]:find(w, 1, true) then return n end end
+  return 0
+end
+-- the lowest skill it takes you at
+function NW.TrainerNeed(npc)
+  local ru = NW.RANKS[NW.TrainerTop(npc)]
+  local need = ru and ru.skill or 0
+  local d = NW.db and NW.db.trainerNpc and NW.db.trainerNpc[npc]
+  if d and d.no then need = math.max(need, d.no + 1) end
+  if d and d.ok then need = math.min(need, d.ok) end
+  return need
+end
+-- the trainers that teach a recipe to your faction: { npc, name, zone, mapID, x, y, top, need, ok, here }
+function NW.TrainersFor(key, r, skill)
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  local f = fac == "Alliance" and "A" or "H"
+  local req = r.orange or r.yellow or 0
+  local id = r.item or (r.spell and ("s" .. r.spell))
+  local only = id and NW.TRAINER_TEACH and NW.TRAINER_TEACH[key] and NW.TRAINER_TEACH[key][id]
+  local list, seen = {}, {}
+  local function add(npc, name, zone, mapID, x, y, top)
+    if seen[npc] then return end
+    seen[npc] = true
+    list[#list + 1] = { npc = npc, name = name, zone = zone, mapID = mapID, x = x, y = y, top = top }
+  end
+  local function consider(npc, capped)
+    local t = NW.TRAINER_NPCS and NW.TRAINER_NPCS[npc]
+    if not (t and t[3]:find(f, 1, true)) then return end
+    local top = NW.TrainerTop(npc)
+    if capped and top > 0 and req >= NW.RANKS[top].cap then return end
+    add(npc, t[1], t[7], t[4] > 0 and t[4] or nil, t[5], t[6], top)
+  end
+  if only then for _, npc in ipairs(only) do consider(npc) end
+  else for _, npc in ipairs(NW.TRAINERS_OF and NW.TRAINERS_OF[key] or {}) do consider(npc, true) end end
+  -- trainers you've opened that listed it
+  for npc, d in pairs(NW.db and NW.db.trainerNpc or {}) do
+    if d.k == key and d.t and d.t[r.name] then
+      local t = NW.TRAINER_NPCS and NW.TRAINER_NPCS[npc]
+      add(npc, d.n or (t and t[1]) or "?", t and t[7] or "", d.m or (t and t[4]), d.x or (t and t[5]), d.y or (t and t[6]), NW.TrainerTop(npc))
+    end
+  end
+  local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  for _, t in ipairs(list) do
+    t.need = NW.TrainerNeed(t.npc)
+    t.ok = skill ~= nil and skill >= t.need
+    t.here = here ~= nil and t.mapID == here
+  end
+  table.sort(list, function(a, b)
+    if a.ok ~= b.ok then return a.ok end
+    if a.here ~= b.here then return a.here end
+    if a.need ~= b.need then return a.need < b.need end
+    return a.name < b.name
+  end)
+  return list
+end
+-- A trainer recipe and you: "now" (enough skill and a trainer who takes you), "later"
+-- (with the skill it waits for), "none" (no trainer of your faction in the data);
+-- nil when no trainer data says a trainer teaches it
+function NW.TrainerStatus(key, r, skill)
+  local req = r.orange or r.yellow or 0
+  if r.src == "rank" then return (skill and skill >= req) and "now" or "later", req, {} end
+  local list = NW.TrainersFor(key, r, skill)
+  if r.src ~= "trainer" and #list == 0 then return nil end
+  if #list == 0 then return "none", req, list end
+  if skill and skill >= req and list[1].ok then return "now", req, list end
+  local need
+  for _, t in ipairs(list) do if not need or t.need < need then need = t.need end end
+  return "later", math.max(req, need or req), list
+end
+-- "You don't yet have the skill to study with me": that trainer won't take you yet
+NW.On("GOSSIP_SHOW", function()
+  local id = npcID()
+  if not (id and NW.db) then return end
+  local key
+  for k, list in pairs(NW.TRAINERS_OF or {}) do for _, n in ipairs(list) do if n == id then key = k end end end
+  local d = NW.db.trainerNpc and NW.db.trainerNpc[id]
+  key = key or (d and d.k)
+  if not key then return end
+  local text = (C_GossipInfo and C_GossipInfo.GetText and C_GossipInfo.GetText()) or (GetGossipText and GetGossipText()) or ""
+  if not text:lower():find("skill to study", 1, true) then return end
+  local skill = NW.ProfSkill and NW.ProfSkill(key)
+  if not skill then return end
+  NW.db.trainerNpc = NW.db.trainerNpc or {}
+  d = NW.db.trainerNpc[id] or { k = key }
+  NW.db.trainerNpc[id] = d
+  d.no = math.max(d.no or -1, skill)
+  if d.ok and d.ok <= skill then d.ok = nil end
+end)
 
 -- Merchant: vendor prices for reagents
 local function scanMerchant()

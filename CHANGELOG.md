@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Missing recipes: Trainer only names trainers who teach the recipe, with their rank; Available now needs one who takes you at your skill (Doctor Herbert Halsey from 125). Opening a trainer, or being turned away, updates this.
+- Missing recipes: recipes with no known source are under Source › Unknown and not counted as missing.
+- Discolored healing potions: Apothecary Renferrel (Silverpine) or Odd Child (Westfall), not the Undercity trainers.
 - Item Finder replaces Material Finder and Find a craft: one search for materials, finished items and recipe scrolls (Filters can hide items or recipes), and Compare crafts shows every craft the search finds with its materials, what's left to buy and the ready-made price.
 - Item Finder: a crafted item opens on Ways to get it (Buy ready-made, Craft, Have it crafted, Vendor, Farm or loot), each with its price and action; Cheapest only among complete prices you can use; No price when there's none. Materials and recipe details fold away.
 - Item Finder: a reagent opens in place with the amount still missing, and Back returns to the item with your search.

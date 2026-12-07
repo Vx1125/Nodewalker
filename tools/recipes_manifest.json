@@ -18,6 +18,7 @@
   "Data/Professions/Leatherworking.lua": "ac9a5cc55337fa884e7625095a8b8400c92cd586bf9d623c55792b3625452d59",
   "Data/Professions/Tailoring.lua": "d5ff31deb3879b74cc41e77091cd2871a87ed6173a6f1c153d6dd1efb3c984ec",
   "Data/ProfessionFees.lua": "3abd99fa3e20338f2e2a8e66d97106978c2078a6c1a1ac01b118f5410ac786b9",
+  "Data/ProfessionTrainers.lua": "77b7d61d6c3090594259cb5efae121310744a9f7b5bb9b2d6414ceee0cf01b44",
   "Data/Smelting.lua": "66fb3b580ada06dc5da7a4bf85fc725df444c5a405c472a73c2eb2ad6c7a68d8"
  }
 }

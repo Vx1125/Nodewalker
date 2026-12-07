@@ -826,7 +826,8 @@ for i = 1, STEP_FRAMES do
     GameTooltip:AddDoubleLine("Crafts", stp.spare and stp.spare > 0 and ("%d (%d spare)"):format(stp.crafts, stp.spare) or stp.crafts, S.dim[1], S.dim[2], S.dim[3], 1, 1, 1)
     if stp.fee then GameTooltip:AddDoubleLine("Trainer: recipe", NW.Money(stp.fee), S.dim[1], S.dim[2], S.dim[3], 1, 1, 1) end
     if stp.rankFee and stp.rankFee > 0 then GameTooltip:AddDoubleLine("Trainer: " .. stp.rankUp.name, NW.Money(stp.rankFee), S.dim[1], S.dim[2], S.dim[3], 1, 1, 1) end
-    local src = r.src == "trainer" and "Trainer" or r.src == "rank" and "Learned with the profession"
+    local tl = r.src == "trainer" and select(3, NW.TrainerStatus(selected, r, NW.ProfSkill(selected)))
+    local src = r.src == "trainer" and ("Trainer" .. (tl and tl[1] and ("  ·  " .. tl[1].name) or "")) or r.src == "rank" and "Learned with the profession"
       or r.src == "known" and "Known" or "Recipe from a vendor or drop"
     GameTooltip:AddDoubleLine("Source", src, S.dim[1], S.dim[2], S.dim[3], 1, 1, 1)
     if stp.needsRecipe then
@@ -2138,6 +2139,16 @@ function MS.currentAction(stp, tool)
   local known = NW.charDB.known[key]
   local scanned = known and next(known) ~= nil
   if scanned and not knowsRecipe(key, r) and (r.src == "trainer" or r.src == "rank") then
+    local ts, need, tl = NW.TrainerStatus(key, r, rank)
+    local t1 = tl and tl[1]
+    if t1 and ts ~= "now" then
+      return { block = true, title = "Learn " .. r.name, hint = ("%s, %s  ·  from %d"):format(t1.name, t1.zone, need), text = "Show trainer",
+        fn = t1.mapID and function() NW.PinMap(t1.mapID, t1.x, t1.y, t1.name) end, hide = not t1.mapID, why = ("No trainer teaches you it below %d."):format(need) }
+    end
+    if t1 then
+      return { block = true, title = "Learn " .. r.name, hint = t1.name .. ", " .. t1.zone, text = "Show trainer",
+        fn = t1.mapID and function() NW.PinMap(t1.mapID, t1.x, t1.y, t1.name) end, hide = not t1.mapID }
+    end
     return { block = true, title = "Learn " .. r.name, hint = ("Your %s trainer"):format(pname), hide = true, why = ("Your %s trainer teaches it."):format(pname) }
   end
   local can = NW.CanCraft(key, r)
@@ -3404,6 +3415,22 @@ local TRAINERS = {
   cooking = { Horde = { "Orgrimmar", "Zamja" }, Alliance = { "Stormwind", "Stephen Ryback" }, also = "Expert: the Expert Cookbook" },
   firstaid = { Horde = { "Orgrimmar", "Arnok" }, Alliance = { "Stormwind", "Shaina Fuller" }, also = "Expert: Expert First Aid - Under Wraps" },
 }
+-- the profession's trainers in that city: who takes you now, then the rest with the skill they want
+function MS.cityTrainers(key, city)
+  if not (city and NW.TRAINERS_OF and NW.TRAINERS_OF[key]) then return end
+  local rank = NW.ProfSkill(key)
+  local f = MS.myFaction() == "Alliance" and "A" or "H"
+  local now, later = {}, {}
+  for _, npc in ipairs(NW.TRAINERS_OF[key]) do
+    local t = NW.TRAINER_NPCS[npc]
+    if t and t[3]:find(f, 1, true) and city:find(t[7], 1, true) then
+      local need = NW.TrainerNeed(npc)
+      if rank and rank >= need then now[#now + 1] = t[1] else later[#later + 1] = ("%s |cff938c80from %d|r"):format(t[1], need) end
+    end
+  end
+  for _, x in ipairs(later) do now[#now + 1] = x end
+  return #now > 0 and table.concat(now, ", ") or nil
+end
 -- Merchant's Favor vendors: { vendor, place }
 MS.FAVOR = {
   Horde = { "Durotar Supply and Logistics", "Crossroads, Barrens" },
@@ -3670,18 +3697,21 @@ function sourceText(key, r, rank)
       return (merchant and "|cffd6b266" or "") .. MS.collapseDrops(cleanSource(e.source, true)) .. (repText and ("  ·  Needs " .. repText) or "")
         .. (merchant and "|r" or ""), merchant and "merchant" or "drop"
     end
-    if r.src == "scan" then return "Source not listed by the game", "drop" end
+    if r.src == "scan" then return "Source unknown", "unknown" end
   end
   local req = r.orange or r.yellow
   if r.src == "trainer" or r.src == "rank" then
     if not rank then return "Trainer", "dim" end
-    if rank >= req then return "|cff94ba78Trainer: learn it now|r", "now" end
-    return ("Trainer at skill %d"):format(req), "later"
+    local ts, need = NW.TrainerStatus(key, r, rank)
+    if ts == "now" then return "|cff94ba78Trainer: learn it now|r", "now" end
+    if ts == "none" then return "Trainer", "dim" end
+    return ("Trainer at skill %d"):format(need), "later"
   end
   local w, fav = whereText(r)
-  if r.src == "known" and not (w and w ~= "") then return "Source unknown", "other" end
+  if r.src == "known" and not (w and w ~= "") then return "Source unknown", "unknown" end
   if w and w ~= "" then return (fav and ("|cffd6b266" .. w .. "|r") or w), fav and "merchant" or "drop" end
   if fav or isForeverNew(r) then return "|cffd6b266" .. MS.merchantShort(r) .. "|r", "merchant" end
+  if not r.recipeItem then return "Source unknown", "unknown" end
   return "Vendor or world drop  ·  click to search the AH", "drop"
 end
 
@@ -3710,21 +3740,24 @@ function MS.shortSource(key, r, rank)
       local first = MS.firstPart(MS.collapseDrops(cleanSource(e.source, true)))
       return first, MS.kindOfLabel(first)
     end
-    if r.src == "scan" then return "Not listed by the game", "other" end
+    if r.src == "scan" then return "Unknown", "unknown" end
   end
   local req = r.orange or r.yellow
   if r.src == "trainer" or r.src == "rank" then
     if not rank then return "Trainer", "dim" end
-    if rank >= req then return "|cff94ba78Trainer  ·  Available now|r", "now" end
-    return ("Trainer  ·  Skill %d"):format(req), "later"
+    local ts, need = NW.TrainerStatus(key, r, rank)
+    if ts == "now" then return "|cff94ba78Trainer  ·  Available now|r", "now" end
+    if ts == "none" then return "Trainer", "dim" end
+    return ("Trainer  ·  Skill %d"):format(need), "later"
   end
   local w, fav = whereText(r)
-  if r.src == "known" and not (w and w ~= "") then return "Source unknown", "other" end
+  if r.src == "known" and not (w and w ~= "") then return "Unknown", "unknown" end
   if fav or (isForeverNew(r) and not (w and w ~= "")) then return "|cffd6b266" .. MS.merchantShort(r) .. "|r", "merchant" end
   if w and w ~= "" then
     local first, more = MS.firstPart(w)
     return first .. (more > 0 and ("  |cff938c80+%d|r"):format(more) or ""), MS.kindOfLabel(first)
   end
+  if not r.recipeItem then return "Unknown", "unknown" end
   return "Vendor / World drop", "other"
 end
 -- The source filter: which kinds each choice keeps
@@ -3738,6 +3771,7 @@ MS.SOURCE_FILTER = {
   vendor = { vendor = true },
   drop = { drop = true },
   quest = { quest = true },
+  unknown = { unknown = true },
 }
 
 local missing = {}
@@ -3773,7 +3807,7 @@ local function buildMissing(key)
   if rank then
     local now, rest = {}, {}
     for _, r in ipairs(out) do
-      if (r.src == "trainer" or r.src == "rank") and rank >= (r.orange or r.yellow) then now[#now + 1] = r else rest[#rest + 1] = r end
+      if (r.src == "trainer" or r.src == "rank") and NW.TrainerStatus(key, r, rank) == "now" then now[#now + 1] = r else rest[#rest + 1] = r end
     end
     for _, r in ipairs(rest) do now[#now + 1] = r end
     out = now
@@ -4284,22 +4318,35 @@ function MS.fillAcquisition(key, r)
   local req = r.orange or r.yellow
   if MS.acqKind == "trainer" then
     rows[#rows + 1] = { "Source", "Trainer" }
+    local ts, need, tl = NW.TrainerStatus(key, r, rank)
+    local t1 = tl and tl[1]
+    if t1 then
+      -- who teaches it (and takes you now, when anyone does), one place
+      local names = {}
+      for _, t in ipairs(tl) do if t.ok == t1.ok and t.zone == t1.zone and #names < 2 then names[#names + 1] = t.name end end
+      local ru = NW.RANKS[t1.top]
+      rows[#rows + 1] = { "Trainer", table.concat(names, ", ") .. (not t1.ok and ("  ·  from %d"):format(t1.need) or ru and ("  ·  " .. ru.name) or "") }
+      rows[#rows + 1] = { "Location", t1.zone }
+      if t1.mapID then CW.mapAt = { t1.mapID, t1.x, t1.y, t1.name } end
+      if req then rows[#rows + 1] = { "Skill", ts == "now" and ("|cff94ba78%d, learn it now|r"):format(req) or tostring(need or req) } end
+    end
     -- the trainer for the rank that teaches it, where the data has one
     local rankName
     for _, ru in ipairs(NW.RANKS) do if req and req >= (ru.skill or 0) and req < ru.cap then rankName = ru.name end end
     local who, where, mapID, x, y = nil, nil, nil, nil, nil
     if rankName then who, where, mapID, x, y = NW.RankWhere(key, rankName) end
     local t = TRAINERS[key] and TRAINERS[key][fac]
-    if who then
+    if t1 then
+    elseif who then
       rows[#rows + 1] = { "Trainer", who }
       rows[#rows + 1] = { "Location", where }
       if mapID then CW.mapAt = { mapID, x, y, who } end
-    elseif t then
+    elseif t and r.src == "rank" then
       if t[2] then rows[#rows + 1] = { "Trainer", t[2] } end
       rows[#rows + 1] = { "Location", t[1] }
     end
-    if req then
-      rows[#rows + 1] = { "Skill", kind == "now" and ("|cff94ba78%d, learn it now|r"):format(req) or tostring(req) }
+    if req and not t1 then
+      rows[#rows + 1] = { "Skill", kind == "now" and ("|cff94ba78%d, learn it now|r"):format(req) or tostring(need or req) }
     end
   elseif kind == "merchant" then
     rows[#rows + 1] = { "Source", "|cffd6b266Merchant's Favor|r" }
@@ -4489,6 +4536,7 @@ function MS.build()
   local drop = UI.Dropdown(ctl, 214, "Source", {
     { false, "All sources" }, { "now", "Available now" }, { "trainer", "Trainer" }, { "later", "Trainer, higher skill" },
     { "merchant", "Merchant's Favor" }, { "world", "Vendors and drops" }, { "vendor", "Vendor" }, { "drop", "Drop" }, { "quest", "Quest" },
+    { "unknown", "Unknown" },
   }, function() return st().missingSource or false end, function(v)
     st().missingSource = v or nil
     refresh()
@@ -4510,10 +4558,10 @@ local function drawMissing(p)
   local kinds = {}
   for _, r in ipairs(matched) do kinds[r] = select(2, MS.shortSource(p.key, r, rank0)) end
   MS.kinds = kinds
-  steps = matched
-  if want then
-    steps = {}
-    for _, r in ipairs(matched) do if want[kinds[r]] then steps[#steps + 1] = r end end
+  -- no known source: only under Unknown, and not counted as missing
+  steps = {}
+  for _, r in ipairs(matched) do
+    if want and want[kinds[r]] or not want and kinds[r] ~= "unknown" then steps[#steps + 1] = r end
   end
   -- Sections, as the game's profession window groups them (Stamina Food,
   -- Attack Power Food...). They come from your profession window, so this
@@ -4575,7 +4623,7 @@ local function drawMissing(p)
   local counts = { now = 0, later = 0, merchant = 0, world = 0 }
   local nMissing = 0
   for _, r in ipairs(matched) do
-    if not r.knownNow then
+    if not r.knownNow and kinds[r] ~= "unknown" then
       nMissing = nMissing + 1
       local k = kinds[r]
       if k == "dim" then k = "later" elseif k ~= "now" and k ~= "later" and k ~= "merchant" then k = "world" end
@@ -4610,7 +4658,7 @@ local function drawMissing(p)
   MS.trainers = p.key
   local mine = t and t[fac]
   ov.trainCity:SetText(mine and mine[1] or "Any trainer")
-  ov.trainNames:SetText(mine and mine[2] or "")
+  ov.trainNames:SetText(MS.cityTrainers(p.key, mine and mine[1]) or (mine and mine[2]) or "")
   local more = {}
   if t and t.expert and t.expert[fac] then more[#more + 1] = "Expert: " .. t.expert[fac] end
   if t and t.also then more[#more + 1] = t.also end
