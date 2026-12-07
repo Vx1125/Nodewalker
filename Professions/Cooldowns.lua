@@ -320,5 +320,11 @@ local function hook()
 end
 NW.On("PLAYER_LOGIN", hook)
 NW.On("ADDON_LOADED", function(name) if name == "Blizzard_ProfessionsBook" or name == "Blizzard_SpellBook" then hook() end end)
+-- K opens the book (and loads it the first time): the same catch as the Nodewalker button on its side
+if type(_G.ToggleProfessionsBook) == "function" and hooksecurefunc then
+  hooksecurefunc("ToggleProfessionsBook", function()
+    C_Timer.After(0, function() hook() buildBox() drawBox() end)
+  end)
+end
 CD.OnChange(function() if box and box:IsShown() then drawBox() end end)
 CD.DrawBookBox = drawBox
