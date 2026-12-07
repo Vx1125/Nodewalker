@@ -227,15 +227,20 @@ function CD.Print()
 end
 
 ------------------------------------------------------------------------
--- A small box under the game's own profession book (Professions, the
--- spellbook's profession tab on older clients): the same rows, every character
+-- A small box under the game's profession window (and the Professions book;
+-- the spellbook's profession tab on older clients): the same rows, every character
 ------------------------------------------------------------------------
 local BOX_W, ROW_H, MAX_ROWS = 260, 18, 6
 local box
+-- the profession window you craft in, or the Professions book: the same windows the
+-- Nodewalker button on their side follows
+local WINDOWS = { "ProfessionsFrame", "TradeSkillFrame", "CraftFrame", "ProfessionsBookFrame" }
 local function bookFrame()
-  local f = _G.ProfessionsBookFrame
-  if f and f:IsShown() then return f end
-  f = _G.SpellBookFrame
+  for _, n in ipairs(WINDOWS) do
+    local f = _G[n]
+    if f and f.IsShown and f:IsShown() then return f end
+  end
+  local f = _G.SpellBookFrame
   if f and f:IsShown() and (f.bookType == "professions" or f.bookType == (_G.BOOKTYPE_PROFESSION or "professions")) then return f end
 end
 local function drawBox()
