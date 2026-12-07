@@ -222,3 +222,103 @@ function CD.Print()
   if #rows == 0 then NW.Print("No profession cooldowns yet. Open the profession window once on each character.") return end
   for _, r in ipairs(rows) do NW.Print(("%s  %s: %s"):format(r.who, r.name, CD.Text(r.left))) end
 end
+
+------------------------------------------------------------------------
+-- A small box under the game's own profession book (Professions, the
+-- spellbook's profession tab on older clients): the same rows, every character
+------------------------------------------------------------------------
+local BOX_W, ROW_H, MAX_ROWS = 260, 18, 6
+local box
+local function bookFrame()
+  local f = _G.ProfessionsBookFrame
+  if f and f:IsShown() then return f end
+  f = _G.SpellBookFrame
+  if f and f:IsShown() and (f.bookType == "professions" or f.bookType == (_G.BOOKTYPE_PROFESSION or "professions")) then return f end
+end
+local function drawBox()
+  if not box then return end
+  local parent = bookFrame()
+  local rows = (parent and NW.db and NW.db.settings.profCDBook ~= false) and CD.Rows() or {}
+  if not parent or #rows == 0 then box:Hide() return end
+  local S, UI = NW.STYLE, NW.UI
+  if box:GetParent() ~= parent then
+    box:SetParent(parent)
+    box:ClearAllPoints()
+    box:SetPoint("TOP", parent, "BOTTOM", 0, -4)
+  end
+  local me = charKey()
+  local n = math.min(#rows, MAX_ROWS)
+  for i = 1, MAX_ROWS do
+    local r = box.rows[i]
+    if not r then
+      r = CreateFrame("Frame", nil, box)
+      r:SetSize(BOX_W - 16, ROW_H)
+      r:SetPoint("TOPLEFT", 8, -24 - (i - 1) * ROW_H)
+      r.icon = r:CreateTexture(nil, "ARTWORK")
+      r.icon:SetSize(14, 14)
+      r.icon:SetPoint("LEFT")
+      r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      r.time = UI.Text(r, 11, S.text, "RIGHT")
+      r.time:SetPoint("RIGHT")
+      r.name = UI.Text(r, 11, S.text)
+      r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+      r.name:SetPoint("RIGHT", r.time, "LEFT", -6, 0)
+      r.name:SetWordWrap(false)
+      box.rows[i] = r
+    end
+    local row = rows[i]
+    r:SetShown(i <= n)
+    if i <= n then
+      r.icon:SetTexture(row.icon or (NW.PROF_BY_KEY[row.key] and NW.PROF_BY_KEY[row.key].icon) or "Interface\\Icons\\INV_Misc_QuestionMark")
+      local cc = row.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[row.class]
+      local who = cc and ("|cff%02x%02x%02x%s|r"):format(math.floor(cc.r * 255), math.floor(cc.g * 255), math.floor(cc.b * 255), row.who) or row.who
+      r.name:SetText(row.ck == me and row.name or (row.name .. "  " .. who))
+      r.time:SetText(row.left == 0 and "|cff94ba78Ready|r" or CD.Text(row.left))
+    end
+  end
+  box.more:SetText(#rows > n and ("+%d more  ·  /nw cd"):format(#rows - n) or "")
+  box:SetHeight(24 + n * ROW_H + (#rows > n and 16 or 0) + 6)
+  box:Show()
+end
+local function buildBox()
+  if box then return end
+  local S, UI = NW.STYLE, NW.UI
+  box = UI.Panel(nil, UIParent, BOX_W, 60)
+  box:SetFrameStrata("HIGH")
+  box:Hide()
+  box.title = UI.Text(box, 12, S.gold)
+  box.title:SetPoint("TOPLEFT", 8, -6)
+  box.title:SetText("Cooldowns")
+  box.brand = UI.Text(box, 10, S.dim, "RIGHT")
+  box.brand:SetPoint("TOPRIGHT", -8, -8)
+  box.brand:SetText("Nodewalker")
+  box.more = UI.Text(box, 10, S.dim)
+  box.more:SetPoint("BOTTOMLEFT", 8, 6)
+  box.rows = {}
+  box.t = 0
+  box:SetScript("OnUpdate", function(self, el)
+    self.t = self.t + el
+    if self.t >= 15 then self.t = 0 drawBox() end
+  end)
+end
+-- the book's frames load with their own add-on, or come with the client: hook what's there
+local hooked = {}
+local function hook()
+  for _, name in ipairs({ "ProfessionsBookFrame", "SpellBookFrame" }) do
+    local f = _G[name]
+    if f and not hooked[name] then
+      hooked[name] = true
+      f:HookScript("OnShow", function() buildBox() C_Timer.After(0, drawBox) end)
+      f:HookScript("OnHide", function() if box and box:GetParent() == f then box:Hide() end end)
+    end
+  end
+  -- the spellbook switches tabs without hiding
+  if not hooked.tabs and _G.SpellBookFrame_Update then
+    hooked.tabs = true
+    hooksecurefunc("SpellBookFrame_Update", function() buildBox() drawBox() end)
+  end
+end
+NW.On("PLAYER_LOGIN", hook)
+NW.On("ADDON_LOADED", function(name) if name == "Blizzard_ProfessionsBook" or name == "Blizzard_SpellBook" then hook() end end)
+CD.OnChange(function() if box and box:IsShown() then drawBox() end end)
+CD.DrawBookBox = drawBox

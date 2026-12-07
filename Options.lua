@@ -156,6 +156,7 @@ slider(1, "Window size", 0.6, 1.5, 0.05, pct, "winScale", function() NW.SetWindo
   "Or drag the grip in the window's bottom-right corner.")
 check(1, "Minimap button", "minimapButton", "Nodewalker is also in the game's AddOns menu.")
 check(1, "Profession cooldown alerts", "profCDAlert", "Says in chat when a transmute, Mooncloth or Salt Shaker is ready, on any of your characters.")
+check(1, "Cooldowns under the profession book", "profCDBook", "A small box under the game's Professions book with every character's cooldowns.", function() if NW.ProfCD then NW.ProfCD.DrawBookBox() end end)
 -- A button for your action bars: a macro that opens the window, handed to
 -- your cursor to drop where you like
 local barBtn
