@@ -155,6 +155,7 @@ heading(1, "Window")
 slider(1, "Window size", 0.6, 1.5, 0.05, pct, "winScale", function() NW.SetWindowScale(s().winScale or 1) end,
   "Or drag the grip in the window's bottom-right corner.")
 check(1, "Minimap button", "minimapButton", "Nodewalker is also in the game's AddOns menu.")
+check(1, "Profession cooldown alerts", "profCDAlert", "Says in chat when a transmute, Mooncloth or Salt Shaker is ready, on any of your characters.")
 -- A button for your action bars: a macro that opens the window, handed to
 -- your cursor to drop where you like
 local barBtn
@@ -301,7 +302,7 @@ infoLine(2, "Ctrl + right-click a node", "hide that herb or ore")
 heading(2, "Commands")
 for _, c in ipairs({ { "/nw", "overlay" }, { "/nw window", "this window" }, { "/nw plan", "Routes" }, { "/nw guide", "Material Finder" },
   { "/nw prof", "Professions" }, { "/nw consumes", "Consumes" }, { "/nw journal", "Fishing Journal" }, { "/nw options", "Settings" },
-  { "/nw import", "GatherMate2 nodes" }, { "/nw status", "known spots here" } }) do
+  { "/nw import", "GatherMate2 nodes" }, { "/nw status", "known spots here" }, { "/nw cd", "profession cooldowns" } }) do
   infoLine(2, GOLD_HEX .. c[1] .. "|r", c[2])
 end
 defaultsButton(function() NW.SetWindowScale(s().winScale or 1) end)

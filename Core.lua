@@ -62,7 +62,7 @@ local DEFAULTS = {
     buffShowTime = true, buffWarnMin = 5, buffCooldowns = true, buffHideResting = false, buffHideMounted = false, buffHideEmpty = false,
     buffNotifyMissing = true, buffNotifyExpiring = true, buffNotifyStock = false, buffNotifyReady = true, buffSound = false,
     -- Smart Tooltips (Settings › Tooltips)
-    tipOn = true, tipMode = "always", tipDisenchant = true, tipSkinning = true, tipNodes = true, tipCloth = true, tipRecipes = true, tipNeeds = true,
+    tipOn = true, tipMode = "always", tipDisenchant = true, tipSkinning = true, tipNodes = true, tipCloth = true, tipRecipes = true, profCDAlert = true, tipNeeds = true,
     tipValues = true, tipCounts = true, tipChances = true,
   },
 }
@@ -462,6 +462,8 @@ SlashCmdList.NODEWALKER = function(msg)
     if NW.BuffTracker then NW.BuffTracker.DebugLearned() end
   elseif msg == "buffs reset" then
     if NW.BuffTracker then NW.BuffTracker.ForgetLearned() NW.Print("Learned buffs forgotten.") end
+  elseif msg == "cd" or msg == "cds" or msg == "cooldowns" then
+    if NW.ProfCD then NW.ProfCD.Print() end
   elseif msg == "tips" then
     local st = NW.db.settings
     st.tipOn = st.tipOn == false

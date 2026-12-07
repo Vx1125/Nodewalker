@@ -4265,7 +4265,7 @@ refresh = function()
 end
 MS.refresh = refresh -- (refresh can't name itself: it's at Lua 5.1's limit of 60 upvalues)
 -- /nw perf times every redraw
-refresh = function() local t0 = NW.PerfStart() MS.refresh() NW.PerfStop("Professions redraw", t0) end
+refresh = function() local t0 = NW.PerfStart() MS.refresh() MS.cdDraw() NW.PerfStop("Professions redraw", t0) end
 -- plans changed (bags, skills, prices): one redraw for events that come together
 NW.RefreshProfessions = function()
   if not page:IsVisible() or MS.refreshQueued then return end
@@ -5835,3 +5835,88 @@ NW.On("MAIL_SEND_SUCCESS", function()
   end
   if MS.altsOn then refresh() end
 end)
+
+------------------------------------------------------------------------
+-- Cooldowns, under the profession list: every character's transmutes,
+-- Mooncloth and Salt Shaker, ready first (Professions/Cooldowns.lua)
+------------------------------------------------------------------------
+MS.CD_ROWS, MS.CD_H = 4, 22
+function MS.cdBuild()
+  local f = CreateFrame("Frame", nil, page)
+  f:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -12)
+  f:SetSize(LIST_W, 20 + MS.CD_ROWS * MS.CD_H)
+  f.head = UI.Heading(f, "Cooldowns", LIST_W)
+  f.head:SetPoint("TOPLEFT")
+  f.rows = {}
+  for i = 1, MS.CD_ROWS do
+    local b = CreateFrame("Button", nil, f)
+    b:SetSize(LIST_W, MS.CD_H)
+    b:SetPoint("TOPLEFT", 0, -20 - (i - 1) * MS.CD_H)
+    UI.RowHighlight(b)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(16, 16)
+    b.icon:SetPoint("LEFT", 6, 0)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.time = UI.Text(b, 11, S.text, "RIGHT")
+    b.time:SetPoint("RIGHT", -4, 0)
+    b.name = UI.Text(b, 11, S.text)
+    b.name:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
+    b.name:SetPoint("RIGHT", b.time, "LEFT", -4, 0)
+    b.name:SetWordWrap(false)
+    b:SetScript("OnEnter", function(self)
+      local row = self.row
+      if not row then return end
+      local CD = NW.ProfCD
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(row.name, 1, 1, 1)
+      GameTooltip:AddLine(row.who, S.dim[1], S.dim[2], S.dim[3])
+      if #row.list > 1 then
+        table.sort(row.list, function(a, c) return (a.e.n or "") < (c.e.n or "") end)
+        for _, x in ipairs(row.list) do
+          local left = CD.Left(x.e)
+          GameTooltip:AddDoubleLine(((x.e.n or ""):gsub("^Transmute: ", "")), CD.Text(left), 1, 1, 1, left == 0 and 0.58 or 1, left == 0 and 0.73 or 1, left == 0 and 0.47 or 1)
+        end
+      elseif row.left > 0 then
+        GameTooltip:AddLine(date("Ready %a %H:%M", time() + row.left), 1, 1, 1)
+      end
+      if self.more and self.more > 0 then GameTooltip:AddLine(("+%d more: /nw cd"):format(self.more), S.dim[1], S.dim[2], S.dim[3]) end
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    b:SetScript("OnClick", function(self)
+      local row = self.row
+      if row and row.key and row.ck == NW.ProfCD.CharKey() then NW.OpenProfession(row.key) end
+    end)
+    f.rows[i] = b
+  end
+  -- the times count down while it's open
+  f.t = 0
+  f:SetScript("OnUpdate", function(self, el)
+    self.t = self.t + el
+    if self.t >= 20 then self.t = 0 MS.cdDraw() end
+  end)
+  MS.cdFrame = f
+  NW.ProfCD.OnChange(function() if page:IsVisible() then MS.cdDraw() end end)
+end
+function MS.cdDraw()
+  local CD = NW.ProfCD
+  if not (CD and NW.db) then return end
+  if not MS.cdFrame then MS.cdBuild() end
+  local f = MS.cdFrame
+  local rows = CD.Rows()
+  f:SetShown(#rows > 0)
+  local me = CD.CharKey()
+  for i, b in ipairs(f.rows) do
+    local row = rows[i]
+    b.row = row
+    b:SetShown(row ~= nil)
+    if row then
+      b.icon:SetTexture(row.icon or (NW.PROF_BY_KEY[row.key] and NW.PROF_BY_KEY[row.key].icon) or "Interface\\Icons\\INV_Misc_QuestionMark")
+      local cc = row.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[row.class]
+      local who = cc and ("|cff%02x%02x%02x%s|r"):format(math.floor(cc.r * 255), math.floor(cc.g * 255), math.floor(cc.b * 255), row.who) or row.who
+      b.name:SetText(row.ck == me and row.name or (row.name .. "  " .. who))
+      b.time:SetText(row.left == 0 and "|cff94ba78Ready|r" or CD.Text(row.left))
+      b.more = (i == #f.rows) and (#rows - #f.rows) or 0
+    end
+  end
+end

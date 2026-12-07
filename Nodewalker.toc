@@ -42,6 +42,7 @@ Compass.lua
 Planner.lua
 Guide.lua
 Materials\HUD.lua
+Professions\Cooldowns.lua
 Professions\UI.lua
 Professions\Fishing.lua
 Professions\FishJournal.lua
