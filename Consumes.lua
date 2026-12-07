@@ -534,6 +534,7 @@ local PER_HOUR = { Flask = 0.5, Elixirs = 1, Food = 2, Drink = 2, ["Weapon oil"]
 local PICK_ONE = { Flask = true, Food = true, Drink = true, ["Weapon oil"] = true, Weapon = true }
 -- Sections that are there to browse, not to stock
 local OPTIONAL = { Situational = true, Camp = true }
+local MY_ITEMS = "My items"
 -- Raid lists: long buffs are core (ticked to start); items you use now and then are optional,
 -- the protection potions situational. Nothing is ranked beyond the guides' own order.
 local RAID_TIER = { Potions = "optional", Runes = "optional", Other = "optional", Protection = "situational" }
@@ -554,6 +555,7 @@ local HINT = {
   Situational = "when the fight calls for it",
   Bandages = "by your First Aid skill",
   Camp = "at a campfire, 1 hour shared cooldown",
+  ["My items"] = "yours; right-click one to remove it",
 }
 
 local function itemName(id)
@@ -606,6 +608,27 @@ local function qtyOf(key)
   all[key] = all[key] or {}
   return all[key]
 end
+
+-- Your own items (per character, on every list): { item ID, ... }
+local function myItems()
+  local c = NW.charDB
+  if not c then return {} end
+  c.consumeMine = c.consumeMine or {}
+  return c.consumeMine
+end
+local function addMine(id)
+  id = tonumber(id)
+  if not id then return false end
+  local l = myItems()
+  for _, v in ipairs(l) do if v == id then return false end end
+  l[#l + 1] = id
+  return true
+end
+local function removeMine(id)
+  local l = myItems()
+  for i, v in ipairs(l) do if v == id then table.remove(l, i) return true end end
+end
+NW.ConsumeAddMine, NW.ConsumeRemoveMine, NW.ConsumeMine = addMine, removeMine, myItems
 
 -- Making it yourself: the recipe, whether you have the profession, whether
 -- you know it, and what one costs to make (nil without full prices)
@@ -1198,6 +1221,67 @@ local function copy(src) local o = {} for k, v in pairs(src or {}) do o[k] = v e
 local loadBtn = UI.Button(page, "Loadouts", 110, nil, 22)
 loadBtn:SetPoint("LEFT", budget, "RIGHT", 16, 0)
 page.loadBtn = loadBtn
+-- Add item: one held on the cursor goes straight in; otherwise shift-click an item or type its name
+local addBox = CreateFrame("EditBox", nil, page, "BackdropTemplate")
+local function itemFromText(t)
+  if not t or t == "" then return nil end
+  local id = tonumber(t:match("item:(%d+)")) or tonumber(t)
+  if id then return id end
+  if C_Item and C_Item.GetItemInfoInstant then local ok, v = pcall(C_Item.GetItemInfoInstant, t) if ok and v then return v end end
+  if GetItemInfoInstant then local ok, v = pcall(GetItemInfoInstant, t) if ok and v then return v end end
+  -- by name in your bags
+  local want = t:lower()
+  for bag = 0, 4 do
+    local n = (C_Container and C_Container.GetContainerNumSlots or GetContainerNumSlots)(bag) or 0
+    for slotI = 1, n do
+      local link = (C_Container and C_Container.GetContainerItemLink or GetContainerItemLink)(bag, slotI)
+      local nm = link and link:match("%[(.-)%]")
+      if nm and nm:lower() == want then return tonumber(link:match("item:(%d+)")) end
+    end
+  end
+end
+local function addFromCursor()
+  local kind, id = GetCursorInfo and GetCursorInfo()
+  if kind == "item" and id then
+    ClearCursor()
+    if addMine(id) then refresh() end
+    return true
+  end
+end
+local addBtn = UI.Button(page, "Add item", 90, function()
+  if addFromCursor() then return end
+  addBox:SetShown(not addBox:IsShown())
+  if addBox:IsShown() then addBox:SetFocus() end
+end, 22)
+addBtn:SetPoint("LEFT", loadBtn, "RIGHT", 8, 0)
+UI.Tip(addBtn, "Add item", "Adds any item to My items, at the top of every list, and to the consume tracker. Click with an item held, or click and shift-click an item or type its name.")
+addBtn:SetScript("OnReceiveDrag", addFromCursor)
+addBox:SetSize(220, 22)
+addBox:SetPoint("TOPRIGHT", addBtn, "BOTTOMRIGHT", 0, -4)
+addBox:SetFrameStrata("DIALOG")
+addBox:SetAutoFocus(false)
+addBox:SetFontObject(ChatFontNormal)
+addBox:SetTextInsets(6, 6, 0, 0)
+if addBox.SetBackdrop then
+  addBox:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+  addBox:SetBackdropColor(0.06, 0.05, 0.04, 0.95)
+  addBox:SetBackdropBorderColor(0.42, 0.34, 0.2, 1)
+end
+addBox:Hide()
+addBox:SetScript("OnEscapePressed", function(self) self:SetText("") self:Hide() end)
+addBox:SetScript("OnEnterPressed", function(self)
+  local id = itemFromText(self:GetText())
+  self:SetText("")
+  self:Hide()
+  if id and addMine(id) then refresh() elseif not id then NW.Print("Item not found. Shift-click it from your bags or type its full name.") end
+end)
+addBox:SetScript("OnHide", function(self) self:ClearFocus() end)
+-- shift-clicking an item while the box has focus puts its link there
+if hooksecurefunc and ChatEdit_InsertLink then
+  hooksecurefunc("ChatEdit_InsertLink", function(link)
+    if addBox:IsShown() and addBox:HasFocus() and link then addBox:SetText(link) end
+  end)
+end
 local loadMenu = UI.Panel("NodewalkerLoadoutMenu", UIParent, 230, 10)
 if UISpecialFrames then tinsert(UISpecialFrames, "NodewalkerLoadoutMenu") end -- (Escape closes it)
 loadMenu:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -1447,7 +1531,7 @@ local function rowFor(i)
       GameTooltip:AddLine(" ")
       GameTooltip:AddDoubleLine("Next", ("%s at %s%d"):format((itemName(up[1])), up[3] and "First Aid " or "level ", up[2]), S.dim[1], S.dim[2], S.dim[3], 0.58, 0.73, 0.47)
     end
-    GameTooltip:AddLine((en and en.hidden) and "Right-click: show it again" or "Right-click: hide it", S.dim[1], S.dim[2], S.dim[3])
+    GameTooltip:AddLine((en and en.mine) and "Right-click: remove it" or (en and en.hidden) and "Right-click: show it again" or "Right-click: hide it", S.dim[1], S.dim[2], S.dim[3])
     GameTooltip:Show()
   end)
   row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1458,6 +1542,11 @@ local function rowFor(i)
       return
     end
     if not self.item then return end
+    if button == "RightButton" and self.entry and self.entry.mine then
+      removeMine(self.item)
+      refresh()
+      return
+    end
     if button == "RightButton" then
       local h = hiddenOf(currentList().key .. (listMode() == "level" and ":level" or ""))
       local key = self.entry and self.entry.key or self.item
@@ -2022,7 +2111,16 @@ refresh = function()
   shown.byId = {}
   shown.listKey = listKey
   local sum, shortCount, nPicked, nStocked, nUnpriced = 0, 0, 0, 0, 0
-  for _, g in ipairs(list.groups) do
+  -- your own items come first, on every list
+  local groups = list.groups
+  local mineL = myItems()
+  if #mineL > 0 then
+    local g = {}
+    for _, id in ipairs(mineL) do g[#g + 1] = { id, "" } end
+    groups = { { MY_ITEMS, g } }
+    for _, x in ipairs(list.groups) do groups[#groups + 1] = x end
+  end
+  for _, g in ipairs(groups) do
     local at = #shown + 1
     local group = { header = g[1], short = 0, n = 0 }
     shown[at] = group
@@ -2054,9 +2152,15 @@ refresh = function()
         -- your pick and target: by item on raid lists, by kind on the level list (it upgrades as you level)
         local q = qty[key] or qty[c[1]]
         local mine = q or auto
-        local e = { id = c[1], key = key, effect = c[2], price = price, have = have, make = make, m = m, auto = auto, manual = q ~= nil,
+        local effect = c[2]
+        if g[1] == MY_ITEMS then
+          local t = useText(c[1])
+          effect = t and t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%s+", " "):sub(1, 60) or ""
+        end
+        local e = { id = c[1], key = key, effect = effect, price = price, have = have, make = make, m = m, auto = auto, manual = q ~= nil,
           need = 0, short = 0, hidden = isHidden, groupName = g[1], tier = c[7] or (mode ~= "level" and RAID_TIER[g[1]]) or "core" }
         e.want = mine
+        if g[1] == MY_ITEMS then e.mine = true e.kind = minutesOf(c[1]) and "buff" or "use" end
         shown[#shown + 1] = e
         shown.byId[e.id] = e
         -- nice to have: shown with what you carry, never counted unless you tick it
@@ -2281,7 +2385,7 @@ function page.snapshot()
   end
   for _, e in ipairs(shown) do
     if e.id and e.selected then
-      out[#out + 1] = { id = e.id, key = e.key, group = e.groupName, need = e.need, tier = e.tier,
+      out[#out + 1] = { id = e.id, key = e.key, group = e.groupName, need = e.need, tier = e.tier, kind = e.kind,
         alts = e.set and bySet[e.groupName .. "/" .. e.set] or nil }
     end
   end

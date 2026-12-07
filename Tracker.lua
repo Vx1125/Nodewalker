@@ -44,6 +44,7 @@ end
 local BUFF = { Flask = "buff", Elixirs = "buff", Food = "buff", ["Weapon oil"] = "weapon", Weapon = "weapon", Poisons = "weapon" }
 local function kindOf(e)
   if e.group == "Camp" then return nil end
+  if e.group == "My items" then return e.kind or "use" end
   -- the leveling list's Utility: scrolls are buffs, drinks are used
   if e.group == "Utility" then return tostring(e.key):match("^lad:s%u") and "buff" or "use" end
   return BUFF[e.group] or "use"
