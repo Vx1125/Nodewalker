@@ -517,7 +517,8 @@ local function scanTrainer()
     local pos = m and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(m, "player")
     local px, py
     if pos then px, py = pos.x, pos.y if not px and pos.GetXY then px, py = pos:GetXY() end end
-    if px and py then d.m, d.x, d.y = m, math.floor(px * 1000 + 0.5) / 10, math.floor(py * 1000 + 0.5) / 10 end
+    local sec = issecretvalue and (issecretvalue(px) or issecretvalue(py) or issecretvalue(m))
+    if px and py and not sec then d.m, d.x, d.y = m, math.floor(px * 1000 + 0.5) / 10, math.floor(py * 1000 + 0.5) / 10 end
     d.t = seenNow[most].names
   end
   NW.db.trainerSeen = NW.db.trainerSeen or {}

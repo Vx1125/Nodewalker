@@ -51,6 +51,10 @@ local function setReady(c, id, name, key, icon, remaining)
   return e
 end
 
+-- a number addons may read (the client hides some, as secret values, at times)
+local function plain(v)
+  return type(v) == "number" and not (issecretvalue and issecretvalue(v))
+end
 -- A spell's cooldown from the client: remaining seconds, or nil when it says nothing
 local function spellRemaining(id)
   local start, dur
@@ -58,11 +62,11 @@ local function spellRemaining(id)
     local ok, info = pcall(C_Spell.GetSpellCooldown, id)
     if ok and type(info) == "table" then start, dur = info.startTime, info.duration end
   end
-  if start == nil and GetSpellCooldown then
+  if type(start) ~= "number" and GetSpellCooldown then
     local ok, s, d = pcall(GetSpellCooldown, id)
     if ok then start, dur = s, d end
   end
-  if type(start) ~= "number" or type(dur) ~= "number" or dur <= 2 or start <= 0 then return nil end
+  if not (plain(start) and plain(dur)) or dur <= 2 or start <= 0 then return nil end
   return start + dur - GetTime()
 end
 
@@ -70,7 +74,7 @@ local function itemRemaining(id)
   local fn = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
   if not fn then return nil end
   local ok, start, dur = pcall(fn, id)
-  if not ok or type(start) ~= "number" or type(dur) ~= "number" or dur <= 2 or start <= 0 then return nil end
+  if not ok or not (plain(start) and plain(dur)) or dur <= 2 or start <= 0 then return nil end
   return start + dur - GetTime()
 end
 
@@ -89,7 +93,7 @@ local function fromScan()
       local remaining
       if T and T.GetRecipeCooldown then
         local ok, cd = pcall(T.GetRecipeCooldown, e.id)
-        if ok and type(cd) == "number" then remaining = cd end
+        if ok and plain(cd) then remaining = cd end
       end
       remaining = remaining or spellRemaining(e.id)
       if (remaining and remaining > 1) or isCDName(name) or c.cds[e.id] then
