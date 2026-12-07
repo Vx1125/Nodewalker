@@ -5914,7 +5914,8 @@ function MS.cdDraw()
       b.icon:SetTexture(row.icon or (NW.PROF_BY_KEY[row.key] and NW.PROF_BY_KEY[row.key].icon) or "Interface\\Icons\\INV_Misc_QuestionMark")
       local cc = row.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[row.class]
       local who = cc and ("|cff%02x%02x%02x%s|r"):format(math.floor(cc.r * 255), math.floor(cc.g * 255), math.floor(cc.b * 255), row.who) or row.who
-      b.name:SetText(row.ck == me and row.name or (row.name .. "  " .. who))
+      local short = row.name:gsub("^Transmute: ", "") -- the icon says transmute; the tooltip has the full name
+      b.name:SetText(row.ck == me and short or (short .. "  " .. who))
       b.time:SetText(row.left == 0 and "|cff94ba78Ready|r" or CD.Text(row.left))
       b.more = (i == #f.rows) and (#rows - #f.rows) or 0
     end

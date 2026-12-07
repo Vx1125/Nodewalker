@@ -16,8 +16,8 @@ NW.ProfCD = CD
 
 local SALT_SHAKER = 15846
 local function isCDName(name) return name:find("^Transmute") ~= nil or name == "Mooncloth" end
--- rows group what shares a name: every transmute is one "Transmute" row
-local function groupOf(name) return name:find("^Transmute") and "Transmute" or name end
+-- one row per cooldown: each transmute has its own (WoW Forever)
+local function groupOf(name) return name end
 CD.GroupOf = groupOf
 
 local function charKey() return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?") end
@@ -46,7 +46,8 @@ local function setReady(c, id, name, key, icon, remaining)
   local r = (remaining and remaining > 1) and math.floor(time() + remaining + 0.5) or 0
   -- a fresh cooldown: tell again when it's done
   if r > 0 and math.abs(r - (e.r or 0)) > 60 then e.told = nil end
-  if r > 0 or (e.r or 0) <= time() then e.r = r end
+  -- ready: a used one keeps its time (it stays listed, as Ready); one never used stays 0
+  if r > 0 then e.r = r elseif (e.r or 0) > time() then e.r = time() end
   return e
 end
 
@@ -149,22 +150,24 @@ function CD.Text(sec)
   if h > 0 then return ("%dh %dm"):format(h, m) end
   return ("%dm"):format(math.max(1, m))
 end
--- Rows: one per character and group (transmutes together), ready first, then soonest
+-- Rows: one per character and cooldown, ready first, then soonest
 function CD.Rows()
   local by, rows = {}, {}
   for _, x in ipairs(CD.All()) do
-    local g = groupOf(x.e.n or "?")
-    local k = x.ck .. "\0" .. g
-    local row = by[k]
-    if not row then
-      row = { ck = x.ck, who = x.who, class = x.class, name = g, key = x.e.k, icon = x.e.i, list = {}, left = math.huge }
-      by[k] = row
-      rows[#rows + 1] = row
+    -- shown once it's been used (on cooldown, or come off it): a recipe never used isn't news
+    if (x.e.r or 0) > 0 then
+      local g = groupOf(x.e.n or "?")
+      local k = x.ck .. "\0" .. g
+      local row = by[k]
+      if not row then
+        row = { ck = x.ck, who = x.who, class = x.class, name = g, key = x.e.k, icon = x.e.i, list = {}, left = math.huge }
+        by[k] = row
+        rows[#rows + 1] = row
+      end
+      row.list[#row.list + 1] = x
+      local left = CD.Left(x.e)
+      if left < row.left then row.left, row.icon = left, x.e.i or row.icon end
     end
-    row.list[#row.list + 1] = x
-    -- a group is ready when its first one is (transmutes: the soonest)
-    local left = CD.Left(x.e)
-    if left < row.left then row.left, row.icon = left, x.e.i or row.icon end
   end
   local me = charKey()
   table.sort(rows, function(a, b)
@@ -244,7 +247,7 @@ local function drawBox()
   if box:GetParent() ~= parent then
     box:SetParent(parent)
     box:ClearAllPoints()
-    box:SetPoint("TOP", parent, "BOTTOM", 0, -4)
+    box:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", -12, 2) -- (the Next: line takes the left)
   end
   local me = charKey()
   local n = math.min(#rows, MAX_ROWS)
@@ -327,4 +330,18 @@ if type(_G.ToggleProfessionsBook) == "function" and hooksecurefunc then
   end)
 end
 CD.OnChange(function() if box and box:IsShown() then drawBox() end end)
+-- and a light watch, as the button on the book's side has: the book open, the box with it
+local watch = CreateFrame("Frame")
+watch.t = 0
+watch:SetScript("OnUpdate", function(self, dt)
+  self.t = self.t + dt
+  if self.t < 0.5 then return end
+  self.t = 0
+  local f = bookFrame()
+  if f then
+    if not (box and box:IsShown() and box:GetParent() == f) then buildBox() drawBox() end
+  elseif box and box:IsShown() then
+    box:Hide()
+  end
+end)
 CD.DrawBookBox = drawBox
