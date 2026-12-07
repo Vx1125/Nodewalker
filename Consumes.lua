@@ -1227,8 +1227,8 @@ local function loadouts()
   return l
 end
 local function copy(src) local o = {} for k, v in pairs(src or {}) do o[k] = v end return o end
-local loadBtn = UI.Button(page, "Loadouts", 110, nil, 22)
-loadBtn:SetPoint("LEFT", budget, "RIGHT", 16, 0)
+local loadBtn = UI.Button(page, "Loadouts", 96, nil, 22)
+loadBtn:SetPoint("LEFT", budget, "RIGHT", 12, 0)
 page.loadBtn = loadBtn
 -- Add item: one held on the cursor goes straight in; otherwise shift-click an item or type its name
 local addBox = CreateFrame("EditBox", nil, page, "BackdropTemplate")
@@ -1257,12 +1257,12 @@ local function addFromCursor()
     return true
   end
 end
-local addBtn = UI.Button(page, "Add item", 90, function()
+local addBtn = UI.Button(page, "Add item", 84, function()
   if addFromCursor() then return end
   addBox:SetShown(not addBox:IsShown())
   if addBox:IsShown() then addBox:SetFocus() end
 end, 22)
-addBtn:SetPoint("LEFT", loadBtn, "RIGHT", 8, 0)
+addBtn:SetPoint("LEFT", loadBtn, "RIGHT", 6, 0)
 UI.Tip(addBtn, "Add item", "Adds any item to My items, at the top of every list, and to the consume tracker. Click with an item held, or click and shift-click an item or type its name.")
 addBtn:SetScript("OnReceiveDrag", addFromCursor)
 addBox:SetSize(220, 22)
