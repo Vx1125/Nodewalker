@@ -175,9 +175,11 @@ function M.Build()
     end
   end
   if S then
-    for id in pairs(S.vendors) do
-      local e = addRecipe(id)
-      if e then e.src.vendor = true end
+    for _, t in ipairs({ S.vendors, S.fvendors or {} }) do
+      for id in pairs(t) do
+        local e = addRecipe(id)
+        if e then e.src.vendor = true end
+      end
     end
   end
   -- every material that a recipe makes can also be crafted (Light Leather from scraps)

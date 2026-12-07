@@ -8237,3 +8237,12 @@ S.runits = {
 [16193]={"Skeletal Smith",61,61,"Naxxramas"},
 [16215]={"Unholy Staff",61,61,""},
 }
+-- WoW Forever vendors missing from the Classic data (tools/sources_config.json forever_vendors, with sources):
+-- [item] = { { name, zone index, x, y, faction ("" both), cost }, ... }
+S.fvendors = {
+[13518]={{"Pix Xizzix",32,28.4,75.8,"","50 Tarnished Undermine Real"}},
+[13519]={{"Pix Xizzix",32,28.4,75.8,"","50 Tarnished Undermine Real"}},
+[13520]={{"Pix Xizzix",32,28.4,75.8,"","50 Tarnished Undermine Real"}},
+[13521]={{"Pix Xizzix",32,28.4,75.8,"","50 Tarnished Undermine Real"}},
+[13522]={{"Pix Xizzix",32,28.4,75.8,"","50 Tarnished Undermine Real"}},
+}

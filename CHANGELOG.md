@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Flask recipes: Pix Xizzix (Booty Bay, 50 Tarnished Undermine Real) added as a vendor beside the boss drops.
 - Material Finder: Recipes. Search any recipe (or a boss or instance) to see who drops it, where and the chance; vendor recipes too.
 - Missing recipes: a dropped recipe names its instance and chance, and opens it in the Material Finder.
 - Consumes: Holy Paladin list updated: Elixir of the Whale, Major Healing Potion, utility potions, protection potions and Heavy Runecloth Bandage.

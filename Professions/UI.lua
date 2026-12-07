@@ -2990,6 +2990,9 @@ local function whereText(r)
     elseif c == "Q" then parts[#parts + 1] = "Quest: " .. rest
     end
   end
+  -- a WoW Forever vendor the recipe list doesn't have (Pix Xizzix's flasks)
+  local fv = NW.SRC and NW.SRC.fvendors and r.recipeItem and NW.SRC.fvendors[r.recipeItem]
+  if fv then parts[#parts + 1] = "Vendor: " .. fv[1][1] .. ", " .. (NW.SRC.zones[fv[1][2]] or "") end
   if #parts == 0 and other then parts[1] = "Sold to the other faction: auction house" end
   -- a recipe item that needs a reputation
   local itemRep = MS.itemRepText(r, true)
@@ -3683,6 +3686,14 @@ function MS.fillAcquisition(key, r)
     else
       rows[#rows + 1] = { "Source", "Vendor / World drop" }
     end
+  end
+  -- a WoW Forever vendor's price in its own currency
+  local fv = NW.SRC and NW.SRC.fvendors and r.recipeItem and NW.SRC.fvendors[r.recipeItem]
+  if fv and MS.acqKind ~= "trainer" and kind ~= "merchant" then
+    local listed = false
+    for _, row in ipairs(rows) do if row[2]:find(fv[1][1], 1, true) then listed = true end end
+    if not listed and #rows < 6 then rows[#rows + 1] = { "Vendor", fv[1][1] .. ", " .. (NW.SRC.zones[fv[1][2]] or "") } end
+    if fv[1][6] ~= "" and #rows < 6 then rows[#rows + 1] = { "Cost", fv[1][6] } end
   end
   -- one creature drops it: the chance (Classic data)
   if MS.acqKind ~= "trainer" and kind ~= "merchant" and r.recipeItem and NW.Mat and #rows < 6 then

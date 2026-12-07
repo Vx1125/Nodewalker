@@ -188,6 +188,12 @@ function NW.RecipeVendors(item)
   local S = NW.SRC
   local list = {}
   if not (S and S.vendors and item) then return list end
+  -- WoW Forever vendors the Classic data doesn't have (Pix Xizzix's flask recipes), with their cost
+  for _, v in ipairs(S.fvendors and S.fvendors[item] or {}) do
+    local zone = S.zones[v[2]]
+    list[#list + 1] = { name = v[1], zone = zone, x = v[3], y = v[4], ok = true, here = zone == (GetRealZoneText and GetRealZoneText()),
+      mapID = NW.ZoneID and NW.ZoneID(zone), cost = v[6] ~= "" and v[6] or nil, forever = true }
+  end
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   local myF = fac == "Alliance" and "A" or fac == "Horde" and "H" or ""
   local here = GetRealZoneText and GetRealZoneText()

@@ -811,6 +811,19 @@ def write_lua(b, path, manifest):
             where = ('%d,%d,%d' % place) if isinstance(place, tuple) else luastr(place)
             L.append('[%d]={%s,%s,%s,%s},' % (npc, luastr(nm), num(l1), num(l2), where))
         L.append('}')
+    fv = b.cfg.get('forever_vendors') or []
+    if fv:
+        L.append('-- WoW Forever vendors missing from the Classic data (tools/sources_config.json forever_vendors, with sources):')
+        L.append('-- [item] = { { name, zone index, x, y, faction ("" both), cost }, ... }')
+        by = collections.defaultdict(list)
+        for v in fv:
+            zi = b.zone_idx[v['zone']]
+            for item in v['items']:
+                by[item].append('{%s,%d,%s,%s,%s,%s}' % (luastr(v['name']), zi, num(v['x']), num(v['y']), luastr(v.get('faction', '')), luastr(v.get('cost', ''))))
+        L.append('S.fvendors = {')
+        for item in sorted(by):
+            L.append('[%d]={%s},' % (item, ','.join(by[item])))
+        L.append('}')
     text = '\n'.join(L) + '\n'
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         f.write(text)

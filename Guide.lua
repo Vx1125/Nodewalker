@@ -1889,6 +1889,12 @@ local function viewVendor(e)
       list[#list + 1] = { u = u, zone = zname, x = at[2], y = at[3], ok = ok, mapID = zoneID(zname) }
     end
   end
+  -- WoW Forever vendors the Classic data doesn't have, with their cost
+  for _, v in ipairs(SR and SR.fvendors and SR.fvendors[e.id] or {}) do
+    local zname = SR.zones[v[2]]
+    list[#list + 1] = { u = { name = v[1], fac = v[5] or "" }, zone = zname, x = v[3], y = v[4], ok = true, mapID = zoneID(zname),
+      cost = v[6] ~= "" and v[6] or nil, forever = true }
+  end
   table.sort(list, function(a, b)
     if a.ok ~= b.ok then return a.ok end
     if a.zone ~= b.zone then return a.zone < b.zone end
@@ -1914,7 +1920,8 @@ local function viewVendor(e)
         GameTooltip:SetText(vv.u.name, 1, 1, 1)
         GameTooltip:AddLine(("%s  %.1f, %.1f"):format(vv.zone, vv.x, vv.y), S.dim[1], S.dim[2], S.dim[3])
         if not vv.ok then GameTooltip:AddLine("Other faction", S.bad[1], S.bad[2], S.bad[3]) end
-        GameTooltip:AddLine("Classic data", S.dim[1], S.dim[2], S.dim[3])
+        if vv.cost then GameTooltip:AddLine(vv.cost, 1, 1, 1) end
+        GameTooltip:AddLine(vv.forever and "WoW Forever" or "Classic data", S.dim[1], S.dim[2], S.dim[3])
         GameTooltip:Show()
       end
     end
@@ -1929,14 +1936,15 @@ local function viewVendor(e)
   elseif pick then
     W.mapNone:SetText(pick.zone .. " isn't on your client's map list")
   end
-  W.caption:SetText(#list > 0 and "Vendor locations  ·  Classic data" or "")
+  W.caption:SetText(#list > 0 and ("Vendor locations  ·  " .. (pick and pick.forever and "WoW Forever" or "Classic data")) or "")
   sideReset(pick and pick.u.name or "")
   if pick then
     sideStat("Where", ("%s  %.0f, %.0f"):format(pick.zone, pick.x, pick.y))
     if not pick.ok then sideStat("Faction", "|cffd17665Other faction|r") end
   end
   local vp = NW.BuyPrice and NW.BuyPrice(e.id)
-  sideStat("Vendor price", vp and NW.Money(vp) or DIM .. "visit a vendor|r")
+  if pick and pick.cost then sideStat("Cost", pick.cost)
+  else sideStat("Vendor price", vp and NW.Money(vp) or DIM .. "visit a vendor|r") end
   if #list == 0 then W.mapNone:SetText("Sold by vendors; no vendor locations in Nodewalker's data.") end
   action(W.main, "Show on map", function()
     if pick and pick.mapID and NW.PinMap then NW.PinMap(pick.mapID, pick.x, pick.y, pick.u.name) end
