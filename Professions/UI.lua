@@ -1487,7 +1487,11 @@ CW.cardRecipe = UI.Button(right, "Search the recipe", CW.HALF, function()
   local term = (RECIPE_PREFIX[card.r.findKey or card.key] or "") .. card.r.name
   if not searchAH({ { term, 1 } }) then NW.Print("Open the auction house with Auctionator to search.") end
 end, 24)
-CW.cardButtons = { cardCraft, CW.cardMissing, CW.cardAll, CW.cardItem, cardBack, CW.cardMap, CW.cardRecipe }
+-- a recipe that drops or is sold: the Material Finder's Recipes, with who drops it and where
+CW.cardFind = UI.Button(right, "Material Finder", CW.HALF, function()
+  if card and card.r.recipeItem and NW.FindMaterial then NW.FindMaterial(card.r.recipeItem, card.key) end
+end, 24)
+CW.cardButtons = { cardCraft, CW.cardMissing, CW.cardAll, CW.cardItem, cardBack, CW.cardMap, CW.cardRecipe, CW.cardFind }
 for _, b in ipairs(CW.cardButtons) do b:Hide() end
 
 ------------------------------------------------------------------------
@@ -2955,6 +2959,13 @@ local function scanOf(key, r)
   return sc and sc[r.name]
 end
 
+-- An instance boss's instance (the recipe list names the creature only): ", Scholomance"
+function MS.dropPlace(r, name)
+  if name:find(",") or not (r.recipeItem and NW.Mat) then return end
+  for _, d in ipairs(NW.Mat.RecipeDrops(r.recipeItem)) do
+    if d.name == name and d.place ~= "" then return ", " .. d.place, d end
+  end
+end
 -- Where a recipe comes from, from the recipe list's source codes
 local function whereText(r)
   if not r.where then return end
@@ -2972,7 +2983,7 @@ local function whereText(r)
       local f = rest:sub(1, 1)
       if f == "*" or f == fac then parts[#parts + 1] = "Vendor: " .. rest:sub(2):gsub(", %?$", "") else other = true end
     elseif c == "D" then
-      if not many then parts[#parts + 1] = "Drop: " .. rest
+      if not many then parts[#parts + 1] = "Drop: " .. rest .. (MS.dropPlace(r, rest) or "")
       elseif not dropAt then dropAt = #parts + 1; parts[dropAt] = "World Drop or AH" end
     elseif c == "+" then
       if not many then parts[#parts + 1] = "+" .. rest .. " more" end
@@ -3580,6 +3591,7 @@ local function drawCard()
       if below == CW.cardMap then beside(CW.cardRecipe, CW.cardMap) else under(CW.cardRecipe) below = CW.cardRecipe end
     end
     under(CW.cardAll)
+    if r.recipeItem and NW.Mat and NW.Mat.Get(r.recipeItem) then beside(CW.cardFind, CW.cardAll) end
     return
   end
   if craftable or mode == "profit" then
@@ -3651,6 +3663,7 @@ function MS.fillAcquisition(key, r)
       local k, v = line:match("^%s*([^:]+):%s*(.+)$")
       if k and v and #rows < 6 then
         k = k == "Zone" and "Location" or k
+        if k == "Drop" then v = v .. (MS.dropPlace(r, v) or "") end
         rows[#rows + 1] = { k, v }
       end
     end
@@ -3669,6 +3682,13 @@ function MS.fillAcquisition(key, r)
       end
     else
       rows[#rows + 1] = { "Source", "Vendor / World drop" }
+    end
+  end
+  -- one creature drops it: the chance (Classic data)
+  if MS.acqKind ~= "trainer" and kind ~= "merchant" and r.recipeItem and NW.Mat and #rows < 6 then
+    local drops = NW.Mat.RecipeDrops(r.recipeItem)
+    if #drops == 1 and not (r.where and r.where:find(";D")) then
+      rows[#rows + 1] = { "Chance", NW.Hunt.ChanceText(drops[1].chance, true) .. "  |cff938c80Classic data|r" }
     end
   end
   -- a recipe sold by a vendor of your faction: Show on map goes to it

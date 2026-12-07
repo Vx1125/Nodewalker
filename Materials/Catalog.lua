@@ -11,6 +11,7 @@ local _, NW = ...
 --   obj      world objects you pick up (Power Crystals; Materials/SourceData.lua, Classic data)
 --   vendor   vendors (Engine.lua's vendor prices; vendor NPCs from SourceData.lua)
 --   craft    a recipe makes it (NW.RecipeFor)
+--   rdrop    creatures that drop a recipe item (Recipes; Materials/SourceData.lua S.rdrops, Classic data)
 -- The auction house is an action on every material, not a provider.
 --
 -- Static data only here. What you gathered is in Materials/GatherLog.lua;
@@ -30,14 +31,16 @@ M.CATS = {
   { key = "reagent", label = "Specialty Reagents", short = "Reagents", icon = 5635 },
   { key = "vendor", label = "Vendor Supplies", short = "Vendor", icon = 2320 },
   { key = "crafted", label = "Crafted Components", short = "Crafted", icon = 2840 },
+  { key = "recipe", label = "Recipes", icon = 13521 },
 }
 M.CAT = {}
 for _, c in ipairs(M.CATS) do M.CAT[c.key] = c end
-M.SOURCE_LABEL = { nodes = "Gathering", fishing = "Fishing", obj = "Objects", skin = "Skinning", loot = "Creature loot", vendor = "Vendor", craft = "Crafting" }
+M.SOURCE_LABEL = { nodes = "Gathering", fishing = "Fishing", obj = "Objects", skin = "Skinning", loot = "Creature loot", vendor = "Vendor", craft = "Crafting", rdrop = "Drop" }
 -- category accents (restrained: they tell kinds apart, they don't decorate)
 M.ACCENT = {
   herb = "|cff8fb878", ore = "|cffa8a49c", leather = "|cffb88f68", fish = "|cff7aa0c1", cloth = "|cffa58fb8",
   meat = "|cffb87a68", elemental = "|cffd6a85a", reagent = "|cffb8806a", vendor = "|cffe0dbd0", crafted = "|cffd6b266",
+  recipe = "|cffc9b48a",
 }
 
 local entries, byID, uses, usedBy
@@ -146,6 +149,37 @@ function M.Build()
   for id, r in pairs(made) do
     if uses[id] then add(id, "crafted", r.name).src.craft = true end
   end
+  -- recipe items that drop or are sold (WoW Forever's recipes only): Recipes
+  local RPREFIX = { alchemy = "Recipe: ", cooking = "Recipe: ", tailoring = "Pattern: ", leatherworking = "Pattern: ",
+    blacksmithing = "Plans: ", engineering = "Schematic: ", enchanting = "Formula: ", firstaid = "Manual: " }
+  local recipeOf = {}
+  for _, book in ipairs({ NW.RECIPES or {}, NW.CATALOG or {} }) do
+    for key, list in pairs(book) do
+      for _, r in ipairs(list) do
+        if r.recipeItem and not recipeOf[r.recipeItem] then recipeOf[r.recipeItem] = { key, r } end
+      end
+    end
+  end
+  M.recipeOf = recipeOf
+  local function addRecipe(id)
+    local hit = recipeOf[id]
+    if not hit or byID[id] and byID[id].cat ~= "recipe" then return end
+    local e = add(id, "recipe", (RPREFIX[hit[1]] or "") .. hit[2].name)
+    e.recipe, e.recipeKey = hit[2], hit[1]
+    return e
+  end
+  if S and S.rdrops then
+    for id in pairs(S.rdrops) do
+      local e = addRecipe(id)
+      if e then e.src.rdrop = true end
+    end
+  end
+  if S then
+    for id in pairs(S.vendors) do
+      local e = addRecipe(id)
+      if e then e.src.vendor = true end
+    end
+  end
   -- every material that a recipe makes can also be crafted (Light Leather from scraps)
   for _, e in ipairs(entries) do
     if made[e.id] then e.src.craft = true end
@@ -177,6 +211,7 @@ local CAT_WORDS = {
   leather = { "leather", "hide", "hides", "skin", "skinning", "scale" }, fish = { "fish", "fishing" },
   cloth = { "cloth" }, meat = { "meat", "cooking", "food" }, elemental = { "elemental", "element" },
   reagent = { "reagent", "reagents" }, vendor = { "vendor" }, crafted = { "crafted", "craft" },
+  recipe = { "recipe", "recipes", "pattern", "plans", "schematic", "formula" },
 }
 local function buildIndex()
   index = {}
@@ -188,6 +223,11 @@ local function buildIndex()
     if e.src.loot then words[#words + 1] = "drop" end
     if e.src.obj then words[#words + 1] = "object" end
     for _, n in ipairs(nodeNames(e.id) or {}) do words[#words + 1] = n:lower() end
+    -- a recipe: the recipe's own name, and who drops it and where
+    if e.recipe then
+      words[#words + 1] = e.recipe.name:lower()
+      for _, d in ipairs(M.RecipeDrops(e.id)) do words[#words + 1] = d.name:lower() .. "|" .. d.place:lower() end
+    end
     index[#index + 1] = { e = e, text = table.concat(words, "|") }
   end
   indexDirty = false
@@ -207,7 +247,7 @@ function M.Search(text, cat)
     local e = row.e
     local ok
     if wantID then ok = e.id == wantID
-    elseif text == "" then ok = (not cat or cat == "all" or e.cat == cat)
+    elseif text == "" then ok = (not cat or (cat == "all" and e.cat ~= "recipe") or e.cat == cat) -- All: materials, not recipes
     else ok = row.text:find(text, 1, true) ~= nil end
     if ok then out[#out + 1] = e end
   end
@@ -216,15 +256,43 @@ end
 -- category counts (only categories with materials are shown)
 function M.Counts()
   local c = { all = 0 }
-  for _, e in ipairs(M.Build()) do c[e.cat] = (c[e.cat] or 0) + 1; c.all = c.all + 1 end
+  for _, e in ipairs(M.Build()) do c[e.cat] = (c[e.cat] or 0) + 1; if e.cat ~= "recipe" then c.all = c.all + 1 end end
   return c
 end
 
 -- The provider list for a material, in the order the details show them
-local ORDER = { "nodes", "obj", "fishing", "skin", "loot", "vendor", "craft" }
+local ORDER = { "nodes", "obj", "fishing", "skin", "loot", "rdrop", "vendor", "craft" }
 function M.Sources(e)
   local out = {}
   for _, k in ipairs(ORDER) do if e.src[k] then out[#out + 1] = k end end
+  return out
+end
+-- Who drops a recipe item, best chance first:
+-- { { npc, name, min, max, chance, place, zone = index or nil, x, y (percent) }, ... }, world = creatures not listed
+local rdropCache = {}
+function M.RecipeDrops(id)
+  local hit = rdropCache[id]
+  if hit then return hit end
+  local S = NW.SRC
+  local d = S and S.rdrops and S.rdrops[id]
+  local out = { world = d and d[1] or 0 }
+  if d then
+    for i = 2, #d - 1, 2 do
+      local npc, chance = d[i], d[i + 1]
+      local u = S.runits[npc]
+      if u then
+        local row = { npc = npc, name = u[1], min = u[2], max = u[3], chance = chance }
+        if type(u[4]) == "number" then
+          row.zone, row.x, row.y = u[4], u[5] / 10, u[6] / 10
+          row.place = S.zones[u[4]] or ""
+        else
+          row.place = u[4] or ""
+        end
+        out[#out + 1] = row
+      end
+    end
+  end
+  rdropCache[id] = out
   return out
 end
 -- the one shown in lists

@@ -552,6 +552,50 @@ class Build:
                 out.append(item)
         return sorted(out)
 
+    # Recipe drops (Material Finder's Recipes): creatures that drop a recipe item at RECIPE_MIN_CHANCE
+    # or more, open-world or inside an instance (by cMaNGOS map). The rest are world drops: counted,
+    # not listed (hundreds of creatures at a few hundredths of a percent).
+    RECIPE_MIN_CHANCE = 0.5
+
+    def recipe_drops(self):
+        maps = {int(k): v for k, v in self.cfg.get('instance_maps', {}).items()}
+        ex = {int(m) for m in self.cfg.get('tipskin_excluded_maps', {})}
+        self.rdrops, self.runits, self.rdrop_report = {}, {}, []
+        for item, name in sorted(self.pf['item_names'].items()):
+            if not (isinstance(name, str) and name.startswith(self.RECIPE_PREFIX)):
+                continue
+            d = self.pf['items'].get(item) or {}
+            U = d.get('U') or {}
+            if not U and not d.get('R'):
+                continue
+            keep, world = [], len(d.get('R') or {})
+            for npc, chance in sorted(U.items()):
+                r = self.ct.get(npc)
+                if not r or DUMMY.search(r[CT_NAME] or '') or not isinstance(chance, (int, float)) or chance <= 0 or chance > 100:
+                    self.rdrop_report.append((item, name, npc, chance, 'invalid'))
+                    continue
+                if chance < self.RECIPE_MIN_CHANCE:
+                    world += 1
+                    self.rdrop_report.append((item, name, npc, chance, 'world'))
+                    continue
+                pl = self.placement(npc)
+                if pl['n'] > 0:
+                    zi, pts = next(iter(pl['cells'].items()))
+                    place = (zi, pts[0][0], pts[0][1])
+                else:
+                    m = sorted((self.cmaps.get(npc) or {}).items(), key=lambda kv: -kv[1])
+                    m = [mp for mp, _ in m if mp in maps or mp in ex]
+                    if m and m[0] in ex:
+                        self.rdrop_report.append((item, name, npc, chance, 'excluded-map %d' % m[0]))
+                        continue
+                    place = maps.get(m[0]) if m else ''
+                keep.append((npc, chance))
+                if npc not in self.runits:
+                    self.runits[npc] = (self.pf['unit_names'].get(npc) or r[CT_NAME], r[CT_MINLVL], r[CT_MAXLVL], place)
+                self.rdrop_report.append((item, name, npc, chance, 'kept'))
+            if keep or world:
+                self.rdrops[item] = (world, sorted(keep, key=lambda k: (-k[1], k[0])))
+
     def vendors(self):
         out, at = {}, {}
         wanted = list(self.cfg.get('vendor_items', []))
@@ -597,6 +641,8 @@ class Build:
         if self.legacy:
             self.legacy_cap()
         self.vend, self.vend_at = self.vendors()
+        if not self.legacy:
+            self.recipe_drops()
         # every unit that any kept record names
         npcs = set()
         for d in self.kept.values():
@@ -750,6 +796,21 @@ def write_lua(b, path, manifest):
         zi, x, y = b.vend_at[npc]
         L.append('[%d]={%d,%s,%s},' % (npc, zi, num(x), num(y)))
     L.append('}')
+    if getattr(b, 'rdrops', None) is not None:
+        L.append('-- recipe items: [item] = { world-drop creatures not listed (under %s%%), npc, chance, ... }' % num(b.RECIPE_MIN_CHANCE))
+        L.append('S.rdrops = {')
+        for item in sorted(b.rdrops):
+            world, keep = b.rdrops[item]
+            L.append('[%d]={%d%s},' % (item, world, ''.join(',%d,%s' % (n, num(round(c, 4))) for n, c in keep)))
+        L.append('}')
+        L.append('-- their creatures: [npc] = { name, minLevel, maxLevel, zone index, x, y } in the open world,')
+        L.append('-- { name, minLevel, maxLevel, "instance" } inside one ("" when unknown); x, y in tenths of a percent')
+        L.append('S.runits = {')
+        for npc in sorted(b.runits):
+            nm, l1, l2, place = b.runits[npc]
+            where = ('%d,%d,%d' % place) if isinstance(place, tuple) else luastr(place)
+            L.append('[%d]={%s,%s,%s,%s},' % (npc, luastr(nm), num(l1), num(l2), where))
+        L.append('}')
     text = '\n'.join(L) + '\n'
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         f.write(text)
@@ -766,6 +827,12 @@ def write_reports(b, rdir, manifest):
         for item, method, npc, chance, reason, detail in sorted(b.rejected, key=lambda r: (r[0], r[1], r[4], r[2] or 0)):
             w.writerow([item, b.items.get(item, ['', ''])[1], method, npc if npc is not None else '',
                         names.get(npc, '') if npc else '', '' if chance is None else chance, reason, detail])
+    if getattr(b, 'rdrop_report', None):
+        with open(os.path.join(rdir, 'recipe_drops.csv'), 'w', encoding='utf-8', newline='') as f:
+            w = csv.writer(f)
+            w.writerow(['item', 'item_name', 'npc', 'npc_name', 'chance', 'result'])
+            for item, iname, npc, chance, res in b.rdrop_report:
+                w.writerow([item, iname, npc, names.get(npc, ''), chance, res])
     reasons = collections.Counter((r[1], r[4]) for r in b.rejected)
     cov = {}
     for item in sorted(b.items):
@@ -811,7 +878,7 @@ def main():
         if pin and meta.get('commit') and meta['commit'] != pin:
             sys.exit('%s checkout is %s, config pins %s' % (want, meta['commit'], pin))
     b = Build(cm, pf, cfg, a.legacy)
-    b.cmaps = load_creature_maps(a.cmangos, a.cache) if cfg.get('tipskin_excluded_maps') else {}
+    b.cmaps = load_creature_maps(a.cmangos, a.cache)
     b.run()
     size = write_lua(b, a.out, manifest)
     manifest['output'] = {'path': os.path.basename(a.out), 'bytes': size}

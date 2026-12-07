@@ -595,7 +595,7 @@ W.req.text:SetPoint("RIGHT")
 W.req.text:SetWidth(260)
 W.req.text:SetWordWrap(false)
 W.srcBtns = {}
-local SRC_ORDER = { "nodes", "obj", "fishing", "skin", "loot", "vendor", "craft" }
+local SRC_ORDER = { "nodes", "obj", "fishing", "skin", "loot", "rdrop", "vendor", "craft" }
 for _, k in ipairs(SRC_ORDER) do
   local b = UI.Button(right, k, 90, function() sel.src = k; sel.zone = nil; W.zoneOffset = 0; refresh() end, 24)
   tabMark(b)
@@ -1943,6 +1943,62 @@ local function viewVendor(e)
   end, nil, nil, pick ~= nil and pick.mapID ~= nil)
 end
 
+-- Recipes: who drops the recipe, where, and the chance (instances have no map)
+W.viewDrop = function(e)
+  local list = {}
+  local drops = M.RecipeDrops(e.id)
+  for _, d in ipairs(drops) do
+    list[#list + 1] = { d = d, mapID = d.zone and zoneID(d.place) or nil }
+  end
+  W.tblHead.text:SetText("Dropped by")
+  W.colName:SetText("Creature")
+  setCols({ nil, nil, "Chance" }, 0)
+  local pick = list[1]
+  for _, v in ipairs(list) do if sel.zone == v.d.npc then pick = v end end
+  tableRows(list)
+  for _, r in ipairs(W.zrows) do
+    local v = r.row
+    if v then
+      r.name:SetText(v.d.name)
+      r.name:SetTextColor(unpack(S.text))
+      r.cells[3]:SetText(H.ChanceText(v.d.chance, true))
+      r:SetSelected(v == pick)
+      r.onClick = function(self) sel.zone = self.row.d.npc; refresh() end
+      r.onEnter = function(self)
+        local d = self.row.d
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(d.name, 1, 1, 1)
+        if d.place ~= "" then GameTooltip:AddLine(d.zone and ("%s  %.1f, %.1f"):format(d.place, d.x, d.y) or d.place, S.dim[1], S.dim[2], S.dim[3]) end
+        GameTooltip:AddLine("Classic data", S.dim[1], S.dim[2], S.dim[3])
+        GameTooltip:Show()
+      end
+    end
+  end
+  mapTabs({ known = true }, "known")
+  local d = pick and pick.d
+  drawArt(pick and pick.mapID, d and d.place)
+  if pick and pick.mapID then
+    dotAt(d.x / 100, d.y / 100, 11, 0.84, 0.70, 0.40, 1)
+  elseif d and d.zone then
+    W.mapNone:SetText(d.place .. " isn't on your client's map list")
+  elseif d then
+    W.mapNone:SetText(d.place ~= "" and ("Inside " .. d.place) or "Location not in Nodewalker's data")
+  else
+    W.mapNone:SetText("World drop: no creature drops it often. Check the auction house.")
+  end
+  W.caption:SetText(#list > 0 and "Drop chances  ·  Classic data" or "")
+  sideReset(d and d.name or "World drop")
+  if d then
+    if d.place ~= "" then sideStat("Where", d.zone and ("%s  %.0f, %.0f"):format(d.place, d.x, d.y) or d.place) end
+    sideStat("Level", (d.min == d.max or not d.max) and tostring(d.min) or (d.min .. "-" .. d.max))
+    sideStat("Chance", H.ChanceText(d.chance, true))
+  end
+  if drops.world > 0 then sideStat("World drop", ("%d more creature%s, rarely"):format(drops.world, drops.world == 1 and "" or "s")) end
+  action(W.main, "Show on map", function()
+    if pick and pick.mapID and NW.PinMap then NW.PinMap(pick.mapID, d.x, d.y, d.name) end
+  end, nil, nil, pick ~= nil and pick.mapID ~= nil)
+end
+
 -- an item's name, or "item <id>" while the game hasn't sent it (asked for once;
 -- the Finder refreshes when it arrives)
 local namesPending = false
@@ -2217,6 +2273,16 @@ W.eligibility = function(e, src)
       return BAD .. ("Guides fish it at %d"):format(f.skill) .. "|r" .. DIMC .. ("  ·  you have %d|r"):format(skill)
     end
     return DIMC .. ("Fishing %d|r"):format(skill)
+  elseif e.recipe then
+    -- a recipe: the profession it needs, and whether you know it
+    local r, key = e.recipe, e.recipeKey
+    local skill = NW.ProfSkill and NW.ProfSkill(key)
+    local need = r.orange or r.yellow
+    local known = NW.charDB and NW.charDB.known and NW.charDB.known[key] and NW.charDB.known[key][r.name]
+    if known then return DIMC .. "Known|r" end
+    if not skill then return BAD .. prof(key) .. " not learned|r" .. (need and need > 0 and (DIMC .. ("  ·  needs %d|r"):format(need)) or "") end
+    if need and skill < need then return BAD .. ("Needs %s %d"):format(prof(key), need) .. "|r" .. DIMC .. ("  ·  you have %d|r"):format(skill) end
+    return DIMC .. ("%s %d|r"):format(prof(key), skill)
   elseif src == "craft" then
     local r, key = NW.RecipeFor(e.id)
     if not r then return nil end
@@ -2251,6 +2317,7 @@ end
 -- the skill a material's main source asks for, if it has one
 local function skillOf(e)
   if type(e.id) ~= "number" then return nil end
+  if e.recipe then return e.recipe.orange or e.recipe.yellow end
   if e.src.nodes then
     local nn = M.NodeNames(e.id)
     return nn and nn[1] and NW.RequiredSkill(nn[1])
@@ -2544,6 +2611,7 @@ refresh = function()
   elseif sel.src == "fishing" then viewFishing(e)
   elseif sel.src == "skin" or sel.src == "loot" or sel.src == "obj" then viewHunt(e, sel.src)
   elseif sel.src == "vendor" then viewVendor(e)
+  elseif sel.src == "rdrop" then W.viewDrop(e)
   elseif sel.src == "craft" then viewCraft(e); tbl:Hide()
   else
     tbl:Hide()

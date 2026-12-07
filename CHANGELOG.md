@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Material Finder: Recipes. Search any recipe (or a boss or instance) to see who drops it, where and the chance; vendor recipes too.
+- Missing recipes: a dropped recipe names its instance and chance, and opens it in the Material Finder.
 - Consumes: Holy Paladin list updated: Elixir of the Whale, Major Healing Potion, utility potions, protection potions and Heavy Runecloth Bandage.
 - Consumes: My items. Add any item (Add item button, or drop one on it), at the top of every list and on the consume tracker; right-click to remove.
 - Find a craft: hovering a result shows the item it makes, or the enchant's spell.
