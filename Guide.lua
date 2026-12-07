@@ -722,14 +722,15 @@ W.fold.text:SetPoint("LEFT", 8, 0)
 W.fold.n = UI.Text(W.fold, 10, S.dim, "RIGHT")
 W.fold.n:SetPoint("RIGHT", -8, 0)
 W.fold.c1 = UI.Text(W.fold, 10, S.dim, "RIGHT")
-W.fold.c1:SetPoint("RIGHT", W.fold, "LEFT", R_W - 250, 0)
+W.fold.c1:SetPoint("RIGHT", W.fold, "RIGHT", -250, 0)
 W.fold.c2 = UI.Text(W.fold, 10, S.dim, "RIGHT")
-W.fold.c2:SetPoint("RIGHT", W.fold, "LEFT", R_W - 170, 0)
+W.fold.c2:SetPoint("RIGHT", W.fold, "RIGHT", -170, 0)
 W.fold.c3 = UI.Text(W.fold, 10, S.dim, "RIGHT")
-W.fold.c3:SetPoint("RIGHT", W.fold, "LEFT", R_W - 90, 0)
-local CROWS = 3
+W.fold.c3:SetPoint("RIGHT", W.fold, "RIGHT", -90, 0)
+-- 3 rows under the map; more when the hunting view hides the map
+W.cRows = 3
 W.crows = {}
-for i = 1, CROWS do
+for i = 1, 14 do
   local r = CreateFrame("Button", nil, page)
   r:SetSize(R_W, 18)
   r:SetPoint("TOPLEFT", W.fold, "BOTTOMLEFT", 0, -(i - 1) * 18)
@@ -739,20 +740,20 @@ for i = 1, CROWS do
   r:SetScript("OnClick", function(self) if self.npc and W.onCreature then W.onCreature(self.npc) end end)
   r:EnableMouseWheel(true)
   r:SetScript("OnMouseWheel", function(_, d)
-    local max = math.max(0, (W.cN or 0) - CROWS)
+    local max = math.max(0, (W.cN or 0) - W.cRows)
     local o = math.max(0, math.min(max, (W.cOffset or 0) - d))
     if o ~= W.cOffset then W.cOffset = o; refresh() end
   end)
   r.name = UI.Text(r, 12, S.text)
   r.name:SetPoint("LEFT", 8, 0)
-  r.name:SetPoint("RIGHT", r, "LEFT", R_W - 270, 0)
+  r.name:SetPoint("RIGHT", r, "RIGHT", -270, 0)
   r.name:SetWordWrap(false)
   r.lvl = UI.Text(r, 12, S.dim, "RIGHT")
-  r.lvl:SetPoint("RIGHT", r, "LEFT", R_W - 250, 0)
+  r.lvl:SetPoint("RIGHT", r, "RIGHT", -250, 0)
   r.ch = UI.Text(r, 12, S.text, "RIGHT")
-  r.ch:SetPoint("RIGHT", r, "LEFT", R_W - 170, 0)
+  r.ch:SetPoint("RIGHT", r, "RIGHT", -170, 0)
   r.req = UI.Text(r, 12, S.text, "RIGHT")
-  r.req:SetPoint("RIGHT", r, "LEFT", R_W - 90, 0)
+  r.req:SetPoint("RIGHT", r, "RIGHT", -90, 0)
   r.extra = UI.Text(r, 12, S.text, "RIGHT")
   r.extra:SetPoint("RIGHT", -8, 0)
   r:SetScript("OnEnter", function(self) if self.onEnter then self.onEnter(self) end end)
@@ -1304,6 +1305,9 @@ W.cUsedMore:SetWidth(CR_W)
 W.main = UI.Button(right, "", 120, function() if W.mainClick then W.mainClick() end end, 22, "primary")
 W.second = UI.Button(right, "", 100, function() if W.secondClick then W.secondClick() end end, 22)
 W.third = UI.Button(right, "", 100, function() if W.thirdClick then W.thirdClick() end end, 22)
+-- the hunting view's map, on demand (the zone and creature stay selected)
+W.mapBtn = UI.Button(right, "Preview map", 100, function() W.huntMapOpen = not W.huntMapOpen; refresh() end, 22)
+W.mapBtn:Hide()
 W.note = UI.Text(right, 11, S.dim, "RIGHT")
 W.note:SetWordWrap(false)
 local function liveTip(f)
@@ -1592,11 +1596,11 @@ local function viewFishing(e)
   if #used > 0 then
     W.fold:Show()
     W.cN = #used
-    W.cOffset = math.max(0, math.min(W.cOffset or 0, #used - #W.crows))
-    W.fold.text:SetText("Used in Cooking" .. (#used > #W.crows and ("  ·  %d-%d of %d"):format(W.cOffset + 1, math.min(#used, W.cOffset + #W.crows), #used) or ""))
+    W.cOffset = math.max(0, math.min(W.cOffset or 0, #used - W.cRows))
+    W.fold.text:SetText("Used in Cooking" .. (#used > W.cRows and ("  ·  %d-%d of %d"):format(W.cOffset + 1, math.min(#used, W.cOffset + W.cRows), #used) or ""))
     W.fold.c1:SetText("Uses"); W.fold.c2:SetText("Learn"); W.fold.c3:SetText("Grey"); W.fold.n:SetText("")
     for i, r in ipairs(W.crows) do
-      local u = used[i + W.cOffset]
+      local u = i <= W.cRows and used[i + W.cOffset]
       r:SetShown(u ~= nil)
       r.npc = nil
       if u then
@@ -1637,6 +1641,9 @@ local function viewHunt(e, method)
   local skill = NW.ProfSkill and NW.ProfSkill("skinning")
   local OBJ = method == "obj"
   local GOT = method == "skin" and "Skinned" or (OBJ and "Picked" or "Looted")
+  -- skinning and creature loot: the map stays hidden until asked for
+  W.huntCollapsed = not OBJ and not W.huntMapOpen
+  W.cRows = W.huntCollapsed and 14 or 3
   W.tblHead.text:SetText(OBJ and "Zones" or "Grounds")
   W.huntSort:Show()
   W.colName:SetText("Zone")
@@ -1703,13 +1710,13 @@ local function viewHunt(e, method)
   local open = true
   W.fold:Show()
   W.cN = #list
-  W.cOffset = math.max(0, math.min(W.cOffset or 0, #list - #W.crows))
+  W.cOffset = math.max(0, math.min(W.cOffset or 0, #list - W.cRows))
   W.fold.text:SetText((ground and (OBJ and "Objects here" or "Creatures in this ground") or (method == "skin" and "Creatures to skin" or (OBJ and "Objects" or "Creatures")))
-    .. (#list > #W.crows and ("  ·  %d-%d of %d"):format(W.cOffset + 1, math.min(#list, W.cOffset + #W.crows), #list) or ("  ·  " .. #list)))
+    .. (#list > W.cRows and ("  ·  %d-%d of %d"):format(W.cOffset + 1, math.min(#list, W.cOffset + W.cRows), #list) or ("  ·  " .. #list)))
   W.fold.c1:SetText(OBJ and "" or "Level"); W.fold.c2:SetText("Chance"); W.fold.c3:SetText(method == "skin" and "Skill" or ""); W.fold.n:SetText("Spawns")
   local shown = 0
   for i, r in ipairs(W.crows) do
-    local c = open and list[i + W.cOffset]
+    local c = open and i <= W.cRows and list[i + W.cOffset]
     r:SetShown(c and true or false)
     r.npc = c and c.u and c.u.npc or nil
     if c and c.u then
@@ -1753,12 +1760,13 @@ local function viewHunt(e, method)
       end
     end
   end
-  if method == "skin" then
+  -- (hidden without Skinning, where it does nothing; the setting is kept)
+  local skinChk = method == "skin" and skill ~= nil
+  if skinChk then
     setCheck(W.checkA, "Only what I can skin", function() return st().huntSkill ~= false end,
-      function(v) st().huntSkill = v end, skill and "Leaves out creatures above your Skinning skill (Classic rule: level × 5 from level 20)."
-        or "Has no effect until you learn Skinning: every creature is shown.")
+      function(v) st().huntSkill = v end, "Leaves out creatures above your Skinning skill (Classic rule: level × 5 from level 20).")
   end
-  if not OBJ then setCheck(method == "skin" and W.checkB or W.checkA, "Include elites and rares", function() return st().huntElites end, function(v) st().huntElites = v end) end
+  if not OBJ then setCheck(skinChk and W.checkB or W.checkA, "Include elites and rares", function() return st().huntElites end, function(v) st().huntElites = v end) end
   -- clicks: a ground on the map, a creature in the list, the map's empty space
   W.onHot = function(gr)
     if not gr then return end
@@ -1883,7 +1891,7 @@ local function viewHunt(e, method)
     if pick then
       if not OBJ then sideStat("Creature levels", lv(pick.minL, pick.maxL)) end
       sideStat(OBJ and "Areas" or "Hunting grounds", tostring(#pick.grounds))
-      sideStat(OBJ and "Spots" or "Spawn points", tostring(pick.n))
+      sideStat(OBJ and "Spots" or "Spawn points (Classic)", tostring(pick.n))
       if plan[1] and plan[1].respawn then sideStat("Respawn (Classic)", ("~%d min"):format(math.ceil(plan[1].respawn / 60))) end
       local mine = pick.mapID and NW.GatherLog and NW.GatherLog.ZoneCount(pick.mapID, e.id) or 0
       if mine > 0 then sideStat("You collected here", TEAL .. mine .. "|r") end
@@ -1910,7 +1918,7 @@ local function viewHunt(e, method)
         action(W.second, "Add to route", function() H.AddGround(ground); refresh() end, "Add to route", "Joins the loop where it adds the least distance.")
       end
     end
-    action(W.third, "Show on map", function() if NW.PinMap then NW.PinMap(pick.mapID, ground.x * 100, ground.y * 100, OBJ and M.Name(e) or "Hunting ground") end end)
+    action(W.third, "Show on world map", function() if NW.PinMap then NW.PinMap(pick.mapID, ground.x * 100, ground.y * 100, OBJ and M.Name(e) or "Hunting ground") end end)
   else
     if active then
       action(W.main, "Stop route", function() H.Stop(); refresh() end)
@@ -1921,11 +1929,19 @@ local function viewHunt(e, method)
       end, OBJ and "Route" or "Hunting route", OBJ and "Circles the densest areas of known spots, nearest first. Opens in Routes to review. Straight-line distances, not paths." or "Circles the densest hunting grounds, nearest first. Opens in Routes to review; your current hunt stays until you start the new one. Straight-line distances, not paths. Click a ring on the map to farm one ground.",
         ok and #plan > 0)
     end
-    action(W.second, "Show on map", function()
+    action(W.second, "Show on world map", function()
       local s2 = (active and hunt.stops[hunt.cur]) or plan[1]
       if s2 and NW.PinMap then NW.PinMap(pick.mapID, s2.x * 100, s2.y * 100, OBJ and M.Name(e) or "Hunting ground") end
     end, nil, nil, ok and plan[1] ~= nil)
   end
+  if not OBJ then
+    W.mapBtn:Show()
+    W.mapBtn:SetText(W.huntMapOpen and "Hide map" or "Preview map")
+    W.mapBtn:SetWidth(math.max(80, W.mapBtn.label:GetStringWidth() + 26))
+    W.mapBtn:SetEnabled(ok)
+  end
+  -- with the map hidden, its message goes beside the buttons
+  if W.huntCollapsed and W.note:GetText() == "" then W.note:SetText(W.mapNone:GetText() or "") end
 end
 do -- time it for /nw perf (a no-op unless timings are on)
   local inner = viewHunt
@@ -2408,6 +2424,8 @@ local function resetViews()
   W.checkAnchor = nil
   W.huntSort:Hide(); W.nodeSort:Hide()
   for _, b in ipairs({ W.main, W.second, W.third }) do b:Hide(); b.tipTitle, b.tipBody = nil, nil end
+  W.mapBtn:Hide()
+  W.huntCollapsed, W.cRows = false, 3
   W.mainClick, W.secondClick, W.thirdClick = nil, nil, nil
   W.note:SetText("")
   W.caption:SetText("")
@@ -2721,7 +2739,7 @@ refresh = function()
   -- the zone list beside the map: as many rows as fit above its checks
   tbl:ClearAllPoints()
   tbl:SetPoint("TOPLEFT", preview, "TOPRIGHT", 10, 0)
-  local checks = (sel.src == "skin") and 2 or ((sel.src == "loot" or (sel.src == "nodes" and e.id ~= "both")) and 1 or 0)
+  local checks = (sel.src == "skin") and (NW.ProfSkill and NW.ProfSkill("skinning") and 2 or 1) or ((sel.src == "loot" or (sel.src == "nodes" and e.id ~= "both")) and 1 or 0)
   local tRows = math.max(4, math.min(TROWS, math.floor((MAP_H + 2 - 40 - 4 - (checks > 0 and (checks * 20 + 6) or 0)) / TROW_H)))
   W.tRows = tRows
   tbox:SetHeight(tRows * TROW_H + 4)
@@ -2739,6 +2757,14 @@ refresh = function()
     sideReset("")
     W.mapNone:SetText("No known source in Nodewalker's data. Check the auction house.")
   end
+  -- hunting with the map hidden: the place, the buttons and the creatures take its column
+  local flat = W.huntCollapsed
+  if flat then ws:Hide() end
+  local colW = flat and (MAP_W + 2) or R_W
+  W.strip:SetWidth(colW); W.fold:SetWidth(colW)
+  for _, r in ipairs(W.crows) do r:SetWidth(colW) end
+  W.strip:ClearAllPoints()
+  if flat then W.strip:SetPoint("TOPLEFT", right, "TOPLEFT", 0, WS_Y) else W.strip:SetPoint("TOPLEFT", ws, "BOTTOMLEFT", 0, -6) end
   -- the map, larger: the same map frame scaled up over the whole page
   local mapView = ws:IsShown() and preview:IsShown()
   if not mapView then W.expanded = false end
@@ -2748,7 +2774,7 @@ refresh = function()
   if big then
     for _, f in ipairs(leftSide) do f:Hide() end
     for _, f in ipairs(head) do f:Hide() end
-    for _, f in ipairs({ tbl, W.ah, W.back, W.goalBar, W.req, W.strip, W.fold }) do f:Hide() end
+    for _, f in ipairs({ tbl, W.ah, W.back, W.goalBar, W.req, W.strip, W.fold, W.mapBtn }) do f:Hide() end
     for _, r in ipairs(W.crows) do r:Hide() end
     for _, k in ipairs(SRC_ORDER) do W.srcBtns[k]:Hide() end
   else
@@ -2780,7 +2806,7 @@ refresh = function()
     btnTop = { W.strip, "BOTTOMLEFT", 4 }
   end
   local row = {}
-  for _, b in ipairs({ W.main, W.second, W.third }) do if b:IsShown() then row[#row + 1] = b end end
+  for _, b in ipairs({ W.main, W.mapBtn, W.second, W.third }) do if b:IsShown() then row[#row + 1] = b end end
   if not big then for _, b in ipairs(W.sideOrder) do if b:IsShown() then row[#row + 1] = b end end
   else W.next:Hide(); W.skip:Hide(); for _, b in pairs(W.sideBtns) do b:Hide() end end
   local used = 0
@@ -2795,7 +2821,7 @@ refresh = function()
     end
     used = used + b:GetWidth() + 6
   end
-  local rowW = big and (UI.CONTENT_W - 32) or R_W
+  local rowW = big and (UI.CONTENT_W - 32) or colW
   W.note:ClearAllPoints()
   if row[1] then
     W.note:SetPoint("LEFT", row[1], "LEFT", used + 4, 0)
