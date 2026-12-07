@@ -29,7 +29,7 @@ local function mine()
   local ck = charKey()
   local c = db.profCD[ck]
   if not c then c = { cds = {} } db.profCD[ck] = c end
-  c.class = select(2, UnitClass("player")) or c.class
+  c.class = (UnitClass and select(2, UnitClass("player"))) or c.class
   return c
 end
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- Professions › Leveling: a Next panel above the plan shows the step you're on, your progress, each reagent against what the step needs, and the one thing to do now (learn, train, get the tool or recipe, get materials, or craft), with why when it can't.
+- Leveling: the shopping pane has Needed for this step and Full shopping list; a search from the step view says which items it looks for.
+- Leveling: Target skill sits beside your skill; Strategy, crafted items and options are under Plan options; Track is now Save for alts.
+
 ## 1.10.0
 - Profession cooldowns: each transmute, Mooncloth and Salt Shaker for every character (once used), under the profession list, with a chat alert when one is ready (Settings › General) and /nw cd. A small box under the profession window and the Professions book shows them too.
 - Flask recipes: Pix Xizzix (Booty Bay, 50 Tarnished Undermine Real) added as a vendor beside the boss drops.
