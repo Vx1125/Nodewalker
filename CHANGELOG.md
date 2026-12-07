@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.10.0
 - Profession cooldowns: each transmute, Mooncloth and Salt Shaker for every character (once used), under the profession list, with a chat alert when one is ready (Settings › General) and /nw cd. A small box under the profession window and the Professions book shows them too.
 - Flask recipes: Pix Xizzix (Booty Bay, 50 Tarnished Undermine Real) added as a vendor beside the boss drops.
 - Material Finder: Recipes. Search any recipe (or a boss or instance) to see who drops it, where and the chance; vendor recipes too.
