@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Consumes: Holy Paladin list updated: Elixir of the Whale, Major Healing Potion, utility potions, protection potions and Heavy Runecloth Bandage.
 - Consumes: My items. Add any item (Add item button, or drop one on it), at the top of every list and on the consume tracker; right-click to remove.
 - Find a craft: hovering a result shows the item it makes, or the enchant's spell.
 - Professions: the profession name and the skill line under it stop short of the cost figures and take a second line when needed (they ran under Estimated cost).
