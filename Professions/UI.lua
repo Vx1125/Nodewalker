@@ -476,7 +476,7 @@ local profitFilters = UI.CheckMenu(profitCtl, "Filters", 100, {
 profitFilters:SetPoint("RIGHT", 0, 0)
 
 -- Search: filters the open view's list (recipes, materials, zones). It sits above the
--- professions, in the same place for every profession and view (as in Material Finder)
+-- professions, in the same place for every profession and view (as in Item Finder)
 local search = CreateFrame("EditBox", nil, page, "BackdropTemplate")
 search:SetSize(LIST_W, 24)
 search:SetPoint("TOPLEFT", 16, -8)
@@ -1242,7 +1242,7 @@ for i = 1, SHOP_ROWS do
       NW.OpenFishFinder(e.id)
       return
     end
-    -- any other material Material Finder knows, away from the auction house: where to get it
+    -- any other material Item Finder knows, away from the auction house: where to get it
     if not ahOpen() and not IsShiftKeyDown() and not e.recipe and NW.FindMaterial and NW.Mat and NW.Mat.Get(e.id) then
       -- from a saved character's list: Back returns to Characters on that list
       if e.alt then MS.charsReturn = e.alt.key end
@@ -1809,8 +1809,8 @@ CW.cardRecipe = UI.Button(right, "Search the recipe", CW.HALF, function()
   local term = (RECIPE_PREFIX[card.r.findKey or card.key] or "") .. card.r.name
   if not searchAH({ { term, 1 } }) then NW.Print("Open the auction house with Auctionator to search.") end
 end, 24)
--- a recipe that drops or is sold: the Material Finder's Recipes, with who drops it and where
-CW.cardFind = UI.Button(right, "Material Finder", CW.HALF, function()
+-- a recipe that drops or is sold: the Item Finder's Recipes, with who drops it and where
+CW.cardFind = UI.Button(right, "Item Finder", CW.HALF, function()
   if card and card.r.recipeItem and NW.FindMaterial then NW.FindMaterial(card.r.recipeItem, card.key) end
 end, 24)
 CW.cardButtons = { cardCraft, CW.cardMissing, CW.cardAll, CW.cardItem, cardBack, CW.cardMap, CW.cardRecipe, CW.cardFind }
@@ -2739,7 +2739,7 @@ local function bracketRows(key)
   return out
 end
 -- gathering icons: the node's colour at your skill on the edge, the skill it
--- needs in the corner (herbs, ore); tooltip and Material Finder on click
+-- needs in the corner (herbs, ore); tooltip and Item Finder on click
 MS.gh = {}
 MS.SKILL_WORDS = { orange = "a skill-up every time", yellow = "usually a skill-up", green = "sometimes a skill-up",
   grey = "no skill-ups", red = "your skill is too low", unknown = "not learned", capped = "train to go on" }
@@ -2766,7 +2766,7 @@ function MS.gh.tip(icon)
   end
   local have = NW.ItemCount(icon.id) or 0
   if have > 0 then GameTooltip:AddDoubleLine("In your bags and bank", have, d[1], d[2], d[3], 1, 1, 1) end
-  GameTooltip:AddDoubleLine("Click", c.key == "skinning" and "creatures to skin, in Material Finder" or "where to find it, in Material Finder", d[1], d[2], d[3], 1, 1, 1)
+  GameTooltip:AddDoubleLine("Click", c.key == "skinning" and "creatures to skin, in Item Finder" or "where to find it, in Item Finder", d[1], d[2], d[3], 1, 1, 1)
   GameTooltip:AddDoubleLine("Shift-click", "link in chat", d[1], d[2], d[3], 1, 1, 1)
   GameTooltip:Show()
 end
@@ -3052,10 +3052,10 @@ function MS.buildGatherContext()
     G.zones[k] = z
   end
   G.route = UI.Button(info, "Build route", math.floor((W - 6) / 2), function() if G.routeFn then G.routeFn() end end, 24, "primary")
-  G.finder = UI.Button(info, "Material Finder", math.floor((W - 6) / 2), function() if G.finderFn then G.finderFn() end end, 24)
+  G.finder = UI.Button(info, "Item Finder", math.floor((W - 6) / 2), function() if G.finderFn then G.finderFn() end end, 24)
   G.finder:SetPoint("LEFT", G.route, "RIGHT", 6, 0)
   UI.Tip(G.route, function() return G.routeTitle or "Build route" end, function() return G.routeTip end)
-  UI.Tip(G.finder, "Material Finder", function() return G.finderTip end)
+  UI.Tip(G.finder, "Item Finder", function() return G.finderTip end)
   -- Mining: the bars that give skill-ups now, a click from the Smelting view
   G.smeltHead = UI.Heading(info, "Smelting", W)
   G.smelt = {}
@@ -3248,7 +3248,7 @@ function MS.drawGatherContext(key)
         GameTooltip:AddLine(" ")
         if it.req then GameTooltip:AddDoubleLine(("Needs %s"):format(p.name), it.req, S.dim[1], S.dim[2], S.dim[3], 1, 1, 1) end
         if st and MS.SKILL_WORDS[st] then GameTooltip:AddDoubleLine(("At %d"):format(skill), MS.SKILL_WORDS[st], S.dim[1], S.dim[2], S.dim[3], 1, 1, 1) end
-        GameTooltip:AddLine("Click: Material Finder" .. (G.zsel and (", " .. G.zsel.name) or ""), S.dim[1], S.dim[2], S.dim[3])
+        GameTooltip:AddLine("Click: Item Finder" .. (G.zsel and (", " .. G.zsel.name) or ""), S.dim[1], S.dim[2], S.dim[3])
         GameTooltip:Show()
       end
     end
@@ -3294,7 +3294,7 @@ function MS.drawGatherContext(key)
           GameTooltip:AddLine("Where nodes have been seen (yours and the shipped data), not what's up now. Spots still orange, yellow or green for you count for skill-ups.", S.dim[1], S.dim[2], S.dim[3], true)
         end
         if not e.count and e.useful == nil and key ~= "skinning" then GameTooltip:AddLine("No map data for this zone.", S.dim[1], S.dim[2], S.dim[3], true) end
-        GameTooltip:AddLine("Click: use this zone for the route and Material Finder", S.dim[1], S.dim[2], S.dim[3], true)
+        GameTooltip:AddLine("Click: use this zone for the route and Item Finder", S.dim[1], S.dim[2], S.dim[3], true)
         GameTooltip:Show()
       end
     end
@@ -3307,11 +3307,11 @@ function MS.drawGatherContext(key)
   G.route:SetPoint("TOPLEFT", G.zones[math.max(1, nZ)], "BOTTOMLEFT", 0, -10)
   local zname = zsel and zsel.name
   G.finderFn = function() if best then MS.findResource(key, best.id, zname) end end
-  G.finderTip = best and ("%s%s, in Material Finder."):format(itemName(best.id), zname and (" in " .. zname) or "") or nil
+  G.finderTip = best and ("%s%s, in Item Finder."):format(itemName(best.id), zname and (" in " .. zname) or "") or nil
   if key == "skinning" then
     G.route:SetText("Hunting grounds")
     G.routeTitle = "Hunting grounds"
-    G.routeTip = ("Creatures to skin%s, with their camps and a hunting route, in Material Finder."):format(zname and (" in " .. zname) or "")
+    G.routeTip = ("Creatures to skin%s, with their camps and a hunting route, in Item Finder."):format(zname and (" in " .. zname) or "")
     G.routeFn = G.finderFn
   else
     G.route:SetText("Build route")
@@ -5388,10 +5388,21 @@ NW.On("SKILL_LINES_CHANGED", function() if tradeTab:IsShown() then C_Timer.After
 ------------------------------------------------------------------------
 -- Find a craft: any recipe in the game, for having someone make it for you
 ------------------------------------------------------------------------
+-- (Item Finder's Compare crafts view: no tab of its own; Item Finder's search drives it)
 do
-  local fpage = UI.AddTab("find", "Find a craft", function() NW.RefreshFind() end, nil, function()
-    if NW.findDirty then NW.findDirty = false NW.RefreshFind() end
-  end)
+  local host = NW.ItemFinderPage
+  local fpage = CreateFrame("Frame", nil, host)
+  fpage:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -36)
+  fpage:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, 0)
+  fpage:SetFrameLevel(host:GetFrameLevel() + 40)
+  fpage:EnableMouse(true)
+  local fbg = fpage:CreateTexture(nil, "BACKGROUND")
+  fbg:SetAllPoints()
+  fbg:SetColorTexture(unpack(S.bg))
+  fpage:Hide()
+  fpage:SetScript("OnShow", function() NW.RefreshFind() end)
+  fpage:SetScript("OnUpdate", function() if NW.findDirty then NW.findDirty = false NW.RefreshFind() end end)
+  NW.CompareCrafts = fpage
   local LIST_X, LIST_W2 = 16, 640
   local ROW_H2, ROWS2 = 24, 19
   local DET_X = LIST_X + LIST_W2 + 16
@@ -5402,6 +5413,7 @@ do
   local box = CreateFrame("EditBox", nil, fpage, "BackdropTemplate")
   box:SetSize(320, 26)
   box:SetPoint("TOPLEFT", LIST_X, -8)
+  box:Hide() -- (Item Finder's search box is the one you type in)
   UI.Flat(box, S.sunk, S.edge)
   box:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 13, "")
   box:SetTextColor(unpack(S.text))
@@ -5421,7 +5433,23 @@ do
   clear:SetPoint("RIGHT", -3, 0)
   clear:Hide()
   local count = UI.Text(fpage, 12, S.dim)
-  count:SetPoint("LEFT", box, "RIGHT", 14, 0)
+  count:SetPoint("TOPLEFT", LIST_X, -10)
+  -- back to the item view
+  local backItems = UI.Button(fpage, "‹ Items", 80, function() fpage:Hide() if NW.ItemFinderRefresh then NW.ItemFinderRefresh() end end, 22)
+  backItems:SetPoint("TOPRIGHT", fpage, "TOPLEFT", LIST_X + LIST_W2, -6)
+  -- Item Finder's search, here
+  function NW.SetFindText(t)
+    t = (t or ""):lower()
+    if t ~= text then text = t; offset2 = 0; if fpage:IsShown() then NW.RefreshFind() end end
+  end
+  -- how many crafts a search finds (by name: Item Finder's Compare button)
+  function NW.FindCraftCount(t)
+    t = (t or ""):lower()
+    if t == "" then return 0 end
+    local n = 0
+    for _, r in ipairs(allRecipes()) do if r.name:lower():find(t, 1, true) then n = n + 1 end end
+    return n
+  end
   box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
   box:SetScript("OnEditFocusGained", function(self) self:SetBackdropBorderColor(unpack(S.gold)) end)
@@ -5437,7 +5465,7 @@ do
   local COLS = { { "Recipe", 30, "LEFT" }, { "Profession", 262, "LEFT" }, { "Materials", 470, "RIGHT" },
     { "To buy", 545, "RIGHT" }, { "On AH", LIST_W2 - 14, "RIGHT" } }
   local listBox = UI.Box(fpage, LIST_W2, ROWS2 * ROW_H2 + 4)
-  listBox:SetPoint("TOPLEFT", LIST_X, -60)
+  listBox:SetPoint("TOPLEFT", LIST_X, -54)
   for _, c in ipairs(COLS) do
     local t = UI.Text(fpage, 11, S.dim, c[3])
     if c[3] == "RIGHT" then t:SetPoint("BOTTOMRIGHT", listBox, "TOPLEFT", c[2], 4)
@@ -5476,6 +5504,13 @@ do
       if IsShiftKeyDown() and self.r.item then
         local n, ok = itemName(self.r.item)
         if ok and searchAH({ { n, 1 } }) then return end
+      end
+      -- an item: open it in Item Finder (buy, craft, have it crafted); an enchant: its details here
+      local id = self.r.item
+      if id and NW.Mat and NW.Mat.Get(id) and NW.ItemFinderSelect then
+        fpage:Hide()
+        NW.ItemFinderSelect(id)
+        return
       end
       chosen = self.r
       NW.RefreshFind()
@@ -5642,6 +5677,7 @@ do
 
   function NW.RefreshFind()
     if not fpage:IsVisible() then return end
+    if (box:GetText() or ""):lower() ~= text then box:SetText(text) end
     -- matches: name first, then anything made from a material with that name
     wipe(results)
     if text ~= "" then
@@ -6177,8 +6213,8 @@ function MS.prepareMail(p)
   if stacks == 0 then return #free == 0 and "No free attachment slots." or "Already attached." end
   return ("Attached %d stack%s for %s. Check the mail, then Send."):format(stacks, stacks == 1 and "" or "s", p.label)
 end
--- farming targets in Material Finder: "gather N more" for what's still remaining, by how each item is
--- got (Material Finder's own sources). Gathered, picked, fished, skinned and looted items become
+-- farming targets in Item Finder: "gather N more" for what's still remaining, by how each item is
+-- got (Item Finder's own sources). Gathered, picked, fished, skinned and looted items become
 -- targets; a crafted component becomes its ingredients (two levels at most); vendor items, dusts and
 -- essences from disenchanting (no source data for what to break), recipes and tools never do.
 -- Only this character's goals change, never a saved list.
@@ -6256,7 +6292,7 @@ function MS.farmTip()
 end
 function MS.setTargets(p)
   local M = NW.Mat
-  if not (M and M.SetGoal and M.Get) then return "Material Finder isn't loaded." end
+  if not (M and M.SetGoal and M.Get) then return "Item Finder isn't loaded." end
   local want, order, how = MS.farmNeeds(p)
   local set, full = 0, false
   for _, id in ipairs(order) do
@@ -6265,8 +6301,8 @@ function MS.setTargets(p)
   end
   local skipped = MS.farmSkipped(how)
   skipped = skipped ~= "" and ("\n|cff938c80Not gathered: " .. skipped .. "|r") or ""
-  if set == 0 then return (full and "Material Finder's target list is full." or "Nothing on the list to gather.") .. skipped end
-  return ("%d farming target%s set in Material Finder%s."):format(set, set == 1 and "" or "s", full and " (its list is full)" or "") .. skipped
+  if set == 0 then return (full and "Item Finder's target list is full." or "Nothing on the list to gather.") .. skipped end
+  return ("%d farming target%s set in Item Finder%s."):format(set, set == 1 and "" or "s", full and " (its list is full)" or "") .. skipped
 end
 -- the right column's send section and buttons (made once)
 function MS.altsSendBuild()

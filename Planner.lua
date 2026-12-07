@@ -4,7 +4,7 @@ local C, S, UI = NW.COLORS, NW.STYLE, NW.UI
 
 ------------------------------------------------------------------------
 -- Routes: the zone's known nodes, its route and the controls to build it.
--- A view of the Material Finder tab (no tab of its own): the Finder's Routes
+-- A view of the Item Finder tab (no tab of its own): the Finder's Routes
 -- button, a proposed route and the old "route" tab key all open it here.
 ------------------------------------------------------------------------
 -- The map is the page: as big as the window allows, in the zone's own
@@ -14,7 +14,7 @@ local MAP_W, MAP_H = SMALL_W, SMALL_H
 local SIDE_X, SIDE_W = 16 + SMALL_W + 2 + 18, 1020 - (16 + SMALL_W + 2 + 18) - 16
 
 local refresh
-local finder -- the Material Finder's page and refresh, set by Guide.lua
+local finder -- the Item Finder's page and refresh, set by Guide.lua
 local editorKeep -- Routes' own view, while the editor is opened from the Finder
 NW.Routes = NW.Routes or {}
 -- the page sits where a tab's page does and takes the Finder's place while open
@@ -162,7 +162,7 @@ local function optimize()
   local d = NW.routeDraft
   if d and d.kind == "hunt" then NW.Hunt.DraftReverse(d); refresh() return end -- "Reverse loop"
   if d then
-    -- a proposal: built with the Material Finder's choice of nodes, not saved until started
+    -- a proposal: built with the Item Finder's choice of nodes, not saved until started
     NW.BuildRoute(d.map, function(route)
       if NW.routeDraft == d then d.route = route end
       refresh()
@@ -199,7 +199,7 @@ UI.Tip(btnImport, "Discard proposal", "Drops the proposed route. Your saved and 
 local function startDraft(d)
   if d.kind == "hunt" then
     if not NW.Hunt.Commit(d) then return false end
-    NW.db.settings.huntMap = "route" -- the Material Finder opens on the route, as before
+    NW.db.settings.huntMap = "route" -- the Item Finder opens on the route, as before
   else
     local route = d.route
     if not route then return false end
@@ -281,7 +281,7 @@ local btnExpand = UI.Button(page, "Expand", 70, function()
 end, 22)
 btnExpand:SetPoint("TOPRIGHT", mapFrame, "TOPRIGHT", -6, -6)
 btnExpand:SetFrameLevel(mapFrame:GetFrameLevel() + 20)
--- back to where you came from: the material, the profession, or the Material Finder.
+-- back to where you came from: the material, the profession, or the Item Finder.
 -- The proposal stays (Discard drops it).
 local btnBack = UI.Button(page, "", 120, function()
   local b = NW.routeBack
@@ -305,7 +305,7 @@ big:SetScript("OnHide", function()
 end)
 
 ------------------------------------------------------------------------
--- Proposed routes (drafts). The Material Finder's Build buttons send one here
+-- Proposed routes (drafts). The Item Finder's Build buttons send one here
 -- (NW.ProposeRoute). It lives for the session only and is never saved, and it
 -- holds copies, never the Finder's cached tables. Nothing on the overlay changes
 -- until Start.
@@ -365,7 +365,7 @@ end
 
 function DR.backText()
   local b = NW.routeBack
-  local name = "Material Finder"
+  local name = "Item Finder"
   if b and b.name then name = b.name
   elseif b and b.item then
     local e = NW.Mat and NW.Mat.Get(b.item)
@@ -747,7 +747,7 @@ end)
 
 ------------------------------------------------------------------------
 -- Which route to look at: where you are, or any zone with a saved route
--- (on the map's top left). The active hunt opens in the Material Finder.
+-- (on the map's top left). The active hunt opens in the Item Finder.
 ------------------------------------------------------------------------
 local picker = UI.Button(mapFrame, "", 170, nil, 22)
 picker:SetPoint("TOPLEFT", 6, -6)
@@ -834,7 +834,7 @@ function NW.Routes.pickerText()
 end
 
 ------------------------------------------------------------------------
--- Opening and closing the view (NW.Routes): the Material Finder's tab calls
+-- Opening and closing the view (NW.Routes): the Item Finder's tab calls
 -- these. Closing never touches a proposal, a saved route or the active one.
 ------------------------------------------------------------------------
 NW.Routes.page = page

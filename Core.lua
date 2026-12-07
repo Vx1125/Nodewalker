@@ -444,7 +444,8 @@ SlashCmdList.NODEWALKER = function(msg)
     NW.ToggleOverlay()
   elseif msg == "plan" or msg == "route" then
     NW.TogglePlanner()
-  elseif msg == "guide" or msg == "herbs" or msg == "ore" or msg == "farm" or msg == "mat" or msg == "materials" then
+  elseif msg == "guide" or msg == "herbs" or msg == "ore" or msg == "farm" or msg == "mat" or msg == "materials"
+    or msg == "find" or msg == "items" or msg == "item" or msg == "craft" or msg == "crafts" then
     NW.ToggleGuide()
   elseif msg == "consumes" or msg == "consume" then
     NW.ToggleWindow("consumes")
@@ -566,7 +567,7 @@ BINDING_NAME_NODEWALKER_NEXT = "Skip to next stop"
 BINDING_NAME_NODEWALKER_FISHHUD = "Toggle fishing HUD"
 BINDING_NAME_NODEWALKER_JOURNAL = "Fishing Journal"
 
--- Debug: every page, profession and Material Finder view in turn, noting the words cut
+-- Debug: every page, profession and Item Finder view in turn, noting the words cut
 -- short on each. The result goes to NodewalkerDB (cutReport) for review after a /reload.
 function NW.CutSweep()
   if NW.cutSweeping or not NW.window then return end

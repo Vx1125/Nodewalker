@@ -1797,7 +1797,7 @@ end)
 dRecipeHit:SetScript("OnLeave", GameTooltip_Hide)
 
 -- Materials: the professions' reagent icons (one craft's count; edge red where you're short),
--- each one into the Material Finder, Shift-click to search or link
+-- each one into the Item Finder, Shift-click to search or link
 local reagentTip = {}
 function reagentTip.tip(icon)
   local c = icon.ctx
@@ -1811,7 +1811,7 @@ function reagentTip.tip(icon)
   if src == "est" then p = nil end
   GameTooltip:AddDoubleLine("Price", p and ((src == "vendor" and "Vendor " or "") .. money(p)) or "no price", d[1], d[2], d[3], 1, 1, 1)
   local inFinder = NW.Mat and NW.Mat.Get and NW.Mat.Get(icon.id)
-  GameTooltip:AddDoubleLine("Click", inFinder and "where to get it, in Material Finder" or "not in Material Finder", d[1], d[2], d[3], 1, 1, 1)
+  GameTooltip:AddDoubleLine("Click", inFinder and "where to get it, in Item Finder" or "not in Item Finder", d[1], d[2], d[3], 1, 1, 1)
   GameTooltip:AddDoubleLine("Shift-click", ahReady() and "search the auction house" or "link in chat", d[1], d[2], d[3], 1, 1, 1)
   GameTooltip:Show()
 end
@@ -1833,7 +1833,7 @@ dMats:SetWidth(DET_W - IN * 2)
 dMats:SetWordWrap(false)
 
 -- Getting it, right under Craft and Buy: its materials at the auction house, the item itself
--- at the auction house, and its other sources in the Material Finder
+-- at the auction house, and its other sources in the Item Finder
 local BTN_W = math.floor((DET_W - IN * 2 - 12) / 3)
 local matsBtn = UI.Button(det, "Materials", BTN_W, function()
   local r = selectedItem and NW.RecipeFor(selectedItem)
@@ -1866,7 +1866,7 @@ UI.Tip(ahBtn, "Search AH", function()
   if not (NW.AHOpen and NW.AHOpen()) then return "Searches the auction house for the item itself. Open the auction house first." end
   return "Searches the auction house for the item itself."
 end)
--- other ways to get it (vendors, drops, gathering), in the Material Finder
+-- other ways to get it (vendors, drops, gathering), in the Item Finder
 local findBtn
 findBtn = UI.Button(det, "Sources", BTN_W, function()
   if findBtn.id then
@@ -1876,8 +1876,8 @@ findBtn = UI.Button(det, "Sources", BTN_W, function()
 end, 22)
 findBtn:SetPoint("LEFT", ahBtn, "RIGHT", 6, 0)
 UI.Tip(findBtn, "Sources", function()
-  if not findBtn.id then return "The Material Finder doesn't list this one. A missing recipe or price doesn't mean it can't be had." end
-  return "Vendors, drops and other sources in the Material Finder."
+  if not findBtn.id then return "The Item Finder doesn't list this one. A missing recipe or price doesn't mean it can't be had." end
+  return "Vendors, drops and other sources in the Item Finder."
 end)
 for _, bb in ipairs({ matsBtn, ahBtn, findBtn }) do if bb.SetMotionScriptsWhileDisabled then bb:SetMotionScriptsWhileDisabled(true) end end
 -- when it has no price: the next one of its kind that does (a suggestion; the list keeps the stronger one)
@@ -2027,7 +2027,7 @@ local function drawDetail()
   else
     dAlt.text:SetText("")
   end
-  -- where else it comes from: the Material Finder, when it knows the item
+  -- where else it comes from: the Item Finder, when it knows the item
   findBtn.id = (NW.Mat and NW.Mat.Get and NW.Mat.Get(id)) and id or nil
   if craft and buy and canMake then
     local diff = math.abs(buy - craft)

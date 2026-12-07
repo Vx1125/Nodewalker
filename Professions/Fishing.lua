@@ -590,7 +590,7 @@ W.next2:SetPoint("TOPRIGHT", W.next, "BOTTOMRIGHT", 0, -4)
 -- sub-tabs, styled like a craft's views
 W.tabs = {}
 do
-  -- (the Fish Finder is the Material Finder's Fish category now)
+  -- (the Fish Finder is the Item Finder's Fish category now)
   local TABS = { { "leveling", "Leveling", 84 }, { "combined", "Fishing + Cooking", 136 }, { "journal", "Journal", 76 } }
   local x = 0
   for _, t in ipairs(TABS) do
@@ -663,7 +663,7 @@ W.thumb:SetWidth(3)
 F.items, F.offset = {}, 0
 W.rows = {}
 -- fish and dish icons on the rows: the professions' reagent strip, with the
--- fishing facts in the tooltip and Material Finder on click
+-- fishing facts in the tooltip and Item Finder on click
 local SRC_NAME = { forever = "Method's WoW Forever guide", guide = "Classic leveling guides", classic = "Classic data (cMaNGOS)", wowhead = "Wowhead (WoW Forever)" }
 W.fh = {}
 function W.fh.tip(icon)
@@ -709,7 +709,7 @@ function W.fh.tip(icon)
   end
   local have = NW.ItemCount(id) or 0
   if have > 0 then GameTooltip:AddDoubleLine("In your bags and bank", have, d[1], d[2], d[3], 1, 1, 1) end
-  GameTooltip:AddDoubleLine("Click", c.recipe and "Cooking plan" or f and "where to fish it, in Material Finder" or "where to get it, in Material Finder", d[1], d[2], d[3], 1, 1, 1)
+  GameTooltip:AddDoubleLine("Click", c.recipe and "Cooking plan" or f and "where to fish it, in Item Finder" or "where to get it, in Item Finder", d[1], d[2], d[3], 1, 1, 1)
   GameTooltip:AddDoubleLine("Shift-click", "link in chat", d[1], d[2], d[3], 1, 1, 1)
   GameTooltip:Show()
 end
@@ -1537,7 +1537,7 @@ function F.zoneDetail(zone, bi, later)
   local first = here[1] or range[1]
   F.detail("Location", "Interface\\Icons\\Trade_Fishing", zone, "", rows,
     { "Show on map", F.showZone(zone) },
-    { "Material Finder", function()
+    { "Item Finder", function()
       if not (first and NW.FindMaterialAt and NW.FindMaterialAt(first, "fishing", zone)) then NW.OpenFishFinder(first) end
     end })
 end
@@ -1893,7 +1893,7 @@ function F.actionDetail(a, plan)
     F.detail(a.buy and "Buy" or "Catch", NW.ItemIcon(a.fish), F.itemName(a.fish),
       ("%s%d|r / ~%d"):format(a.have >= a.need and H.good or H.text, a.have, a.need), rows,
       zones[1] and { "Show on map", F.showZone(zones[1]) } or nil,
-      { "Material Finder", function() NW.OpenFishFinder(a.fish) end })
+      { "Item Finder", function() NW.OpenFishFinder(a.fish) end })
   elseif k == "cook" then
     local r, stp = a.recipe, a.step
     local known = (NW.charDB.known.cooking or {})[r.name]
@@ -2473,7 +2473,7 @@ function NW.OpenFishCook()
   F.sel = nil
   NW.OpenProfession("fishing")
 end
--- Fish open in the Material Finder (its Fish category, the fishing view)
+-- Fish open in the Item Finder (its Fish category, the fishing view)
 function NW.OpenFishFinder(id)
   if id and NW.FindMaterials and NW.Mat and NW.Mat.Get(id) then
     NW.FindMaterials("fish", id, "fishing")

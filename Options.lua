@@ -301,7 +301,7 @@ infoLine(2, "Alt + hover a live dot", "what it is")
 infoLine(2, "Ctrl + hover a stop", "details")
 infoLine(2, "Ctrl + right-click a node", "hide that herb or ore")
 heading(2, "Commands")
-for _, c in ipairs({ { "/nw", "overlay" }, { "/nw window", "this window" }, { "/nw plan", "Routes" }, { "/nw guide", "Material Finder" },
+for _, c in ipairs({ { "/nw", "overlay" }, { "/nw window", "this window" }, { "/nw plan", "Routes" }, { "/nw find", "Item Finder" },
   { "/nw prof", "Professions" }, { "/nw consumes", "Consumes" }, { "/nw journal", "Fishing Journal" }, { "/nw options", "Settings" },
   { "/nw import", "GatherMate2 nodes" }, { "/nw status", "known spots here" }, { "/nw cd", "profession cooldowns" } }) do
   infoLine(2, GOLD_HEX .. c[1] .. "|r", c[2])
@@ -485,7 +485,7 @@ heading(1, "Collection")
 track("gatherTrack", "Record what I collect")
 place(1, UI.Check(page, "Record what I collect", function() return s().gatherTrack ~= false end,
   function(v) if v then s().gatherTrack = nil else s().gatherTrack = false end; changed(); refreshAll() end,
-  "Skinning, creature loot, herbs and ore, for your history and maps in Material Finder. Fishing has its own journal."), 24, 2)
+  "Skinning, creature loot, herbs and ore, for your history and maps in Item Finder. Fishing has its own journal."), 24, 2)
 track("huntOverlay", "Hunting route on the overlay")
 place(1, UI.Check(page, "Hunting route on the overlay", function() return s().huntOverlay ~= false end,
   function(v) if v then s().huntOverlay = nil else s().huntOverlay = false end; changed(); refreshAll(); if NW.DrawOverlay then NW.DrawOverlay() end end,
@@ -509,7 +509,7 @@ slider(2, "Gathered node cooldown", 1, 20, 1, function(v) return ("%d min"):form
 check(2, "Auto-build routes", "autoRoute", "In a zone with known spots and no route, Nodewalker builds one.")
 local planBtn = UI.Button(page, "Open Routes", 170, function() NW.ShowRoutes() end, 24)
 place(2, planBtn, 30, 2)
-UI.Tip(planBtn, "Routes", "Sight range, avoid zones and the map: Material Finder › Routes.")
+UI.Tip(planBtn, "Routes", "Sight range, avoid zones and the map: Item Finder › Routes.")
 defaultsButton(function()
   if NW.ApplyQuestRing then NW.ApplyQuestRing() end
   if NW.DrawOverlay then NW.DrawOverlay() end

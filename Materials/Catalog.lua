@@ -1,7 +1,7 @@
 local _, NW = ...
 
 ------------------------------------------------------------------------
--- Material Finder: one catalog of materials, each with every way to get it.
+-- Item Finder: one catalog of materials, each with every way to get it.
 --
 -- Providers (a material can have several):
 --   nodes    herb and ore nodes (Data.lua NODES / NODE_ITEMS, your saved spots, Guide.lua's zone ranking)
@@ -31,6 +31,7 @@ M.CATS = {
   { key = "reagent", label = "Specialty Reagents", short = "Reagents", icon = 5635 },
   { key = "vendor", label = "Vendor Supplies", short = "Vendor", icon = 2320 },
   { key = "crafted", label = "Crafted Components", short = "Crafted", icon = 2840 },
+  { key = "made", label = "Crafted items", short = "Crafted", icon = 3827 },
   { key = "recipe", label = "Recipes", icon = 13521 },
 }
 M.CAT = {}
@@ -40,7 +41,7 @@ M.SOURCE_LABEL = { nodes = "Gathering", fishing = "Fishing", obj = "Objects", sk
 M.ACCENT = {
   herb = "|cff8fb878", ore = "|cffa8a49c", leather = "|cffb88f68", fish = "|cff7aa0c1", cloth = "|cffa58fb8",
   meat = "|cffb87a68", elemental = "|cffd6a85a", reagent = "|cffb8806a", vendor = "|cffe0dbd0", crafted = "|cffd6b266",
-  recipe = "|cffc9b48a",
+  recipe = "|cffc9b48a", made = "|cffe0dbd0",
 }
 
 local entries, byID, uses, usedBy
@@ -182,6 +183,10 @@ function M.Build()
       end
     end
   end
+  -- every finished item a recipe makes (Item Finder: buy it, craft it, have it crafted)
+  for id, r in pairs(made) do
+    if not byID[id] then add(id, "made", r.name).src.craft = true end
+  end
   -- every material that a recipe makes can also be crafted (Light Leather from scraps)
   for _, e in ipairs(entries) do
     if made[e.id] then e.src.craft = true end
@@ -214,6 +219,7 @@ local CAT_WORDS = {
   cloth = { "cloth" }, meat = { "meat", "cooking", "food" }, elemental = { "elemental", "element" },
   reagent = { "reagent", "reagents" }, vendor = { "vendor" }, crafted = { "crafted", "craft" },
   recipe = { "recipe", "recipes", "pattern", "plans", "schematic", "formula" },
+  made = { "crafted" },
 }
 local function buildIndex()
   index = {}
@@ -249,7 +255,7 @@ function M.Search(text, cat)
     local e = row.e
     local ok
     if wantID then ok = e.id == wantID
-    elseif text == "" then ok = (not cat or (cat == "all" and e.cat ~= "recipe") or e.cat == cat) -- All: materials, not recipes
+    elseif text == "" then ok = (not cat or (cat == "all" and e.cat ~= "recipe" and e.cat ~= "made") or e.cat == cat) -- All: materials only
     else ok = row.text:find(text, 1, true) ~= nil end
     if ok then out[#out + 1] = e end
   end
@@ -258,7 +264,7 @@ end
 -- category counts (only categories with materials are shown)
 function M.Counts()
   local c = { all = 0 }
-  for _, e in ipairs(M.Build()) do c[e.cat] = (c[e.cat] or 0) + 1; if e.cat ~= "recipe" then c.all = c.all + 1 end end
+  for _, e in ipairs(M.Build()) do c[e.cat] = (c[e.cat] or 0) + 1; if e.cat ~= "recipe" and e.cat ~= "made" then c.all = c.all + 1 end end
   return c
 end
 

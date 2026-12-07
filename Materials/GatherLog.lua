@@ -15,7 +15,7 @@ local _, NW = ...
 -- GetLootSourceInfo, only windows right after a gathering cast count, with no
 -- creature. Items count as their slot empties (LOOT_SLOT_CLEARED): autoloot
 -- and manual loot alike, once each, nothing for loot left behind.
--- Only materials: Material Finder's catalog or the game's Trade Goods.
+-- Only materials: Item Finder's catalog or the game's Trade Goods.
 --
 -- Storage, per character (charDB.gatherLog, v = 1), aggregated:
 --   items[id] = { n, first, last, m = { skin, loot, herb, ore } }
