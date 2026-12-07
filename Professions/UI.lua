@@ -236,24 +236,21 @@ do
   }
   local WIDTHS = { 76, 136, 124, 72, 84 }
   for i, v in ipairs(VIEWS) do
-    local b = CreateFrame("Button", nil, viewRow, "BackdropTemplate")
+    local b = CreateFrame("Button", nil, viewRow)
     b:SetSize(WIDTHS[i], 26)
-    UI.Flat(b, S.cell, S.edge)
-    b.label = UI.Text(b, 12, S.text, "CENTER")
-    b.label:SetPoint("CENTER")
+    b.label = UI.Text(b, 13, S.text, "CENTER")
+    b.label:SetPoint("CENTER", 0, 1)
     b.label:SetText(v[2])
+    -- the main tabs' look: text, and a gold underline under the open one
     b.bar = b:CreateTexture(nil, "OVERLAY")
-    b.bar:SetPoint("BOTTOMLEFT", 1, 1)
-    b.bar:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.bar:SetPoint("BOTTOMLEFT", 6, 0)
+    b.bar:SetPoint("BOTTOMRIGHT", -6, 0)
     b.bar:SetHeight(2)
     b.bar:SetColorTexture(S.gold[1], S.gold[2], S.gold[3], 1)
-    -- the open view is lit, not greyed out
     function b:SetSelected(on)
       self.on = on
       self.bar:SetShown(on)
       self.label:SetTextColor(unpack(on and S.gold or S.dim))
-      self:SetBackdropColor(unpack(on and S.hover or S.cell))
-      self:SetBackdropBorderColor(unpack(S.edge))
     end
     b:SetScript("OnEnter", function(self)
       if not self.on then self.label:SetTextColor(unpack(S.text)) end
@@ -263,6 +260,11 @@ do
     modeBtns[v[1]] = b
     modeBtns[i] = b
   end
+  local rule = viewRow:CreateTexture(nil, "BACKGROUND")
+  rule:SetColorTexture(unpack(S.sep))
+  rule:SetHeight(1)
+  rule:SetPoint("BOTTOMLEFT", 0, 0)
+  rule:SetPoint("BOTTOMRIGHT", 0, 0)
   -- lay the row out: Fishing + Cooking only shows for Cooking
   function viewRow.Layout(cooking)
     local x = 0
@@ -963,16 +965,15 @@ do
   tabs:Hide()
   local w = math.floor((RIGHT_W - 4) / 2)
   for i, v in ipairs({ { "step", "Needed for this step" }, { "full", "Full shopping list" } }) do
-    local b = CreateFrame("Button", nil, tabs, "BackdropTemplate")
+    local b = CreateFrame("Button", nil, tabs)
     b:SetSize(w, 22)
     b:SetPoint("LEFT", (i - 1) * (w + 4), 0)
-    UI.Flat(b, S.cell, MS.SOFT_EDGE)
-    b.label = UI.Text(b, 11, S.text, "CENTER")
-    b.label:SetPoint("CENTER")
+    b.label = UI.Text(b, 12, S.text, "CENTER")
+    b.label:SetPoint("CENTER", 0, 1)
     b.label:SetText(v[2])
     b.bar = b:CreateTexture(nil, "OVERLAY")
-    b.bar:SetPoint("BOTTOMLEFT", 1, 1)
-    b.bar:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.bar:SetPoint("BOTTOMLEFT", 8, 0)
+    b.bar:SetPoint("BOTTOMRIGHT", -8, 0)
     b.bar:SetHeight(2)
     b.bar:SetColorTexture(S.gold[1], S.gold[2], S.gold[3], 1)
     b.key = v[1]
@@ -986,6 +987,10 @@ do
     b:SetScript("OnLeave", function(self) self.label:SetTextColor(unpack(self.on and S.gold or S.dim)) end)
     tabs[v[1]] = b
   end
+  local rule = tabs:CreateTexture(nil, "BACKGROUND")
+  rule:SetColorTexture(unpack(S.sep))
+  rule:SetHeight(1)
+  rule:SetPoint("BOTTOMLEFT") rule:SetPoint("BOTTOMRIGHT")
   MS.shopTabs = tabs
 end
 -- shown (Leveling with a step to do) or not; the summary sits under them when they are
@@ -1001,7 +1006,6 @@ function MS.drawShopTabs(on)
     b.on = k == mode
     b.bar:SetShown(b.on)
     b.label:SetTextColor(unpack(b.on and S.gold or S.dim))
-    b:SetBackdropColor(unpack(b.on and S.hover or S.cell))
   end
 end
 -- How far to level: the plan and the list stop there
@@ -1068,7 +1072,7 @@ do
   end
 end
 local KEY = "|cffff8040Orange|r recipes always skill up, |cffffff00yellow|r often, |cff40bf40green|r rarely.\n"
-  .. "|cffe0dbd06/78|r have / need  ·  |cffe0dbd0v|r vendor  ·  |cffd17665~|r guessed, no auction price  ·  |cffffd133!|r odd price or few listed (hover)\n"
+  .. "|cffe0dbd06/78|r have / need  ·  |cff938c80Vendor|r vendor supplies (not searched)  ·  |cffd17665~|r guessed, no auction price  ·  |cffffd133!|r odd price or few listed (hover)\n"
   .. "Shift-click anything to search the auction house.\n\n"
 MS.SHOP_BOX_H = 12 * 26 + 4 -- SHOP_ROWS rows of SHOP_H
 local shopBox = UI.Box(right, RIGHT_W, MS.SHOP_BOX_H)
@@ -1521,8 +1525,30 @@ function MS.showStepShop(key, stp, tool, fullTotal)
   MS.est:Hide()
   MS.recipesBtn:Hide()
   searchBtn:SetWidth(RIGHT_W)
-  searchBtn:SetText(#names > 0 and ("Search this step's %d item%s"):format(#names, #names == 1 and "" or "s") or "Nothing to search for this step")
+  searchBtn:SetText(#names == 1 and ("Search " .. names[1]) or #names > 1 and ("Search this step's %d items"):format(#names) or "Nothing to search for this step")
   if #names == 0 then searchBtn:SetEnabled(false) end
+end
+-- the whole plan's search: what it looks for (vendor supplies aren't searched)
+function MS.fullSearchLabel(list)
+  local names = {}
+  for _, e in ipairs(list) do
+    if e.buy > 0 then
+      if e.recipe then names[#names + 1] = e.term
+      elseif e.src ~= "vendor" then names[#names + 1] = (itemName(e.id)) end
+    end
+  end
+  MS.fullSearch = names
+  if #names == 0 then return "Nothing to search" end
+  if #names == 1 then return "Search " .. names[1] end
+  return ("Search all %d missing"):format(#names)
+end
+-- a short list is as tall as its rows, with the search right under it; a long one scrolls
+function MS.fitShop()
+  shopVisible = math.max(1, math.min(SHOP_ROWS, #shop))
+  local h = shopVisible * SHOP_H + 4
+  shopBox:SetHeight(h)
+  shopScroll:SetVisible(h, shopVisible)
+  shopScroll:Update()
 end
 searchBtn:HookScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -1532,7 +1558,10 @@ searchBtn:HookScript("OnEnter", function(self)
     GameTooltip:AddLine("Full shopping list searches the whole plan.", S.dim[1], S.dim[2], S.dim[3], true)
   else
     GameTooltip:SetText("Searches the whole plan's list", 1, 1, 1)
-    GameTooltip:AddLine("Everything still to buy, recipes too. Vendor supplies aren't searched.", S.dim[1], S.dim[2], S.dim[3], true)
+    local n = MS.fullSearch or {}
+    for i = 1, math.min(12, #n) do GameTooltip:AddLine(n[i], S.text[1], S.text[2], S.text[3]) end
+    if #n > 12 then GameTooltip:AddLine(("+%d more"):format(#n - 12), S.dim[1], S.dim[2], S.dim[3]) end
+    GameTooltip:AddLine("Vendor supplies aren't searched.", S.dim[1], S.dim[2], S.dim[3], true)
   end
   if not NW.HasAuctionator() then GameTooltip:AddLine("Needs Auctionator.", S.bad[1], S.bad[2], S.bad[3]) end
   GameTooltip:Show()
@@ -2018,9 +2047,9 @@ function MS.paintShopRow(row, e)
       local nm, okn = itemName(e.id)
       if not okn and e.it and e.it.n then nm = e.it.n end -- (a saved list keeps the name)
       row.name:SetText(("%s  |cffe0dbd0%s|r"):format(qty, nm))
-      local tag = e.src == "vendor" and " |cff938c80v|r" or e.src == "est" and " |cffd17665~|r"
-        or (e.scarce or (e.stats and e.stats.flag)) and " |cffffd133!|r" or ""
-      row.cost:SetText((e.buy == 0 and "|cff94ba78have|r") or (e.cost and (NW.Money(e.cost, "mid") .. tag)) or "|cffd17665no price|r")
+      local tag = e.src == "est" and " |cffd17665~|r" or (e.scarce or (e.stats and e.stats.flag)) and " |cffffd133!|r" or ""
+      local vend = e.src == "vendor" and "|cff938c80Vendor|r  " or ""
+      row.cost:SetText((e.buy == 0 and "|cff94ba78have|r") or (e.cost and (vend .. NW.Money(e.cost, "mid") .. tag)) or "|cffd17665No price|r")
     end
 end
 
@@ -2037,7 +2066,8 @@ function MS.missingTool(key, plan, cur)
     if not t.have and t.step and t.step.from <= cur.from then return t end
   end
 end
--- { title, text, fn (nil: can't), hide (no button: nowhere to send you), why }
+-- { title, hint (a few words), text (button), fn (nil: can't), hide (no button: nowhere to send
+-- you), block (something comes before the craft), why (the longer reason, on hover) }
 function MS.currentAction(stp, tool)
   local key, r = selected, stp.recipe
   local prof = NW.PROF_BY_KEY[key]
@@ -2048,54 +2078,67 @@ function MS.currentAction(stp, tool)
   if not rank then
     local who, where, mapID, x, y = NW.RankWhere(key, "Apprentice")
     if mapID then
-      return { title = "Learn " .. pname, text = "Show trainer", fn = pin(mapID, x, y, who), why = ("%s, %s teaches it. The plan starts after that."):format(who, where) }
+      return { block = true, title = "Learn " .. pname, hint = who .. ", " .. where, text = "Show trainer", fn = pin(mapID, x, y, who),
+        why = ("%s, %s teaches %s. The plan starts after that."):format(who, where, pname) }
     end
-    return { title = "Learn " .. pname, hide = true, why = ("Any %s trainer in a capital city teaches it. The plan starts after that."):format(pname) }
+    return { block = true, title = "Learn " .. pname, hint = ("Any %s trainer in a capital city"):format(pname), hide = true,
+      why = ("Any %s trainer in a capital city teaches it. The plan starts after that."):format(pname) }
   end
   -- at your rank's cap: train the next one
   if max and max < 300 and rank >= max then
     local ru = nextRank(key)
     if ru then
       local fee = (NW.RANK_FEE[key] or {})[ru.name]
-      local feeText = fee and fee > 0 and (", " .. NW.Money(fee, true)) or ""
-      local lvl = UnitLevel and (UnitLevel("player") or 0) < ru.level and (" You need level %d."):format(ru.level) or ""
+      local feeText = fee and fee > 0 and ("  ·  " .. NW.Money(fee, true)) or ""
+      local low = UnitLevel and (UnitLevel("player") or 0) < ru.level
+      local lvl = low and ("  ·  |cffd17665level %d|r"):format(ru.level) or ""
       local who, where, mapID, x, y = NW.RankWhere(key, ru.name)
+      local t = { block = true, title = "Train " .. ru.name,
+        why = ("You're at the %d cap: train %s to keep leveling."):format(max, ru.name) .. (low and (" It needs level %d."):format(ru.level) or "") }
       if who and mapID then
-        return { title = "Train " .. ru.name, text = "Show trainer", fn = pin(mapID, x, y, who), why = ("You're at the %d cap. Train %s with %s, %s%s.%s"):format(max, ru.name, who, where, feeText, lvl) }
+        t.hint, t.text, t.fn = who .. ", " .. where .. feeText .. lvl, "Show trainer", pin(mapID, x, y, who)
+      else
+        t.hint, t.hide = ("Any %s trainer in a capital city"):format(pname) .. feeText .. lvl, true
       end
-      return { title = "Train " .. ru.name, hide = true, why = ("You're at the %d cap. Any %s trainer in a capital city teaches %s%s.%s"):format(max, pname, ru.name, feeText, lvl) }
+      return t
     end
   end
   -- a tool the recipes need
   if tool then
     local tname = (itemName(tool.item))
     if tool.recipe then
-      return { title = "Make a " .. tname, hide = true, why = ("Crafting needs a %s in your bags. Make one first: it's in the plan below."):format(tname) }
+      return { block = true, title = "Make a " .. tname, hint = "First step in the plan below", hide = true,
+        why = ("Crafting needs a %s in your bags."):format(tname), icon = tool.item }
     end
     local v = NW.RecipeVendors(tool.item)[1]
     if v and v.ok and v.mapID then
-      return { title = "Get a " .. tname, text = "Show vendor", fn = pin(v.mapID, v.x, v.y, v.name), why = ("Crafting needs a %s in your bags: %s, %s."):format(tname, v.name, v.zone) }
+      return { block = true, title = "Get a " .. tname, hint = ("Vendor  ·  %s, %s"):format(v.name, v.zone), text = "Show vendor", fn = pin(v.mapID, v.x, v.y, v.name),
+        why = ("Crafting needs a %s in your bags."):format(tname), icon = tool.item }
     end
-    return { title = "Get a " .. tname, hide = true, why = ("Crafting needs a %s in your bags. Trade Supplies vendors sell it."):format(tname) }
+    local price = NW.Price(tool.item)
+    return { block = true, title = "Get a " .. tname, hint = "Vendor  ·  Trade Supplies" .. (price and ("  ·  " .. NW.Money(price, true)) or ""), hide = true,
+      why = ("Crafting needs a %s in your bags. Trade Supplies vendors sell it."):format(tname), icon = tool.item }
   end
   -- a recipe to buy or find first
   if stp.needsRecipe then
     local v = r.recipeItem and NW.RecipeVendors(r.recipeItem)[1]
-    if v and v.ok and v.mapID then
-      return { title = "Get the recipe", text = "Show vendor", fn = pin(v.mapID, v.x, v.y, v.name), why = ("Buy %s from %s, %s%s."):format(r.name, v.name, v.zone, v.cost and (", " .. v.cost) or "") }
-    end
     local term = (RECIPE_PREFIX[key] or "") .. r.name
-    if NW.HasAuctionator() and ahOpen() then
-      return { title = "Get the recipe", text = "Search recipe", fn = function() searchAH({ { term, 1 } }) end, why = ("Searches the auction house for %s."):format(term) }
+    if v and v.ok and v.mapID then
+      return { block = true, title = "Get the recipe", hint = ("Vendor  ·  %s, %s%s"):format(v.name, v.zone, v.cost and ("  ·  " .. v.cost) or ""), text = "Show vendor",
+        fn = pin(v.mapID, v.x, v.y, v.name), why = ("Buy %s first."):format(term), icon = r.recipeItem }
     end
-    return { title = "Get the recipe", text = "Search recipe", why = NW.HasAuctionator() and ("You need %s first. Open the auction house to search for it."):format(term)
-      or ("You need %s first, from a vendor, a drop or the auction house."):format(term) }
+    if NW.HasAuctionator() and ahOpen() then
+      return { block = true, title = "Get the recipe", hint = term, text = "Search recipe", fn = function() searchAH({ { term, 1 } }) end,
+        why = ("Searches the auction house for %s."):format(term), icon = r.recipeItem }
+    end
+    return { block = true, title = "Get the recipe", hint = term .. "  ·  vendor, drop or auction house", text = "Search recipe", icon = r.recipeItem,
+      why = NW.HasAuctionator() and "Open the auction house to search for it." or "Auctionator isn't loaded, so there's no auction search." }
   end
   -- a trainer recipe you haven't learned (as far as the profession window last said)
   local known = NW.charDB.known[key]
   local scanned = known and next(known) ~= nil
   if scanned and not knowsRecipe(key, r) and (r.src == "trainer" or r.src == "rank") then
-    return { title = "Learn " .. r.name, hide = true, why = ("Your %s trainer teaches it."):format(pname) }
+    return { block = true, title = "Learn " .. r.name, hint = ("Your %s trainer"):format(pname), hide = true, why = ("Your %s trainer teaches it."):format(pname) }
   end
   local can = NW.CanCraft(key, r)
   if can == nil then
@@ -2105,8 +2148,7 @@ function MS.currentAction(stp, tool)
     local n = math.min(can, stp.crafts)
     local b = { key = key, r = r, n = n }
     return { title = "Craft", text = n < stp.crafts and ("Craft %d/%d"):format(n, stp.crafts) or ("Craft %d"):format(n), fn = function() craftClick(b) end,
-      why = n < stp.crafts and ("Your bags make %d of the %d. The count is an estimate: skill-ups are chances."):format(n, stp.crafts)
-        or ("Everything's in your bags. About %d crafts: skill-ups are chances, so it can take a few more or fewer."):format(stp.crafts) }
+      why = n < stp.crafts and ("Your bags make %d of the %d."):format(n, stp.crafts) or "Everything's in your bags." }
   end
   -- short of something: where to get it
   local lacks, items, first, need = {}, {}, nil, 0
@@ -2120,15 +2162,15 @@ function MS.currentAction(stp, tool)
       if not first then first, need = re[1], more end
     end
   end
-  local short = #lacks > 0 and ("Short: " .. table.concat(lacks, ", ") .. ".") or "Short of materials."
+  local short = #lacks > 0 and ("Short: " .. table.concat(lacks, ", ")) or "Short of materials"
   if NW.HasAuctionator() and ahOpen() and #items > 0 then
-    return { title = "Get materials", text = "Search materials", fn = function() searchAH(items) end, why = short .. " Searches only this step's missing materials." }
+    return { title = "Get materials", text = #items == 1 and ("Search " .. items[1][1]) or ("Search %d items"):format(#items), fn = function() searchAH(items) end,
+      why = short .. ". Searches only this step's missing materials; vendor supplies aren't searched." }
   end
   if first and NW.FindMaterial and NW.Mat and NW.Mat.Get(first) then
-    return { title = "Get materials", text = "Where to get it", fn = function() NW.FindMaterial(first, key, need) end,
-      why = short .. (NW.HasAuctionator() and " Or search them at the auction house." or "") }
+    return { title = "Get materials", text = "Where to get it", fn = function() NW.FindMaterial(first, key, need) end, why = short }
   end
-  return { title = "Get materials", text = "Craft", why = short .. (NW.HasAuctionator() and " Open the auction house to search for them." or " Buy them at the auction house or a vendor.") }
+  return { title = "Get materials", text = "Craft", why = short .. (NW.HasAuctionator() and ". Open the auction house to search." or ". Buy them at the auction house or a vendor.") }
 end
 
 -- the panel
@@ -2141,6 +2183,7 @@ do
   P.label = UI.Text(P, 10, S.gold)
   P.label:SetPoint("TOPLEFT", 10, -7)
   P.label:SetText("NEXT")
+  -- craft layout: progress, the recipe, its reagents against what the step needs
   P.progress = UI.Text(P, 14, S.text)
   P.progress:SetPoint("TOPLEFT", 10, -21)
   P.progress:SetWidth(96)
@@ -2165,17 +2208,36 @@ do
   P.strip = UI.ReagentStrip(P, MS.rh, 22)
   P.strip:SetPoint("TOPLEFT", 146, -30)
   P.labels = {}
-  -- the bottom line: what's in the way (or what to do) and the action
   P.title = UI.Text(P, 12, S.gold)
   P.title:SetPoint("BOTTOMLEFT", 10, 9)
   P.title:SetWordWrap(false)
   P.why = UI.Text(P, 11, S.text)
   P.why:SetPoint("LEFT", P.title, "RIGHT", 8, 0)
   P.why:SetWordWrap(true)
-  P.why:SetJustifyV("MIDDLE")
   if P.why.SetMaxLines then P.why:SetMaxLines(2) end
+  -- blocked layout: what comes first, in large type, a few words on where, and the craft
+  -- after it as a one-line preview
+  P.leadIcon = P:CreateTexture(nil, "ARTWORK")
+  P.leadIcon:SetSize(30, 30)
+  P.leadIcon:SetPoint("TOPLEFT", 10, -20)
+  P.leadIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  P.lead = UI.Text(P, 15, S.text)
+  P.lead:SetPoint("TOPLEFT", 48, -20)
+  P.lead:SetWordWrap(false)
+  P.hint = UI.Text(P, 11, S.dim)
+  P.hint:SetPoint("TOPLEFT", P.lead, "BOTTOMLEFT", 0, -4)
+  P.hint:SetWordWrap(false)
+  P.then_ = UI.Text(P, 10, S.dim)
+  P.then_:SetPoint("BOTTOMLEFT", 10, 10)
+  P.then_:SetText("Then")
+  P.prevIcon = P:CreateTexture(nil, "ARTWORK")
+  P.prevIcon:SetSize(16, 16)
+  P.prevIcon:SetPoint("LEFT", P.then_, "RIGHT", 6, 0)
+  P.prevIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  P.prev = UI.Text(P, 11, S.text)
+  P.prev:SetPoint("LEFT", P.prevIcon, "RIGHT", 6, 0)
+  P.prev:SetWordWrap(false)
   P.act = UI.Button(P, "", 120, function(self) if self.fn then self.fn() end end, 24, "primary")
-  P.act:SetPoint("BOTTOMRIGHT", -8, 6)
   P.act:HookScript("OnEnter", function(self)
     if not self.tip then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -2184,18 +2246,23 @@ do
     GameTooltip:Show()
   end)
   P.act:HookScript("OnLeave", GameTooltip_Hide)
-  -- the whole step's tooltip, as its row in the list has
+  P.craftParts = { P.progress, P.range, P.icon, P.name, P.crafts, P.est, P.strip, P.title, P.why }
+  P.blockParts = { P.leadIcon, P.lead, P.hint, P.then_, P.prevIcon, P.prev }
+  -- the step's tooltip, as its row in the list has; and the reason when blocked
   P:EnableMouse(true)
   P:SetScript("OnEnter", function(self)
     local stp = self.stp
     if not stp then return end
     local r = stp.recipe
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-    if r.item then pcall(GameTooltip.SetItemByID, GameTooltip, r.item) elseif r.spell then pcall(GameTooltip.SetSpellByID, GameTooltip, r.spell) else GameTooltip:SetText(r.name) end
-    GameTooltip:AddLine(" ")
+    if self.whyTip then
+      GameTooltip:SetText(self.lead:GetText() or "", 1, 1, 1)
+      GameTooltip:AddLine(self.whyTip, S.dim[1], S.dim[2], S.dim[3], true)
+      GameTooltip:AddLine(" ")
+    end
+    GameTooltip:AddDoubleLine((self.whyTip and "Then: " or "") .. r.name, ("%d-%d, about %d crafts"):format(stp.shownFrom or stp.from, stp.to, stp.crafts), 1, 1, 1, 1, 1, 1)
     GameTooltip:AddDoubleLine("Skill-up colours", ("|cffff8040%s|r |cffffff00%d|r |cff40bf40%d|r |cff808080%d|r"):format(
       r.orange or "-", r.yellow, r.green, r.grey), S.dim[1], S.dim[2], S.dim[3])
-    GameTooltip:AddDoubleLine("This step", ("%d-%d, about %d crafts"):format(stp.shownFrom or stp.from, stp.to, stp.crafts), S.dim[1], S.dim[2], S.dim[3], 1, 1, 1)
     GameTooltip:AddLine("Skill-ups are chances: the count is an estimate.", S.dim[1], S.dim[2], S.dim[3], true)
     GameTooltip:Show()
   end)
@@ -2223,7 +2290,39 @@ function MS.drawNext(stp, tool)
   local r = stp.recipe
   local rank = NW.ProfSkill(selected)
   local now = rank and math.max(rank, stp.from) or stp.from
-  P.progress:SetText(("%d |TInterface\\ChatFrame\\ChatFrameExpandArrow:12:12:0:0|t %d"):format(now, stp.to))
+  local arrow = "|TInterface\\ChatFrame\\ChatFrameExpandArrow:12:12:0:0|t"
+  local a = MS.currentAction(stp, tool)
+  for _, w in ipairs(P.craftParts) do w:SetShown(not a.block) end
+  for _, w in ipairs(P.blockParts) do w:SetShown(a.block and true or false) end
+  for _, l in ipairs(P.labels) do l:Hide() end
+  -- the one button: top right when something comes first, bottom right beside the craft
+  P.act:ClearAllPoints()
+  if a.block then P.act:SetPoint("TOPRIGHT", -10, -22) else P.act:SetPoint("BOTTOMRIGHT", -8, 6) end
+  P.act:SetShown(not a.hide)
+  if not a.hide then
+    P.act:SetText(a.text or "")
+    P.act:SetWidth(math.max(112, (P.act.label:GetStringWidth() or 80) + 28))
+    P.act.fn = a.fn
+    P.act:SetEnabled(a.fn ~= nil)
+  end
+  P.act.tip = a.why
+  local btnW = a.hide and 0 or (P.act:GetWidth() + 16)
+  if a.block then
+    -- what comes first, and the craft after it in one line
+    P.whyTip = a.why
+    local icon = a.icon and NW.ItemIcon(a.icon) or (NW.PROF_BY_KEY[selected] or {}).icon
+    P.leadIcon:SetTexture(icon or "Interface\\Icons\\INV_Misc_Book_09")
+    P.lead:SetWidth(MID_W - 48 - 10 - btnW)
+    UI.FitText(P.lead, a.title or "", 15, 12)
+    P.hint:SetWidth(MID_W - 48 - 10 - btnW)
+    UI.FitText(P.hint, a.hint or "", 11, 10)
+    P.prevIcon:SetTexture(recipeIcon(r))
+    P.prev:SetWidth(MID_W - 60)
+    UI.FitText(P.prev, ("%s |cff938c80×%d  ·  %d %s %d|r"):format(r.name, stp.crafts, now, arrow, stp.to), 11, 10)
+    return
+  end
+  P.whyTip = nil
+  P.progress:SetText(("%d %s %d"):format(now, arrow, stp.to))
   P.range:SetText(rank and ("step %d-%d"):format(stp.shownFrom or stp.from, stp.to) or "first step")
   P.icon:SetTexture(recipeIcon(r))
   UI.FitText(P.name, ("|cff%s%s|r"):format(colorFor(r, now), r.name), 13, 11)
@@ -2232,7 +2331,6 @@ function MS.drawNext(stp, tool)
   -- before make it, red: short)
   local strip = P.strip
   strip:Begin()
-  if stp.needsRecipe then strip:AddStatus("Interface\\Icons\\INV_Scroll_03", "recipe").ctx.recipe = r end
   local own, made = stp.stockOwned, stp.stockMade
   local entries = {}
   for _, re in ipairs(r.reagents) do
@@ -2257,7 +2355,6 @@ function MS.drawNext(stp, tool)
     end
   end
   strip:SetSize(avail, 24)
-  local off = stp.needsRecipe and 1 or 0
   for k, e in ipairs(entries) do
     local l = P.labels[k]
     if not l then l = UI.Text(P, 11, S.text) l:SetWordWrap(false) P.labels[k] = l end
@@ -2268,24 +2365,11 @@ function MS.drawNext(stp, tool)
     UI.FitText(l, ("|cff%s%d|r|cff938c80/%d|r"):format(col, e.have, e.total), 11, 9)
     l:Show()
   end
-  for k = #entries + 1, #P.labels do P.labels[k]:Hide() end
-  local _ = off
-  -- the first thing in the way, and the one action
-  local a = MS.currentAction(stp, tool)
   P.title:SetText(a.title or "")
-  P.act:SetShown(not a.hide)
-  if not a.hide then
-    P.act:SetText(a.text or "")
-    P.act:SetWidth(math.max(112, (P.act.label:GetStringWidth() or 80) + 28))
-    P.act.fn = a.fn
-    P.act:SetEnabled(a.fn ~= nil)
-  end
-  P.act.tip = a.why
   local why = a.why or ""
   -- what the last Craft click did, for a few seconds
   if MS.craftMsg and MS.craftMsgAt and GetTime() - MS.craftMsgAt < 4 then why = "|cffd6b266" .. MS.craftMsg .. "|r" end
-  local room = MID_W - 20 - (P.title:GetStringWidth() or 0) - 8 - (a.hide and 0 or (P.act:GetWidth() + 12))
-  P.why:SetWidth(math.max(120, room))
+  P.why:SetWidth(math.max(120, MID_W - 20 - (P.title:GetStringWidth() or 0) - 8 - btnW))
   P.why:SetText(why)
 end
 
@@ -2565,7 +2649,7 @@ local function drawCraft(p)
   if searchText == "" then MS.snapshotShop(p.key, from, to, spend, list, plan) end
   -- the recipes get their own search when there are any to buy
   searchBtn:SetWidth(MS.shopRecipes > 0 and RIGHT_W - 126 or RIGHT_W)
-  searchBtn:SetText(MS.shopRecipes > 0 and "Search missing" or "Search missing in Auctionator")
+  searchBtn:SetText(MS.fullSearchLabel(list))
   MS.recipesBtn:SetShown(MS.shopRecipes > 0)
   -- no Auctionator: the searches can't run, and the line under them says why
   local hasAH = NW.HasAuctionator()
@@ -2601,6 +2685,8 @@ local function drawCraft(p)
   -- Needed for this step (the default) or the Full shopping list
   MS.drawShopTabs(MS.curStep ~= nil)
   if MS.curStep and MS.shopMode ~= "full" then MS.showStepShop(p.key, MS.curStep, MS.curTool, total) end
+  MS.fitShop()
+  clampOffsets()
   drawShop()
 
   -- (what to do now is the open step in the list)
@@ -4861,6 +4947,8 @@ end
 
 local ICON = "Interface\\AddOns\\Nodewalker\\Media\\Icon"
 NW.ICON = ICON
+-- the compass: only on the tab beside the game's profession windows (the icon stays everywhere else)
+NW.TAB_ICON = "Interface\\AddOns\\Nodewalker\\Media\\TabIcon"
 
 -- Square icon button that sits in the column of profession buttons on the
 -- right of the profession window, under the last one
@@ -4869,10 +4957,10 @@ tradeTab:SetSize(48, 48)
 tradeTab:Hide()
 local ttIcon = tradeTab:CreateTexture(nil, "ARTWORK")
 ttIcon:SetAllPoints()
-ttIcon:SetTexture(ICON)
+ttIcon:SetTexture(NW.TAB_ICON)
 local ttHL = tradeTab:CreateTexture(nil, "HIGHLIGHT")
 ttHL:SetAllPoints()
-ttHL:SetTexture(ICON)
+ttHL:SetTexture(NW.TAB_ICON)
 ttHL:SetBlendMode("ADD")
 ttHL:SetAlpha(0.35)
 -- The game's own side tab (the template its profession and Group Finder tabs
@@ -4886,12 +4974,12 @@ local function buildSkin()
   if not f.Icon then f:Hide() return false end
   f:EnableMouse(false)
   f:SetPoint("CENTER")
-  f.Icon:SetTexture(ICON)
+  f.Icon:SetTexture(NW.TAB_ICON)
   if f.SetFillToInterior then pcall(f.SetFillToInterior, f, true) end
   if f.SetChecked then pcall(f.SetChecked, f, false) end
   f.glow = f:CreateTexture(nil, "OVERLAY")
   f.glow:SetAllPoints(f.Icon)
-  f.glow:SetTexture(ICON)
+  f.glow:SetTexture(NW.TAB_ICON)
   f.glow:SetBlendMode("ADD")
   f.glow:SetAlpha(0.35)
   f.glow:Hide()
