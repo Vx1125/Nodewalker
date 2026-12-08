@@ -8,13 +8,21 @@ local ADDON, NW = ...
 -- spell's cooldown, the Salt Shaker's item cooldown. Nothing is assumed.
 --
 -- NodewalkerDB.profCD["Name-Realm"] = { class = "MAGE", cds = {
---   [id] = { n = name, k = profession key, r = ready at (time(); 0 = ready), i = icon, told = true } } }
+--   [id] = { n = name, k = profession key, r = ready at (server time; 0 = never used), d = full duration
+--            (from the spell), i = icon, told = true } } }
+-- GetSpellCooldown's start time is uptime-based and can wrap by 2^32 ms when the cooldown began
+-- before the PC last booted: a reading longer than the cooldown is unwrapped or ignored.
 -- id: the recipe's spell ID, or "i<item>" for an item (Salt Shaker)
 ------------------------------------------------------------------------
 local CD = {}
 NW.ProfCD = CD
 
 local SALT_SHAKER = 15846
+local WRAP = 4294967.296      -- 2^32 ms, in seconds
+local MAX_CD = 7 * 86400      -- cap when the full duration isn't known yet
+local function now() return (GetServerTime and GetServerTime()) or time() end
+CD.Now = now
+local tradeOpen = false
 local function isCDName(name) return name:find("^Transmute") ~= nil or name == "Mooncloth" end
 -- one row per cooldown: each transmute has its own (WoW Forever)
 local function groupOf(name) return name end
@@ -37,18 +45,31 @@ local listeners = {}
 function CD.OnChange(fn) listeners[#listeners + 1] = fn end
 local function changed() for _, fn in ipairs(listeners) do pcall(fn) end end
 
--- remaining seconds -> ready at, on the wall clock (saved across sessions)
-local function setReady(c, id, name, key, icon, remaining)
+-- remaining seconds -> ready at, in server time (saved across sessions).
+-- remaining nil: no reading, nothing changes. A reading longer than the cooldown is ignored.
+local function setReady(c, id, name, key, icon, remaining, dur)
   local e = c.cds[id]
   if not e then e = {} c.cds[id] = e end
   e.n, e.k = name, key
   e.i = icon or e.i
-  local r = (remaining and remaining > 1) and math.floor(time() + remaining + 0.5) or 0
+  if dur and dur > 2 and dur <= MAX_CD then e.d = dur end
+  if remaining == nil then return e end
+  if remaining > (e.d or MAX_CD) + 60 then return e end
+  local t = now()
+  local r = remaining > 1 and math.floor(t + remaining + 0.5) or 0
   -- a fresh cooldown: tell again when it's done
   if r > 0 and math.abs(r - (e.r or 0)) > 60 then e.told = nil end
   -- ready: a used one keeps its time (it stays listed, as Ready); one never used stays 0
-  if r > 0 then e.r = r elseif (e.r or 0) > time() then e.r = time() end
+  if r > 0 then e.r = r elseif (e.r or 0) > t then e.r = t end
   return e
+end
+
+-- start + duration - GetTime(), unwrapped: remaining (0 or more), or nil when it can't be right
+local function fromStart(start, dur)
+  local rem = start + dur - GetTime()
+  if rem > dur then rem = rem - WRAP end
+  if rem > dur or rem < -60 then return nil end
+  return math.max(0, rem)
 end
 
 -- a number addons may read (the client hides some, as secret values, at times)
@@ -67,7 +88,8 @@ local function spellRemaining(id)
     if ok then start, dur = s, d end
   end
   if not (plain(start) and plain(dur)) or dur <= 2 or start <= 0 then return nil end
-  return start + dur - GetTime()
+  local rem = fromStart(start, dur)
+  if rem then return rem, dur end
 end
 
 local function itemRemaining(id)
@@ -75,7 +97,8 @@ local function itemRemaining(id)
   if not fn then return nil end
   local ok, start, dur = pcall(fn, id)
   if not ok or not (plain(start) and plain(dur)) or dur <= 2 or start <= 0 then return nil end
-  return start + dur - GetTime()
+  local rem = fromStart(start, dur)
+  if rem then return rem, dur end
 end
 
 -- The profession window is open: every recipe you know that has a cooldown
@@ -90,14 +113,19 @@ local function fromScan()
   local any = false
   for name, e in pairs(scan) do
     if e.learned and e.id then
-      local remaining
+      -- the profession window's own reading comes first (nil or 0 there means ready)
+      local remaining, dur
+      local _, sdur = spellRemaining(e.id)
       if T and T.GetRecipeCooldown then
         local ok, cd = pcall(T.GetRecipeCooldown, e.id)
-        if ok and plain(cd) then remaining = cd end
+        if ok then
+          if plain(cd) then remaining = cd elseif cd == nil then remaining = 0 end
+        end
       end
-      remaining = remaining or spellRemaining(e.id)
+      if remaining == nil then remaining = spellRemaining(e.id) end
+      dur = sdur
       if (remaining and remaining > 1) or isCDName(name) or c.cds[e.id] then
-        setReady(c, e.id, name, key, e.icon, remaining)
+        setReady(c, e.id, name, key, e.icon, remaining, dur)
         any = true
       end
     end
@@ -118,18 +146,19 @@ local function fromSpells()
   if not c then return end
   local any = false
   for id, e in pairs(c.cds) do
-    if type(id) == "number" then
-      local remaining = spellRemaining(id)
-      if remaining then setReady(c, id, e.n, e.k, e.i, remaining) any = true end
+    -- while its profession window is open, that window's reading wins
+    if type(id) == "number" and not (tradeOpen and e.k == NW.currentTradeKey) then
+      local remaining, dur = spellRemaining(id)
+      if remaining then setReady(c, id, e.n, e.k, e.i, remaining, dur) any = true end
     end
   end
   -- Salt Shaker: while you carry it
   local have = NW.ItemCount and NW.ItemCount(SALT_SHAKER) or 0
   local id = "i" .. SALT_SHAKER
   if have > 0 then
-    local remaining = itemRemaining(SALT_SHAKER)
+    local remaining, dur = itemRemaining(SALT_SHAKER)
     local icon = NW.ItemIcon and NW.ItemIcon(SALT_SHAKER)
-    setReady(c, id, NW.ItemName and NW.ItemName(SALT_SHAKER) or "Salt Shaker", "leatherworking", icon, remaining)
+    setReady(c, id, NW.ItemName and NW.ItemName(SALT_SHAKER) or "Salt Shaker", "leatherworking", icon, remaining, dur)
     any = true
   end
   if any then changed() end
@@ -146,7 +175,7 @@ function CD.All()
   return out
 end
 -- seconds left (0 when ready)
-function CD.Left(e) return math.max(0, (e.r or 0) - time()) end
+function CD.Left(e) return math.max(0, (e.r or 0) - now()) end
 function CD.Text(sec)
   if sec <= 0 then return "Ready" end
   local d, h, m = math.floor(sec / 86400), math.floor(sec % 86400 / 3600), math.floor(sec % 3600 / 60)
@@ -190,7 +219,7 @@ local function announce()
   local by = {}
   for _, x in ipairs(CD.All()) do
     local e = x.e
-    if (e.r or 0) > 0 and e.r <= time() and not e.told then
+    if (e.r or 0) > 0 and e.r <= now() and not e.told then
       e.told = true
       local g = groupOf(e.n or "?")
       local k = x.who .. "\0" .. g
@@ -213,12 +242,28 @@ local function afterCast(unit, _, spellID)
   C_Timer.After(1, function() fromSpells() fromScan() end)
 end
 
+-- saved times from before the wrap fix (about 49.7 days too long): unwrapped, or forgotten
+local function repairSaved()
+  local t = now()
+  for _, c in pairs(NW.db and NW.db.profCD or {}) do
+    for _, e in pairs(c.cds or {}) do
+      local cap = (e.d or MAX_CD) + 60
+      if (e.r or 0) - t > cap then
+        local fixed = e.r - WRAP
+        if fixed - t <= cap then e.r = math.max(fixed, t) else e.r = 0 end -- 0: hidden until read again
+      end
+    end
+  end
+end
+
 NW.On("PLAYER_LOGIN", function()
+  repairSaved()
   C_Timer.After(5, function() fromSpells() announce() changed() end)
   -- ready ones come due while you play: a look every half minute
   if C_Timer.NewTicker then C_Timer.NewTicker(30, function() announce() changed() end) end
 end)
-NW.On("TRADE_SKILL_SHOW", function() C_Timer.After(1.5, fromScan) end)
+NW.On("TRADE_SKILL_SHOW", function() tradeOpen = true C_Timer.After(1.5, fromScan) end)
+NW.On("TRADE_SKILL_CLOSE", function() tradeOpen = false end)
 NW.On("TRADE_SKILL_LIST_UPDATE", function() C_Timer.After(0.5, fromScan) end)
 NW.On("UNIT_SPELLCAST_SUCCEEDED", afterCast)
 NW.On("BAG_UPDATE_COOLDOWN", function() C_Timer.After(0.2, fromSpells) end)

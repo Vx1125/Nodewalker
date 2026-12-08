@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Cooldowns: no more ~51d readings after a PC restart; times are kept in server time and a reading longer than the cooldown is ignored.
+- Cooldowns: the profession window's reading wins while it's open.
+
 ## 1.11.0
 - Fishing: Raw Whimsyfin (Redridge Mountains, School of Whimsyfin pools), community-observed.
 - Fishing: Raw Sagefish (Loch Modan, Silverpine Forest) and Raw Greater Sagefish (Alterac Mountains, Stranglethorn Vale) now have waters, from Classic data; not yet confirmed in Forever.
