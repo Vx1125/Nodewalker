@@ -483,7 +483,9 @@ end
 -- the NPC you're talking to, by id
 local function npcID()
   local guid = UnitGUID and UnitGUID("npc")
-  return guid and tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)")) or nil
+  -- the client can hand out a secret GUID (instances): unreadable, so no id
+  if type(guid) ~= "string" or (issecretvalue and issecretvalue(guid)) then return nil end
+  return tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)"))
 end
 local function scanTrainer()
   if not (NW.db and GetNumTrainerServices and GetTrainerServiceSkillReq) then return end
@@ -628,6 +630,7 @@ NW.On("GOSSIP_SHOW", function()
   key = key or (d and d.k)
   if not key then return end
   local text = (C_GossipInfo and C_GossipInfo.GetText and C_GossipInfo.GetText()) or (GetGossipText and GetGossipText()) or ""
+  if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return end
   if not text:lower():find("skill to study", 1, true) then return end
   local skill = NW.ProfSkill and NW.ProfSkill(key)
   if not skill then return end

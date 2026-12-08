@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fixed a Lua error when talking to some NPCs (secret GUID).
 - Item Finder: click Price to sort most gold first, again for least first, again for the normal order.
 - Cooldowns: no more ~51d readings after a PC restart; times are kept in server time and a reading longer than the cooldown is ignored.
 - Cooldowns: the profession window's reading wins while it's open.
