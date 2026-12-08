@@ -1326,6 +1326,23 @@ W.cUsedMore:SetWidth(CR_W)
 -- Everything snug: boxes fit their rows. Returns the height used.
 W.cReq = UI.Text(craft, 11, S.text)
 W.cReq:SetWordWrap(false)
+-- a recipe's cost per application, under its Teaches materials, with a search for what's missing
+W.cTeachCost = UI.Text(craft, 11, S.text)
+W.cTeachCost:SetWordWrap(false)
+W.cTeachCostHit = CreateFrame("Frame", nil, craft)
+W.cTeachCostHit:SetAllPoints(W.cTeachCost)
+W.cTeachCostHit:EnableMouse(true)
+W.cTeachCostHit:SetScript("OnEnter", function(self)
+  if not W.cTeachCost.tip or not W.cTeachCost:IsShown() then return end
+  GameTooltip:SetOwner(self, "ANCHOR_TOP")
+  GameTooltip:SetText("Cost per application", 1, 1, 1)
+  GameTooltip:AddLine(W.cTeachCost.tip, S.dim[1], S.dim[2], S.dim[3], true)
+  GameTooltip:Show()
+end)
+W.cTeachCostHit:SetScript("OnLeave", GameTooltip_Hide)
+W.cTeachSearch = UI.Button(craft, "Search missing", 104, function(self) if self.fn then self.fn() end end, 20)
+W.cTeachSearch.label:SetFont(UI.FONT, 11, "")
+W.cTeachSearch:Hide()
 W.sheetFlow = function(n, owner, reagN, teaches)
   local SHEET_H = 384
   -- the ways keep a readable width: label, price and button close together
@@ -1376,7 +1393,20 @@ W.sheetFlow = function(n, owner, reagN, teaches)
   W.cDetHead:ClearAllPoints()
   W.cDetHead:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, -y)
   y = y + 24
-  if teaches and reagN > 0 then mats() end
+  if teaches and reagN > 0 then
+    mats()
+    local t = W.cTeachCost:GetText() or ""
+    W.cTeachCost:SetShown(t ~= "")
+    if t ~= "" then
+      W.cTeachCost:ClearAllPoints()
+      W.cTeachCost:SetPoint("TOPLEFT", craft, "TOPLEFT", 8, -(y + 4))
+      W.cTeachSearch:ClearAllPoints()
+      W.cTeachSearch:SetPoint("LEFT", W.cTeachCost, "RIGHT", 10, 0)
+      y = y + 26
+    end
+  else
+    W.cTeachCost:Hide() W.cTeachSearch:Hide()
+  end
   if not teaches and W.detOpen and W.cDetHead:IsShown() then
     det:ClearAllPoints()
     det:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, -y)
@@ -2230,8 +2260,9 @@ W.fillMats = function(reag, crafts, cost, unknown, label)
       mr.id, mr.missing, mr.need, mr.have = re[1], m > 0 and m or nil, need, have
       mr.icon:SetTexture(NW.ItemIcon(re[1]))
       mr.name:SetText(craftName(re[1]))
-      mr.count:SetText(m == 0 and ("|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12:0:0|t |cff94ba78%d|r"):format(need)
-        or ("%s%d|r |cff938c80/ %d|r"):format(have > 0 and "|cffe0dbd0" or "|cffd17665", math.min(have, need), need))
+      local _, psrc = NW.Price(re[1])
+      mr.count:SetText((psrc == "vendor" and m > 0 and "|cff938c80Vendor|r  " or "") .. (m == 0 and ("|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12:0:0|t |cff94ba78%d|r"):format(need)
+        or ("%s%d|r |cff938c80/ %d|r"):format(have > 0 and "|cffe0dbd0" or "|cffd17665", math.min(have, need), need)))
     end
   end
 end
@@ -2374,6 +2405,7 @@ local function viewCraft(e)
   W.cDetHead.sign:SetText(dopen and "–" or "+")
   W.cDetHead.text:SetText("Recipe details")
   W.teachMode = false
+  W.cTeachCost:SetText("")
   W.cDet:SetShown(dopen)
   W.cDetSum:SetShown(r ~= nil)
   W.cDetSum:ClearAllPoints()
@@ -2513,7 +2545,12 @@ W.viewRecipe = function(e)
   end
   -- the auction house
   if hasAH or ahP then
-    ways[#ways + 1] = { "Buy on the auction house", ahP and "Lowest buyout" or "Auctionator has no price yet", price = ahP,
+    -- no auction price: the list's dim "~" is 4x the vendor sell price; say so here too
+    local estP, estSrc = nil, nil
+    if not ahP and NW.Price then estP, estSrc = NW.Price(e.id) end
+    local isEst = estP and estSrc == "est"
+    ways[#ways + 1] = { "Buy on the auction house", ahP and "Lowest buyout" or (isEst and ("No auction price  ·  " .. DIM .. "~" .. NW.Money(estP, true) .. " estimate|r") or "Auctionator has no price yet"), price = ahP,
+      label = isEst and "" or nil, tip = isEst and "Estimate: 4x the vendor sell price. Not an auction price; scan with Auctionator." or nil,
       text = hasAH and "Search AH" or nil, fn = hasAH and function()
         local nm = NW.ItemName(e.id) if nm and NW.SearchAH then NW.SearchAH({ { nm, 1 } }) end end or nil }
   end
@@ -2549,15 +2586,34 @@ W.viewRecipe = function(e)
   W.teachMode = true
   W.cReq:SetText("")
   local reag = rr and rr.reagents or {}
+  -- one application: every reagent bought (Materials), and only what your bags lack (To buy)
   local miss, cost, unknown = 0, 0, false
+  local all, noPrice, search = 0, 0, {}
   for _, re in ipairs(reag) do
     local m = math.max(0, re[2] - (NW.ItemCount(re[1]) or 0))
+    local pr, src = NW.Price(re[1])
+    local priced = pr and src ~= "est"
+    if priced then all = all + pr * re[2] else noPrice = noPrice + 1 end
     if m > 0 then
-      local pr, src = NW.Price(re[1])
-      if pr and src ~= "est" then cost = cost + pr * m else unknown = true end
+      miss = miss + 1
+      if priced then cost = cost + pr * m else unknown = true end
+      local nm = NW.ItemName(re[1])
+      if nm and src ~= "vendor" then search[#search + 1] = { nm, m } end
     end
   end
   W.fillMats(reag, 1, cost, unknown, "")
+  local function gold(c) return "~" .. NW.Money(c, "mid") end
+  local inc = noPrice > 0 and (" |cffd17665+? (%d price%s missing)|r"):format(noPrice, noPrice == 1 and "" or "s") or ""
+  local line
+  if #reag == 0 then line = ""
+  elseif miss == 0 then line = S.HEX.good .. "Mats ready|r"
+  elseif noPrice == #reag then line = DIM .. "Materials|r  |cffd17665No price|r"
+  elseif math.abs(all - cost) < 1 and not unknown then line = DIM .. "Materials to buy|r  " .. gold(cost)
+  else line = DIM .. "Materials|r  " .. gold(all) .. inc .. "     " .. DIM .. "To buy|r  " .. (cost > 0 and (gold(cost) .. (unknown and " |cffd17665+?|r" or "")) or "|cffd17665No price|r") end
+  W.cTeachCost:SetText(line)
+  W.cTeachCost.tip = "One application, at today's prices: Materials buys every reagent, To buy only what your bags lack. Materials only: an enchanter's fee isn't included. Vendor-only supplies aren't searched."
+  W.cTeachSearch.fn = #search > 0 and NW.SearchAH and function() NW.SearchAH(search) end or nil
+  W.cTeachSearch:SetShown(miss > 0 and NW.HasAuctionator and NW.HasAuctionator() and #search > 0 or false)
   local p = rkey and NW.PROF_BY_KEY[rkey]
   local req = rr and (rr.orange or rr.yellow)
   W.cDetHead:SetShown(rr ~= nil)
@@ -2757,8 +2813,9 @@ function W.drawRows()
         txt = ownedText(x)
       else
         -- one detail: the price (a recipe's skill is on its sheet)
-        local p = type(x.id) == "number" and NW.Price and NW.Price(x.id)
-        txt = p and NW.Money(p, true) or ""
+        local p, psrc = nil, nil
+        if type(x.id) == "number" and NW.Price then p, psrc = NW.Price(x.id) end
+        txt = p and (psrc == "est" and (DIM .. "~" .. NW.Money(p, true) .. "|r") or NW.Money(p, true)) or ""
         if x.id == "both" then txt = DIM .. "whole zone|r" end
       end
       r.right:SetText(txt)
@@ -3161,6 +3218,7 @@ M.OnChange(later)
 H.OnChange(later)
 if NW.GatherLog then NW.GatherLog.OnChange(later) end
 NW.On("BAG_UPDATE_DELAYED", later)
+NW.RefreshFinder = later -- prices changed (Auctionator scan, item info)
 NW.On("GET_ITEM_INFO_RECEIVED", function() if namesArrived() then later() end end)
 
 function NW.ToggleGuide()

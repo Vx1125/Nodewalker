@@ -981,6 +981,7 @@ function NW.InvalidatePlans()
   priceMemo = {}
   statsMemo = {}
   if NW.RefreshProfessions then NW.RefreshProfessions() end
+  if NW.RefreshFinder then NW.RefreshFinder() end -- new prices reach the Item Finder too
 end
 
 -- Chance one craft gives a skill point at skill s
