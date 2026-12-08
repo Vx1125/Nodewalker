@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.0
 - Fishing: Raw Whimsyfin (Redridge Mountains, School of Whimsyfin pools), community-observed.
 - Fishing: Raw Sagefish (Loch Modan, Silverpine Forest) and Raw Greater Sagefish (Alterac Mountains, Stranglethorn Vale) now have waters, from Classic data; not yet confirmed in Forever.
 - Item Finder: a fish after a hunting item no longer leaves the creature table showing below the window.
