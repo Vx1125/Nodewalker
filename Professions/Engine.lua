@@ -1297,18 +1297,31 @@ function NW.BuildPlan(key, from, to)
     if not kit or kit.sig ~= kitSig(key) then kit = buildKit(key) end
   end
   if kit then cacheKey = cacheKey .. ":kit" .. kit.made end
+  -- a reagent you'd make yourself: a recipe you know, or a trainer's you can pick up on the start or a
+  -- rank-up visit still ahead (Stonescale Oil at 265, taught only in Stonard, is bought instead)
+  local function canMake(r)
+    if isKnown(key, r) then return true end
+    if r.src == "known" then return false end
+    if r.src ~= "trainer" and r.src ~= "rank" then return true end
+    local req = r.orange or r.yellow or 0
+    if not NW.ProfSkill(key) and req <= from then return true end
+    for _, rk in ipairs(NW.RANKS) do
+      if rk.cap >= from and rk.cap < to and req <= rk.cap then return true end
+    end
+    return false
+  end
   -- this profession's "make it yourself" table, even when the plan comes from the cache
   if NW.craftKey ~= key then
     priceMemo = {}
     NW.craftKey = key
     craftOf = {}
-    for _, r in ipairs(recipes) do if r.item and not craftOf[r.item] and not onCooldown(r) and (r.src ~= "known" or isKnown(key, r)) then craftOf[r.item] = r end end
+    for _, r in ipairs(recipes) do if r.item and not craftOf[r.item] and not onCooldown(r) and canMake(r) then craftOf[r.item] = r end end
   end
   if planCache[cacheKey] then return planCache[cacheKey] end
 
   local _, maxSkill = NW.ProfSkill(key)
   craftOf = {}
-  for _, r in ipairs(recipes) do if r.item and not craftOf[r.item] and not onCooldown(r) and (r.src ~= "known" or isKnown(key, r)) then craftOf[r.item] = r end end
+  for _, r in ipairs(recipes) do if r.item and not craftOf[r.item] and not onCooldown(r) and canMake(r) then craftOf[r.item] = r end end
 
   local costOf, unknownOf = {}, {}
   for i, r in ipairs(recipes) do costOf[i], unknownOf[i] = craftCost(r, sell) end
