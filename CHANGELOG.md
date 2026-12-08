@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Item Finder: a recipe scroll shows what its recipe takes (have, each craft, price), with Search missing and Open craft.
+- Item Finder: a recipe scroll shows its recipe's materials as icons (red edge: not in your bags), the cost a craft, Search missing and Open craft.
 - Leveling tips: Enchanting notes disenchanting skill-ups (less often past 20, none past 60); Alchemy says to keep a Philosopher's Stone for transmutes.
 - Fishing + Cooking: the step panel leads with where to go (Fish in Durotar, Fishing 7 ▸ 75) and Show on map; other spots fold away; your skill and the lure share one row (+25 on, or in your bags).
 - Fishing + Cooking: steps read as actions (Catch, Cook, Train Journeyman Fishing with Requires Fishing 50, Buy 3 Mild Spices); the current step is marked in gold; cooking progress sits on the phases where Cooking rises; the cap shows where training is needed.

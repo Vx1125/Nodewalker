@@ -2090,53 +2090,72 @@ end
 -- what's missing, and the crafted item's own page
 W.recipeMats = function(e)
   local rr = e.recipe
-  if rr and rr.reagents and #rr.reagents > 0 then
-    local mats = rr.reagents
-    W.fold:Show()
-    W.cN = #mats
-    W.cOffset = math.max(0, math.min(W.cOffset or 0, #mats - W.cRows))
-    W.fold.text:SetText("Materials  ·  " .. rr.name .. (#mats > W.cRows and ("  ·  %d-%d of %d"):format(W.cOffset + 1, math.min(#mats, W.cOffset + W.cRows), #mats) or ""))
-    W.fold.c1:SetText("Have"); W.fold.c2:SetText("Each craft"); W.fold.c3:SetText(""); W.fold.n:SetText("Price")
-    local missing, all = {}, {}
-    for _, re in ipairs(mats) do
-      local nm = NW.ItemName(re[1])
-      local have = NW.ItemCount and NW.ItemCount(re[1]) or 0
-      if not nm and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, re[1]) end
-      if nm then
-        all[#all + 1] = { nm, re[2] }
-        if have < re[2] then missing[#missing + 1] = { nm, re[2] - have } end
-      end
-    end
-    for i, row in ipairs(W.crows) do
-      local re = i <= W.cRows and mats[i + W.cOffset]
-      row:SetShown(re and true or false)
-      row.npc = re and re[1] or nil
-      if re then
-        local id, n = re[1], re[2]
-        local have = NW.ItemCount and NW.ItemCount(id) or 0
-        row:SetSelected(false)
-        row.name:SetText(NW.ItemName(id) or ("item " .. id))
-        row.lvl:SetText((have >= n and S.HEX.good or S.HEX.text) .. have .. "|r")
-        row.ch:SetText(tostring(n))
-        row.req:SetText("")
+  if not (rr and rr.reagents and #rr.reagents > 0) then return end
+  if not W.matStrip then
+    -- the materials as their icons, as in Professions: count per craft, red edge when short
+    W.matHandler = {
+      tip = function(icon)
+        local id = icon.id
+        GameTooltip:SetOwner(icon, "ANCHOR_RIGHT")
+        if not pcall(GameTooltip.SetItemByID, GameTooltip, id) then GameTooltip:SetText(NW.ItemName(id) or ("item " .. id), 1, 1, 1) end
+        local d = S.dim
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine("Each craft", icon.qty, d[1], d[2], d[3], 1, 1, 1)
+        GameTooltip:AddDoubleLine("In your bags", icon.ctx.have or 0, d[1], d[2], d[3], 1, 1, 1)
         local p = NW.Price(id)
-        row.extra:SetText(p and NW.Money(p, "mid") or (DIM .. "No price|r"))
-        row.onEnter = function(self)
-          GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-          if not pcall(GameTooltip.SetItemByID, GameTooltip, id) then GameTooltip:SetText(NW.ItemName(id) or ("item " .. id), 1, 1, 1) end
-          GameTooltip:AddLine("Click: open it in Item Finder", S.dim[1], S.dim[2], S.dim[3])
-          GameTooltip:Show()
+        if p then GameTooltip:AddDoubleLine("Price", NW.Money(p, "mid"), d[1], d[2], d[3], 1, 1, 1) end
+        if M.Get(id) then GameTooltip:AddDoubleLine("Click", "open it", d[1], d[2], d[3], 1, 1, 1) end
+        GameTooltip:AddDoubleLine("Shift-click", "link in chat", d[1], d[2], d[3], 1, 1, 1)
+        GameTooltip:Show()
+      end,
+      click = function(icon)
+        if IsShiftKeyDown and IsShiftKeyDown() then
+          local link = select(2, NW.ItemInfo(icon.id))
+          if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+          return
         end
-      end
-    end
-    W.onCreature = function(id) W.goTo(id) end
-    local list = #missing > 0 and missing or all
-    action(W.second, #missing > 0 and "Search missing" or "Search materials", function() NW.SearchAH(list) end,
-      nil, nil, NW.SearchAH ~= nil and #list > 0)
-    -- a crafted item: its own page has the full craft (ways to get it, costs)
-    if rr.item and M.Get(rr.item) then action(W.third, "Open craft", function() W.goTo(rr.item) end) end
+        W.goTo(icon.id)
+      end,
+    }
+    W.matCap = UI.Text(right, 11, S.dim)
+    W.matStrip = UI.ReagentStrip(right, W.matHandler, 36)
+    W.matSum = UI.Text(right, 11, S.text)
   end
+  local missing, all, cost, priced, short = {}, {}, 0, true, 0
+  W.matStrip:Begin()
+  for _, re in ipairs(rr.reagents) do
+    local id, n = re[1], re[2]
+    local nm = NW.ItemName(id)
+    local have = NW.ItemCount and NW.ItemCount(id) or 0
+    if not nm and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    if nm then
+      all[#all + 1] = { nm, n }
+      if have < n then missing[#missing + 1] = { nm, n - have } end
+    end
+    if have < n then short = short + 1 end
+    local p = NW.Price(id)
+    if p then cost = cost + p * n else priced = false end
+    local ic = W.matStrip:Add(id, n, have >= n and "ok" or "short")
+    ic.ctx.have = have
+  end
+  local rows = W.matStrip:Finish(math.min(R_W - 180, #rr.reagents * 41))
+  W.matCap:ClearAllPoints()
+  W.matCap:SetPoint("TOPLEFT", W.strip, "BOTTOMLEFT", 0, -(4 + 22 + 10))
+  W.matCap:SetText("Materials  ·  " .. rr.name)
+  W.matStrip:ClearAllPoints()
+  W.matStrip:SetPoint("TOPLEFT", W.matCap, "BOTTOMLEFT", 0, -6)
+  W.matSum:ClearAllPoints()
+  W.matSum:SetPoint("LEFT", W.matStrip, "RIGHT", 8, 0)
+  W.matSum:SetText((short == 0 and (S.HEX.good .. "All in your bags|r") or ("%d missing"):format(short))
+    .. (cost > 0 and (DIM .. "  ·  " .. (priced and "" or "~") .. NW.Money(cost, "mid") .. " a craft|r") or ""))
+  W.matCap:Show() W.matStrip:Show() W.matSum:Show()
+  local list = #missing > 0 and missing or all
+  action(W.second, short > 0 and "Search missing" or "Search materials", function() NW.SearchAH(list) end,
+    nil, nil, NW.SearchAH ~= nil and #list > 0)
+  -- a crafted item: its own page has the full craft (ways to get it, costs)
+  if rr.item and M.Get(rr.item) then action(W.third, "Open craft", function() W.goTo(rr.item) end) end
 end
+
 
 -- an item's name, or "item <id>" while the game hasn't sent it (asked for once;
 -- the Finder refreshes when it arrives)
@@ -2479,6 +2498,7 @@ local function resetViews()
   for _, b in ipairs({ W.main, W.second, W.third }) do b:Hide(); b.tipTitle, b.tipBody = nil, nil end
   W.mapBtn:Hide()
   W.huntCollapsed, W.cRows = false, 3
+  if W.matStrip then W.matStrip:Hide() W.matCap:Hide() W.matSum:Hide() end
   W.mainClick, W.secondClick, W.thirdClick = nil, nil, nil
   W.note:SetText("")
   W.caption:SetText("")
@@ -2828,6 +2848,7 @@ refresh = function()
     for _, f in ipairs(leftSide) do f:Hide() end
     for _, f in ipairs(head) do f:Hide() end
     for _, f in ipairs({ tbl, W.ah, W.back, W.goalBar, W.req, W.strip, W.fold, W.mapBtn }) do f:Hide() end
+    if W.matStrip then W.matStrip:Hide() W.matCap:Hide() W.matSum:Hide() end
     for _, r in ipairs(W.crows) do r:Hide() end
     for _, k in ipairs(SRC_ORDER) do W.srcBtns[k]:Hide() end
   else
