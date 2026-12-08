@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Saved lists: each item shows live progress, e.g. Briarthorn 2 / 14 ready to send (your mailable bag stock against what the alt still needs), and a check with Ready to send when it's all there. It follows your bags as you loot, spend, trade or mail. Your own list shows what you own against what it needs.
 - Item Finder: less on the sheet. No generic subtitle; prices with silver (~1g 38s); a craft you can't make yet reads "Crafting requires Leatherworking 220" under the materials; when you can, Craft replaces Have it crafted. Recipe details start at the skill-up chart; no Used in when nothing uses it.
 - Item Finder: the line under the name says what it is (Plate · Head, Formula · Enchanting 300); prices only on the sheet. Track opens Target and mode; an active target stays in view.
 - Item Finder: Have it crafted reads "~247g + fee" (missing materials, before the crafter's fee) with Search materials; Cheapest only when two complete totals compare; a blocked craft shows "Requires Blacksmithing 300" once instead of a row. Ways keep a readable width.

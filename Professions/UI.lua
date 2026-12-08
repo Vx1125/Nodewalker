@@ -6050,13 +6050,14 @@ function MS.altsBuild()
   f.list:SetPoint("BOTTOMRIGHT")
   f.list:EnableMouseWheel(true)
   f.list.offset, f.list.rows = 0, {}
+  -- Item | progress (ready to send, or in your bags on your own list) | Cost
   f.caps = {}
-  for c, label in ipairs({ "Needed", "In bags", "Remaining", "Cost" }) do
-    local fs = UI.Text(f.list, 10, S.dim, "RIGHT")
-    fs:SetPoint("TOPRIGHT", f.list, "TOPRIGHT", c < 4 and -(MS.CCOL[c + 1] + 1) or -11, -4)
-    fs:SetText(label)
-    f.caps[c] = fs
-  end
+  f.caps[1] = UI.Text(f.list, 10, S.dim, "RIGHT")
+  f.caps[1]:SetPoint("TOPRIGHT", f.list, "TOPRIGHT", -(MS.CCOL[4] + 1), -4)
+  f.caps[1]:SetText("Ready to send")
+  f.caps[2] = UI.Text(f.list, 10, S.dim, "RIGHT")
+  f.caps[2]:SetPoint("TOPRIGHT", f.list, "TOPRIGHT", -11, -4)
+  f.caps[2]:SetText("Cost")
   f.capName = UI.Text(f.list, 10, S.dim)
   f.capName:SetPoint("TOPLEFT", 31, -4)
   f.capName:SetText("Item")
@@ -6146,17 +6147,14 @@ function MS.altsListRow(i)
   row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   row.name = UI.Text(row, 11, S.text)
   row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-  row.name:SetPoint("RIGHT", row, "RIGHT", -MS.CCOL[1] - 8, 0)
+  row.name:SetPoint("RIGHT", row, "RIGHT", -MS.CCOL[4] - 118, 0)
   row.name:SetWordWrap(false)
   row.cost = UI.Text(row, 11, S.text, "RIGHT")
   row.cost:SetPoint("RIGHT", -6, 0)
-  -- Needed | Here | Remaining, right-aligned before Cost
+  -- live progress: "2 / 14", or a check and "Ready to send"
   row.cols = {}
-  for c = 1, 3 do
-    local fs = UI.Text(row, 11, S.text, "RIGHT")
-    fs:SetPoint("RIGHT", row, "RIGHT", -MS.CCOL[c + 1], 0)
-    row.cols[c] = fs
-  end
+  row.cols[1] = UI.Text(row, 11, S.text, "RIGHT")
+  row.cols[1]:SetPoint("RIGHT", row, "RIGHT", -MS.CCOL[4], 0)
   row:SetScript("OnEnter", shopRows[1]:GetScript("OnEnter"))
   row:SetScript("OnLeave", shopRows[1]:GetScript("OnLeave"))
   row:SetScript("OnClick", shopRows[1]:GetScript("OnClick"))
@@ -6213,7 +6211,7 @@ function MS.paintCharRow(row, e)
   MS.paintShopRow(row, e)
   local c = row.cols
   if e.header or not e.alt then
-    for i = 1, 3 do c[i]:SetText("") end
+    c[1]:SetText("")
     return
   end
   local nm, okn
@@ -6221,11 +6219,21 @@ function MS.paintCharRow(row, e)
   if not e.recipe and not okn and e.it and e.it.n then nm = e.it.n end
   row.name:SetText((e.recipe and "|cffff8040" or "|cffe0dbd0") .. nm .. "|r")
   local p = e.alt
-  c[1]:SetText(e.need > 0 and ("|cffd6b266%d|r"):format(e.need) or "|cff94ba780|r")
-  if p.me then c[2]:SetText("|cff938c80-|r")
-  elseif e.here > 0 then c[2]:SetText(e.sendable and ("|cff94ba78%d|r"):format(e.here) or ("|cff938c80%d|r"):format(e.here))
-  else c[2]:SetText("|cff938c800|r") end
-  c[3]:SetText(e.remain > 0 and ("|cffe0dbd0%d|r"):format(e.remain) or "|cff94ba780|r")
+  local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12:0:0|t "
+  if e.recipe then
+    c[1]:SetText(e.need > 0 and "|cff938c80to get|r" or (CHECK .. "|cff94ba78Known|r"))
+  elseif p.me then
+    -- your own list: what you own against what it needs (no sending)
+    local have = math.min(e.have or 0, e.full or 0)
+    c[1]:SetText(have >= (e.full or 0) and (CHECK .. "|cff94ba78In bags|r") or ("|cffe0dbd0%d|r |cff938c80/ %d|r"):format(have, e.full or 0))
+  elseif e.need == 0 then
+    c[1]:SetText(CHECK .. "|cff94ba78Covered|r")
+  else
+    -- ready to send: your eligible bag stock, capped at what it still needs
+    local ready = e.sendable and math.min(e.here, e.need) or 0
+    c[1]:SetText(ready >= e.need and (CHECK .. "|cff94ba78Ready to send|r")
+      or ("%s%d|r |cff938c80/ %d|r"):format(ready > 0 and "|cff94ba78" or "|cffe0dbd0", ready, e.need))
+  end
   row.cost:SetText(e.remain == 0 and "|cff94ba78-|r" or (e.cost and NW.Money(e.cost, "mid") .. (e.src == "vendor" and " |cff938c80v|r" or "")) or "|cff938c80no price|r")
 end
 -- what you can send this character now: bag items it still needs (bank items need a bank trip first)
@@ -6542,6 +6550,8 @@ function MS.altTip(e)
   if p.me then
     GameTooltip:AddDoubleLine("In your bags and bank now", e.have, d[1], d[2], d[3], 1, 1, 1)
   else
+    local ready = e.sendable and math.min(e.here, e.need) or 0
+    if e.need > 0 then GameTooltip:AddDoubleLine("Ready to send", ("%d / %d"):format(ready, e.need), d[1], d[2], d[3], 0.58, 0.73, 0.47) end
     GameTooltip:AddDoubleLine("The plan needs", e.full, d[1], d[2], d[3], 1, 1, 1)
     GameTooltip:AddDoubleLine(p.name .. " had (cached, " .. (MS.updated(p.s.t):lower():gsub("^updated ", "")) .. ")", e.have, d[1], d[2], d[3], 1, 1, 1)
     if (e.mailed or 0) > 0 then GameTooltip:AddDoubleLine("You mailed since", e.mailed, d[1], d[2], d[3], 0.58, 0.73, 0.47) end
@@ -6568,6 +6578,12 @@ NW.On("MAIL_SHOW", function()
   if MS.altsOn then refresh() end
 end)
 NW.On("MAIL_CLOSED", function() if MS.altsOn then MS.altStatus = nil refresh() end end)
+-- your bags change (loot, crafting, trade, mail, moving to the bank): the open list follows
+NW.On("BAG_UPDATE_DELAYED", function()
+  if not MS.altsOn or MS.altsQueued then return end
+  MS.altsQueued = true
+  C_Timer.After(0.3, function() MS.altsQueued = false if MS.altsOn then refresh() end end)
+end)
 if type(SendMail) == "function" then
   hooksecurefunc("SendMail", function(to)
     MS.mailOut = nil
