@@ -405,7 +405,7 @@ W.midHead:SetPoint("TOPLEFT", 24, -68)
 W.midHead:SetText("Item")
 W.midCap = UI.Text(page, 10, S.dim, "RIGHT")
 W.midCap:SetPoint("TOPRIGHT", page, "TOPLEFT", 16 + L_W - 8, -68)
-W.midCap:SetText("Skill  ·  Price")
+W.midCap:SetText("Price")
 local mid = UI.Box(page, L_W, 5 * LROW_H + 4)
 mid:SetPoint("TOPLEFT", 16, -82)
 mid:EnableMouseWheel(true)
@@ -1116,9 +1116,10 @@ end
 local craft = CreateFrame("Frame", nil, right)
 craft:SetPoint("TOPLEFT", 0, WS_Y)
 craft:SetSize(R_W, 384)
-local CL_W = 400
-local CR_X = CL_W + 14
-local CR_W = R_W - CR_X
+-- one column, the item sheet: ways to get it (materials under the row they belong to), then details
+local CL_W = R_W
+local CR_X = 0
+local CR_W = R_W
 -- Left: the ways to get it (each with its price and its action), then the materials (folded)
 W.cWaysHead = heading(craft, "", CL_W)
 W.cWaysHead:SetPoint("TOPLEFT")
@@ -1159,32 +1160,46 @@ for i = 1, WAYS do
 end
 -- Materials: one line with the reagent icons and what's missing; click for the table
 W.cMatHead = CreateFrame("Button", nil, craft)
-W.cMatHead:SetSize(CL_W, 22)
-W.cMatHead:SetPoint("TOPLEFT", wbox, "BOTTOMLEFT", 0, -10)
-W.cMatHead.sign = UI.Text(W.cMatHead, 12, S.gold)
-W.cMatHead.sign:SetPoint("LEFT", 0, 0)
-W.cMatHead.text = UI.Text(W.cMatHead, 12, S.gold)
-W.cMatHead.text:SetPoint("LEFT", 16, 0)
+W.cMatHead:SetSize(CL_W, 34)
+W.cMatHead.text = UI.Text(W.cMatHead, 11, S.dim)
+W.cMatHead.text:SetPoint("LEFT", 26, 0)
+W.cMatHead.sign = UI.Text(W.cMatHead, 11, S.gold, "RIGHT")
+W.cMatHead.sign:SetPoint("RIGHT", -8, 0)
 W.cMatHead.sum = UI.Text(W.cMatHead, 11, S.text, "RIGHT")
-W.cMatHead.sum:SetPoint("RIGHT", 0, 0)
-W.cMatHead.icons = {}
-for k = 1, 6 do
-  local t = W.cMatHead:CreateTexture(nil, "ARTWORK")
-  t:SetSize(16, 16)
-  t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  W.cMatHead.icons[k] = t
-end
-W.cMatHead:SetScript("OnClick", function() W.matsOpen = not W.matsOpen refresh() end)
+W.cMatHead.sum:SetPoint("RIGHT", W.cMatHead.sign, "LEFT", -12, 0)
+-- the reagents as their icons: count for what you're making, red edge when you're short; click one to open it
+W.cPrevHandler = {
+  tip = function(icon)
+    local id = icon.id
+    GameTooltip:SetOwner(icon, "ANCHOR_RIGHT")
+    if not pcall(GameTooltip.SetItemByID, GameTooltip, id) then GameTooltip:SetText(NW.ItemName(id) or ("item " .. id), 1, 1, 1) end
+    local d = S.dim
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddDoubleLine("Need", icon.qty, d[1], d[2], d[3], 1, 1, 1)
+    GameTooltip:AddDoubleLine("In your bags", icon.ctx.have or 0, d[1], d[2], d[3], 1, 1, 1)
+    if M.Get(id) then GameTooltip:AddDoubleLine("Click", "open it", d[1], d[2], d[3], 1, 1, 1) end
+    GameTooltip:Show()
+  end,
+  click = function(icon)
+    if IsShiftKeyDown and IsShiftKeyDown() then
+      local link = select(2, NW.ItemInfo(icon.id))
+      if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+      return
+    end
+    if M.Get(icon.id) and W.goTo then W.goTo(icon.id, icon.ctx.missing) end
+  end,
+}
+W.cPrev = UI.ReagentStrip(W.cMatHead, W.cPrevHandler, 26)
+W.cMatHead:SetScript("OnClick", function() W.matsOpen = not W.matsOpen if W.matsOpen then W.detOpen = false end refresh() end)
 local MATCOL = { { "Need", CL_W - 158 }, { "Have", CL_W - 114 }, { "Missing", CL_W - 62 } }
+local cbox = UI.Box(craft, CL_W, 4 * 22 + 4)
 W.cMatCaps = {}
 for _, c in ipairs(MATCOL) do
   local t = UI.Text(craft, 10, S.dim, "RIGHT")
-  t:SetPoint("TOPRIGHT", W.cMatHead, "BOTTOMLEFT", c[2], -4)
+  t:SetPoint("BOTTOMRIGHT", cbox, "TOPLEFT", c[2], 3)
   t:SetText(c[1])
   W.cMatCaps[#W.cMatCaps + 1] = t
 end
-local cbox = UI.Box(craft, CL_W, 4 * 22 + 4)
-cbox:SetPoint("TOPLEFT", W.cMatHead, "BOTTOMLEFT", 0, -18)
 W.cbox = cbox
 W.cMats = {}
 for i = 1, 4 do
@@ -1235,11 +1250,17 @@ W.cDetHead.sign:SetPoint("LEFT", 0, 0)
 W.cDetHead.text = UI.Text(W.cDetHead, 12, S.gold)
 W.cDetHead.text:SetPoint("LEFT", 16, 0)
 W.cDetHead.text:SetText("Recipe details")
-W.cDetHead:SetScript("OnClick", function() W.detOpen = not W.detOpen refresh() end)
+W.cDetHead:SetScript("OnClick", function()
+  -- (a recipe's Teaches heading opens its materials' list)
+  if W.teachMode then W.matsOpen = not W.matsOpen
+  else W.detOpen = not W.detOpen if W.detOpen then W.matsOpen = false end end
+  refresh()
+end)
+-- the summary on the heading's line
 W.cDetSum = UI.Text(craft, 11, S.dim)
-W.cDetSum:SetPoint("TOPLEFT", W.cDetHead, "BOTTOMLEFT", 16, -2)
-W.cDetSum:SetWidth(CR_W - 16)
-W.cDetSum:SetSpacing(3)
+W.cDetSum:SetPoint("LEFT", W.cDetHead.text, "RIGHT", 12, 0)
+W.cDetSum:SetWidth(CR_W - 160)
+W.cDetSum:SetWordWrap(false)
 local det = CreateFrame("Frame", nil, craft)
 det:SetPoint("TOPLEFT", CR_X, -26)
 det:SetSize(CR_W, 356)
@@ -1298,6 +1319,51 @@ end
 W.cUsedMore = UI.Text(det, 10, S.dim)
 W.cUsedMore:SetPoint("TOPLEFT", ubox, "BOTTOMLEFT", 0, -4)
 W.cUsedMore:SetWidth(CR_W)
+-- Lay the sheet out top to bottom: the ways (n rows), the materials under the row that uses them
+-- (owner), or under a Teaches heading (teaches), then the details heading and, open, the details.
+-- Everything snug: boxes fit their rows. Returns the height used.
+W.sheetFlow = function(n, owner, reagN, teaches)
+  local SHEET_H = 384
+  local y = 22 + 2
+  local function mats()
+    W.cMatHead:ClearAllPoints()
+    W.cMatHead:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, -y)
+    y = y + 34
+    if W.matsOpen and reagN > 0 then
+      y = y + 16
+      cbox:ClearAllPoints()
+      cbox:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, -y)
+      cbox:SetHeight(math.min(4, reagN) * 22 + 4)
+      y = y + math.min(4, reagN) * 22 + 4 + 4
+    end
+  end
+  for i, wr in ipairs(W.cWays) do
+    if i <= n then
+      wr:ClearAllPoints()
+      wr:SetPoint("TOPLEFT", craft, "TOPLEFT", 1, -y)
+      y = y + WAY_H
+      if i == owner and reagN > 0 then mats() end
+    end
+  end
+  wbox:SetHeight(y - 22 + 2)
+  y = y + 10
+  W.cDetHead:ClearAllPoints()
+  W.cDetHead:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, -y)
+  y = y + 24
+  if teaches and reagN > 0 then mats() end
+  if not teaches and W.detOpen and W.cDetHead:IsShown() then
+    det:ClearAllPoints()
+    det:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, -y)
+    -- as many Used in rows as fit; the rest are counted under them
+    local rows = math.max(2, math.min(#W.cUsed, math.floor((SHEET_H - y - 102 - 18) / 20)))
+    ubox:SetHeight(rows * 20 + 4)
+    for k, ur in ipairs(W.cUsed) do if k > rows then ur:Hide() end end
+    W.usedRows = rows
+    y = y + 102 + rows * 20 + 22
+  end
+  W.sheetH = y
+  return y
+end
 
 ------------------------------------------------------------------------
 -- Action row
@@ -2098,6 +2164,51 @@ local function craftName(id)
 end
 local function namesArrived() local p = namesPending namesPending = false return p end
 
+-- The materials line: reagent icons (count for what you're making, red edge when short), what's
+-- missing and its cost, and the list's toggle; open, the table with need, have and missing.
+W.fillMats = function(reag, crafts, cost, unknown, label)
+  local mh = W.cMatHead
+  mh:SetShown(#reag > 0)
+  local open = W.matsOpen and #reag > 0
+  W.cPrev:Begin()
+  local miss = 0
+  for _, re in ipairs(reag) do
+    local need = re[2] * crafts
+    local have = NW.ItemCount(re[1]) or 0
+    local m = math.max(0, need - have)
+    if m > 0 then miss = miss + 1 end
+    local ic = W.cPrev:Add(re[1], need, m > 0 and "short" or "ok")
+    ic.ctx.have, ic.ctx.missing = have, m > 0 and m or nil
+  end
+  local n = W.cPrev:Finish(math.min(#reag, 6) * 31)
+  W.cPrev:ClearAllPoints()
+  W.cPrev:SetPoint("LEFT", mh, "LEFT", 26, 0)
+  mh.text:ClearAllPoints()
+  mh.text:SetPoint("LEFT", W.cPrev, "RIGHT", 8, 0)
+  mh.text:SetText(label or "")
+  mh.sign:SetText(open and "Hide list" or "List")
+  mh.sum:SetText(miss == 0 and (S.HEX.good .. "All in your bags|r")
+    or ("%d missing  ·  %s"):format(miss, cost and cost > 0 and ("~" .. NW.Money(cost, true) .. (unknown and " |cffd17665+?|r" or "")) or "|cffd17665No price|r"))
+  for _, t in ipairs(W.cMatCaps) do t:SetShown(open) end
+  W.cbox:SetShown(open)
+  for i, mr in ipairs(W.cMats) do
+    local re = reag[i]
+    mr:SetShown(re ~= nil)
+    if re then
+      local need = re[2] * crafts
+      local have = NW.ItemCount(re[1]) or 0
+      local m = math.max(0, need - have)
+      mr.id, mr.missing = re[1], m > 0 and m or nil
+      mr.icon:SetTexture(NW.ItemIcon(re[1]))
+      mr.name:SetText(craftName(re[1]))
+      mr.cells[1]:SetText(need)
+      mr.cells[2]:SetText(have)
+      mr.cells[3]:SetText(m > 0 and ("|cffd17665" .. m .. "|r") or "|cff94ba780|r")
+      mr.find:SetShown(M.Get(re[1]) ~= nil)
+    end
+  end
+end
+
 -- Crafting: the ways to get it first (buy it, craft it, have it crafted, vendor, farm), each
 -- with its price and action; the materials folded under them; the recipe's details folded
 -- beside them. Cheapest only among complete prices you can use.
@@ -2152,11 +2263,13 @@ local function viewCraft(e)
   -- craft it yourself
   if r then
     local can = skill and req and skill >= req
-    local w = { "Craft", nil, price = can and (buyUnknown and false or buyCost) or nil, usable = can }
+    local cprice = nil
+    if can then if buyUnknown then cprice = false else cprice = buyCost end end
+    local w = { "Craft", nil, price = cprice, usable = can }
     if not skill then
-      w[2], w.off = pname .. " not learned", true
+      w[2], w.off = ("Requires %s %s"):format(pname, req or ""), true
     elseif req and skill < req then
-      w[2], w.off = ("Needs %s %d  ·  you have %d"):format(pname, req, skill), true
+      w[2], w.off = ("Requires %s %d  ·  you have %d"):format(pname, req, skill), true
     else
       w[2] = #missingList == 0 and "You have the reagents" or "Buy or gather the missing reagents"
       w.text, w.fn = "Open " .. pname, function() if NW.OpenProfession then NW.OpenProfession(key) end end
@@ -2166,7 +2279,7 @@ local function viewCraft(e)
     -- have someone craft it: you bring the reagents
     -- (the reagents' cost only: a crafter's fee isn't known, so it's never ranked)
     ways[#ways + 1] = { "Have it crafted", #missingList == 0 and "Hand over your reagents  ·  plus the crafter's fee" or "Reagents to buy  ·  plus the crafter's fee",
-      price = buyUnknown and false or buyCost, partial = buyUnknown, label = #missingList == 0 and (S.HEX.good .. "In your bags|r") or nil,
+      price = (not buyUnknown) and buyCost or false, partial = buyUnknown, label = #missingList == 0 and (S.HEX.good .. "In your bags|r") or nil,
       text = #missingList > 0 and hasAH and "Search missing" or nil, fn = #missingList > 0 and hasAH and searchMissing or nil,
       tip = "A crafter makes it from your reagents. Their tip isn't included." }
   end
@@ -2215,51 +2328,28 @@ local function viewCraft(e)
       wr.tip = w.tip
     end
   end
-  -- materials, folded: the icons and what's missing on one line; the table when open
-  local mh = W.cMatHead
-  mh:SetShown(r ~= nil)
-  local open = W.matsOpen and r ~= nil
-  mh.sign:SetText(open and "–" or "+")
-  mh.text:SetText(r and (want > 0 and ("Materials for %d"):format(n) or "Materials") or "")
-  local x = 16 + (mh.text:GetStringWidth() or 60) + 10
-  for k, t in ipairs(mh.icons) do
-    local re = r and r.reagents[k]
-    t:SetShown(re ~= nil and not open)
-    if re then
-      t:SetTexture(NW.ItemIcon(re[1]))
-      t:ClearAllPoints()
-      t:SetPoint("LEFT", mh, "LEFT", x, 0)
-      x = x + 20
-    end
+  -- materials: under the row that uses them (Craft when you can make it, else Have it crafted)
+  local owner
+  for i, w in ipairs(ways) do
+    if (w[1] == "Craft" and w.usable) or (not owner and w[1] == "Have it crafted") then owner = i end
   end
-  mh.sum:SetText(#missingList == 0 and (S.HEX.good .. "all in your bags|r") or (("%d missing  ·  ~%s"):format(#missingList, money(buyCost, buyUnknown))))
-  for _, t in ipairs(W.cMatCaps) do t:SetShown(open) end
-  W.cbox:SetShown(open)
-  for i, mr in ipairs(W.cMats) do
-    local re = r and r.reagents[i]
-    mr:SetShown(re ~= nil)
-    if re then
-      local need = re[2] * crafts
-      local have = NW.ItemCount(re[1])
-      local miss = math.max(0, need - have)
-      mr.id, mr.missing = re[1], miss > 0 and miss or nil
-      mr.icon:SetTexture(NW.ItemIcon(re[1]))
-      mr.name:SetText(craftName(re[1]))
-      mr.cells[1]:SetText(need)
-      mr.cells[2]:SetText(have)
-      mr.cells[3]:SetText(miss > 0 and ("|cffd17665" .. miss .. "|r") or "|cff94ba780|r")
-      mr.find:SetShown(M.Get(re[1]) ~= nil)
-    end
-  end
-  -- details, folded: the recipe, its colours and what it's used in
+  W.fillMats(r and r.reagents or {}, crafts, buyCost, buyUnknown, r and (want > 0 and ("for %d"):format(n) or "") or "")
+  -- details: the recipe, its colours and what it's used in
   local dopen = W.detOpen and r ~= nil
   W.cDetHead:SetShown(r ~= nil)
   W.cDetHead.sign:SetText(dopen and "–" or "+")
+  W.cDetHead.text:SetText("Recipe details")
+  W.teachMode = false
   W.cDet:SetShown(dopen)
-  W.cDetSum:SetShown(r ~= nil and not dopen)
+  W.cDetSum:SetShown(r ~= nil)
+  W.cDetSum:ClearAllPoints()
+  W.cDetSum:SetPoint("LEFT", W.cDetHead.text, "RIGHT", 12, 0)
+  W.cDetSum:SetJustifyH("LEFT")
+  W.cDetSum:SetWidth(CR_W - 160)
+  W.sheetFlow(#ways, owner, r and #r.reagents or 0, false)
   if not r then return end
   local used = M.UsedBy and M.UsedBy(e.id) or {}
-  W.cDetSum:SetText(("%s %s  ·  skill-ups to %d\nUsed in %d recipe%s"):format(pname, req or "?", r.grey or r.green or req or 0, #used, #used == 1 and "" or "s"))
+  W.cDetSum:SetText(("%s %s  ·  skill-ups to %d  ·  used in %d"):format(pname, req or "?", r.grey or r.green or req or 0, #used))
   if not dopen then return end
   W.cIcon:SetTexture(NW.ItemIcon(e.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
   W.cName:SetText(r.name)
@@ -2303,16 +2393,17 @@ local function viewCraft(e)
     return (a.r.orange or a.r.yellow or 0) < (b.r.orange or b.r.yellow or 0)
   end)
   W.cUsedHead.text:SetText(("Used in %d"):format(#list))
+  local fit = W.usedRows or #W.cUsed
   for i, ur in ipairs(W.cUsed) do
-    local u = list[i]
-    ur:SetShown(u ~= nil)
+    local u = i <= fit and list[i]
+    ur:SetShown(u and true or false)
     if u then
       UI.FitText(ur.name, u.r.name, 11, 9)
       ur.n:SetText(u.n)
       ur.req:SetText((SKILL_HEX[u.col] or S.HEX.dim) .. (u.r.orange or u.r.yellow or "?") .. "|r")
     end
   end
-  W.cUsedMore:SetText(#list > #W.cUsed and (("%d more  ·  colours: skill-ups at your skill"):format(#list - #W.cUsed)) or "Colours: skill-ups at your skill")
+  W.cUsedMore:SetText(#list > fit and (("%d more  ·  colours: skill-ups at your skill"):format(#list - fit)) or "Colours: skill-ups at your skill")
 end
 
 -- A recipe, pattern or formula: the same "Ways to get it" rows (drop, vendor, auction), each
@@ -2413,61 +2504,31 @@ W.viewRecipe = function(e)
       wr.tip = w.tip
     end
   end
-  -- what it teaches: the recipe's materials (icons folded, the table open)
-  local mh = W.cMatHead
+  -- what it teaches: the recipe, then its materials under it (separate from getting the formula)
+  W.teachMode = true
   local reag = rr and rr.reagents or {}
-  mh:SetShown(#reag > 0)
-  local open = W.matsOpen and #reag > 0
-  mh.sign:SetText(open and "–" or "+")
-  mh.text:SetText(rr and ("Teaches  ·  Materials") or "")
-  local x = 16 + (mh.text:GetStringWidth() or 60) + 10
   local miss, cost, unknown = 0, 0, false
-  for k, t in ipairs(mh.icons) do
-    local re = reag[k]
-    t:SetShown(re ~= nil and not open)
-    if re then
-      t:SetTexture(NW.ItemIcon(re[1]))
-      t:ClearAllPoints()
-      t:SetPoint("LEFT", mh, "LEFT", x, 0)
-      x = x + 20
-    end
-  end
   for _, re in ipairs(reag) do
     local m = math.max(0, re[2] - (NW.ItemCount(re[1]) or 0))
     if m > 0 then
-      miss = miss + 1
       local pr, src = NW.Price(re[1])
       if pr and src ~= "est" then cost = cost + pr * m else unknown = true end
     end
   end
-  mh.sum:SetText(miss == 0 and (S.HEX.good .. "all in your bags|r") or ("%d missing  ·  %s"):format(miss, cost > 0 and ("~" .. NW.Money(cost, true) .. (unknown and " |cffd17665+?|r" or "")) or NOPRICE))
-  for _, t in ipairs(W.cMatCaps) do t:SetShown(open) end
-  W.cbox:SetShown(open)
-  for i, mr in ipairs(W.cMats) do
-    local re = reag[i]
-    mr:SetShown(re ~= nil)
-    if re then
-      local have = NW.ItemCount(re[1]) or 0
-      local m = math.max(0, re[2] - have)
-      mr.id, mr.missing = re[1], m > 0 and m or nil
-      mr.icon:SetTexture(NW.ItemIcon(re[1]))
-      mr.name:SetText(craftName(re[1]))
-      mr.cells[1]:SetText(re[2])
-      mr.cells[2]:SetText(have)
-      mr.cells[3]:SetText(m > 0 and ("|cffd17665" .. m .. "|r") or "|cff94ba780|r")
-      mr.find:SetShown(M.Get(re[1]) ~= nil)
-    end
-  end
-  -- the recipe it teaches, on the right: name, profession and skill; the crafted item's page
-  W.cDetHead:Show()
-  W.cDetHead.sign:SetText("")
-  W.cDetHead.text:SetText("Teaches")
-  W.cDet:Hide()
-  W.cDetSum:Show()
+  W.fillMats(reag, 1, cost, unknown, "")
   local p = rkey and NW.PROF_BY_KEY[rkey]
   local req = rr and (rr.orange or rr.yellow)
-  W.cDetSum:SetText(rr and ("%s\n%s %s  ·  skill-ups to %d"):format(rr.name, p and p.name or "", req or "?", rr.grey or rr.green or req or 0) or "")
-  -- the crafted item has its own page (ways to get it, its costs)
+  W.cDetHead:SetShown(rr ~= nil)
+  W.cDetHead.sign:SetText("")
+  W.cDetHead.text:SetText(rr and ("Teaches  " .. rr.name) or "")
+  W.cDet:Hide()
+  W.cDetSum:SetShown(rr ~= nil)
+  W.cDetSum:ClearAllPoints()
+  W.cDetSum:SetPoint("RIGHT", W.cDetHead, "RIGHT", -8, 0)
+  W.cDetSum:SetJustifyH("RIGHT")
+  W.cDetSum:SetWidth(180)
+  W.cDetSum:SetText(rr and ("%s %s  ·  skill-ups to %d"):format(p and p.name or "", req or "?", rr.grey or rr.green or req or 0) or "")
+  W.sheetFlow(#ways, nil, #reag, true)
   local item = rr and rr.item and M.Get(rr.item) and rr.item or nil
   if item then action(W.second, "Open " .. craftName(item), function() W.goTo(item) end) end
 end
@@ -2558,9 +2619,9 @@ W.eligibility = function(e, src)
     local need = r.orange or r.yellow
     local known = NW.charDB and NW.charDB.known and NW.charDB.known[key] and NW.charDB.known[key][r.name]
     if known then return DIMC .. "Known|r" end
-    if not skill then return BAD .. prof(key) .. " not learned|r" .. (need and need > 0 and (DIMC .. ("  ·  needs %d|r"):format(need)) or "") end
-    if need and skill < need then return BAD .. ("Needs %s %d"):format(prof(key), need) .. "|r" .. DIMC .. ("  ·  you have %d|r"):format(skill) end
-    return DIMC .. ("%s %d|r"):format(prof(key), skill)
+    if not skill then return BAD .. ("Requires %s %s"):format(prof(key), need and need > 0 and need or "") .. "|r" .. DIMC .. "  ·  not learned|r" end
+    if need and skill < need then return BAD .. ("Requires %s %d"):format(prof(key), need) .. "|r" .. DIMC .. ("  ·  you have %d|r"):format(skill) end
+    return DIMC .. ("Requires %s %d  ·  you have %d|r"):format(prof(key), need or 0, skill)
   elseif src == "craft" then
     -- (the Craft row under Ways to get says what crafting it needs)
     if true then return nil end
@@ -2649,9 +2710,9 @@ function W.drawRows()
       if g then
         txt = ownedText(x)
       else
-        local sk = skillOf(x)
+        -- one detail: the price (a recipe's skill is on its sheet)
         local p = type(x.id) == "number" and NW.Price and NW.Price(x.id)
-        txt = (sk and tostring(sk) or "") .. ((sk and p) and "  ·  " or "") .. (p and NW.Money(p, true) or "")
+        txt = p and NW.Money(p, true) or ""
         if x.id == "both" then txt = DIM .. "whole zone|r" end
       end
       r.right:SetText(txt)
@@ -2780,7 +2841,7 @@ refresh = function()
     end
   end
   mid:SetHeight(shownN * LROW_H + 4)
-  W.midCap:SetText(sel.cat == "tracked" and searchText == "" and "Target" or "Skill  ·  Price")
+  W.midCap:SetText(sel.cat == "tracked" and searchText == "" and "Target" or "Price")
   W.listCache, W.listSel = list, e
   W.drawRows()
   -- right
@@ -2811,7 +2872,7 @@ refresh = function()
   if p then subParts[#subParts + 1] = (psrc == "vendor" and "Vendor " or "~") .. NW.Money(p, "mid") end
   W.sub:SetText(table.concat(subParts, "  ·  "))
   local isItem = type(e.id) == "number"
-  W.ah:SetShown(isItem and NW.HasAuctionator ~= nil and NW.HasAuctionator())
+  W.ah:SetShown(isItem and NW.HasAuctionator ~= nil and NW.HasAuctionator() and e.cat ~= "recipe" and sel.src ~= "craft")
   W.back:ClearAllPoints()
   if W.ah:IsShown() then W.back:SetPoint("RIGHT", W.ah, "LEFT", -4, 0) else W.back:SetPoint("TOPRIGHT", 0, -8) end
   -- back: to the material you came from (an ingredient's Find), else the profession
@@ -2887,17 +2948,20 @@ refresh = function()
     b:Show()
   end
   -- a recipe has one layout (its ways to get it): no source tabs
-  if e.cat == "recipe" then for _, k in ipairs(srcs) do W.srcBtns[k]:Hide() end x = 0 end
+  if e.cat == "recipe" or #srcs == 1 then for _, k in ipairs(srcs) do W.srcBtns[k]:Hide() end x = 0 end
   local reqText, reqTip = W.eligibility(e, sel.src)
   W.req:ClearAllPoints()
   W.req:SetPoint("TOPRIGHT", right, "TOPRIGHT", 0, srcY)
   W.req:SetWidth(math.max(60, R_W - x - 8))
   W.req.text:SetWidth(math.max(60, R_W - x - 8))
+  -- no tabs: the requirement starts the line, under the name
+  W.req.text:SetJustifyH(x == 0 and "LEFT" or "RIGHT")
   W.req.text:SetText(reqText or "")
   W.req.tipTitle, W.req.tipBody = reqTip and "Requirement" or ((W.req.text.IsTruncated and W.req.text:IsTruncated()) and "Requirement" or nil), reqTip or (W.req.text.IsTruncated and W.req.text:IsTruncated() and reqText or nil)
   W.req:SetShown(reqText ~= nil)
   ws:ClearAllPoints(); ws:SetPoint("TOPLEFT", 0, WS_Y)
-  craft:ClearAllPoints(); craft:SetPoint("TOPLEFT", 0, WS_Y)
+  -- the sheet moves up into an empty tab line
+  craft:ClearAllPoints(); craft:SetPoint("TOPLEFT", 0, (x == 0 and not reqText) and srcY or WS_Y)
   -- the zone list beside the map: as many rows as fit above its checks
   tbl:ClearAllPoints()
   tbl:SetPoint("TOPLEFT", preview, "TOPRIGHT", 10, 0)
@@ -2962,7 +3026,7 @@ refresh = function()
   local btnTop
   if craft:IsShown() then
     W.strip:Hide()
-    btnTop = { craft, -390 }
+    btnTop = { craft, -390, cy = -((W.sheetH or 384) + 6) }
   elseif big then
     btnTop = { preview, "BOTTOMLEFT", 6 }
   else
@@ -2976,7 +3040,7 @@ refresh = function()
   for i, b in ipairs(row) do
     b:ClearAllPoints()
     if i == 1 then
-      if btnTop[2] == -390 then b:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, -390)
+      if btnTop[2] == -390 then b:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, btnTop.cy)
       elseif big then b:SetPoint("TOPLEFT", ws, "TOPLEFT", 0, -((MAP_H + 2) * preview:GetScale()) - 6)
       else b:SetPoint("TOPLEFT", btnTop[1], btnTop[2], 0, -btnTop[3]) end
     else
@@ -2989,7 +3053,7 @@ refresh = function()
   if row[1] then
     W.note:SetPoint("LEFT", row[1], "LEFT", used + 4, 0)
   else
-    if btnTop[2] == -390 then W.note:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, -394)
+    if btnTop[2] == -390 then W.note:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, btnTop.cy - 4)
     else W.note:SetPoint("TOPLEFT", btnTop[1], btnTop[2], 0, -btnTop[3] - 4) end
   end
   W.note:SetWidth(math.max(40, rowW - used - 4))

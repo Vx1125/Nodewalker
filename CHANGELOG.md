@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Item Finder: one item sheet. Ways to get it first, with each item's materials as icons under the row that uses them (List opens names, needs and what's missing); Recipe details and Used in fold below. Requirements read "Requires Blacksmithing 300".
+- Item Finder: no source tabs when there's only one; the list shows one detail per item (its price); the top Search AH gives way to the sheet's own auction row.
 - Item Finder: recipes, patterns and formulas use the Ways to get it layout: drop (creature · place · chance, Classic), vendor and auction house, each with its action; no empty instance maps. Teaches · Materials shows what the recipe needs.
 - Item Finder: Have it crafted shows the reagents to buy, plus the crafter's fee, and is never marked Cheapest.
 - Leveling: when the plan has you make a tool (Runed Copper Rod), the next step says Make Runed Copper Rod with what's missing, and both shopping lists count its materials (shared ones once) instead of the rod.
