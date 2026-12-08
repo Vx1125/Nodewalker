@@ -1868,10 +1868,11 @@ function NW.Money(c, short)
 end
 
 -- Things the plan can't know: tools, rank books, left-out recipes
+-- (disenchanting skill-ups and the Philosopher's Stone: Wowhead's WoW Forever leveling guides, 2026-11-03)
 NW.PROF_TIPS = {
-  alchemy = "Vials: trade supply vendors. Healing Potions are First Aid in Forever; Alchemy keeps the Discolored ones.",
+  alchemy = "Vials: trade supply vendors. Healing Potions are First Aid in Forever; Alchemy keeps the Discolored ones. Keep a Philosopher's Stone (225) for transmutes.",
   blacksmithing = "Blacksmith Hammer: trade supply vendors. Weaponsmith and Armorsmith recipes are left out. From about 260 only bought plans give skill-ups: turn on \"Include purchasable recipes\" under Options.",
-  enchanting = "Make rods as you go: Runed Copper, Silver (130), Golden (175), Truesilver (220). Artisan: Annora, Uldaman.",
+  enchanting = "Disenchanting gives skill-ups too, less often past 20 and none past 60. Make rods as you go: Runed Copper, Silver (130), Golden (175), Truesilver (220). Artisan: Annora, Uldaman.",
   engineering = "Make an Arclight Spanner and buy a Blacksmith Hammer first. Gnomish, Goblin and firework recipes are left out.",
   leatherworking = "Salt: trade supply vendors. Refined Deeprock Salt is a Salt Shaker cooldown. Dragonscale, Elemental and Tribal recipes are left out. From about 250 most skill-ups come from bought patterns.",
   tailoring = "Thread and dyes: trade supply vendors. Mooncloth is on a cooldown, so the plan skips it. From about 250, bought patterns are much cheaper.",
