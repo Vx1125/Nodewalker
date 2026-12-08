@@ -106,6 +106,11 @@ F.FISH = {
   -- Alterac Mountains, the river in Stranglethorn Vale; added in 1.9.0), read 2026-12-07; classic-db
   -- has the Greater Sagefish School pool (gameobject 180684, loot 17519). Not verified in Forever.
   [21153] = { zones = { "Alterac Mountains", "Stranglethorn Vale" }, note = "Lordamere Lake's south shore; Stranglethorn's river (Classic)", src = "classic" },
+  -- Raw Whimsyfin (Forever-only; Savory Whimsyfin Delight, Cooking 85): timesaver.gg's WoW Forever
+  -- page, read 2026-12-07, citing Wowhead's catch log: Redridge Mountains, School of Whimsyfin pools
+  -- in the river south and east of Lake Everstill and the east lake near Stonewatch Keep. Its ~150
+  -- skill is one beta player's report, so no skill is given. Community-observed, not Classic.
+  [251524] = { zones = { "Redridge Mountains" }, note = "School of Whimsyfin pools: river south of Lake Everstill, east lake by Stonewatch Keep", src = "community" },
   [6522] = {}, [13890] = {}, [8959] = {},
 }
 F.ORDER = {}
@@ -675,7 +680,7 @@ F.items, F.offset = {}, 0
 W.rows = {}
 -- fish and dish icons on the rows: the professions' reagent strip, with the
 -- fishing facts in the tooltip and Item Finder on click
-local SRC_NAME = { forever = "Method's WoW Forever guide", guide = "Classic leveling guides", classic = "Classic data (cMaNGOS)", wowhead = "Wowhead (WoW Forever)" }
+local SRC_NAME = { forever = "Method's WoW Forever guide", guide = "Classic leveling guides", classic = "Classic data (cMaNGOS)", wowhead = "Wowhead (WoW Forever)", community = "Community-observed (WoW Forever)" }
 W.fh = {}
 function W.fh.tip(icon)
   local id, c = icon.id, icon.ctx
