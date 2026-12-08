@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Alchemy Leveling: the Discolored Healing Potion line is no longer planned (its trainer needs the quest Wild Eyes first) unless you already know the recipe.
 - Fixed a Lua error when talking to some NPCs (secret GUID).
 - Item Finder: click Price to sort most gold first, again for least first, again for the normal order.
 - Cooldowns: no more ~51d readings after a PC restart; times are kept in server time and a reading longer than the cooldown is ignored.

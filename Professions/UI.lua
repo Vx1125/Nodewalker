@@ -836,7 +836,8 @@ for i = 1, STEP_FRAMES do
     if stp.fee then GameTooltip:AddDoubleLine("Trainer: recipe", NW.Money(stp.fee), S.dim[1], S.dim[2], S.dim[3], 1, 1, 1) end
     if stp.rankFee and stp.rankFee > 0 then GameTooltip:AddDoubleLine("Trainer: " .. stp.rankUp.name, NW.Money(stp.rankFee), S.dim[1], S.dim[2], S.dim[3], 1, 1, 1) end
     local tl = r.src == "trainer" and select(3, NW.TrainerStatus(selected, r, NW.ProfSkill(selected)))
-    local src = r.src == "trainer" and ("Trainer" .. (tl and tl[1] and ("  ·  " .. tl[1].name) or "")) or r.src == "rank" and "Learned with the profession"
+    local src = r.src == "trainer" and ("Trainer" .. (tl and tl[1] and ("  ·  " .. tl[1].name) or "")
+      .. (r.item and NW.QUEST_GATED[r.item] and ("  ·  after " .. NW.QUEST_GATED[r.item]) or "")) or r.src == "rank" and "Learned with the profession"
       or r.src == "known" and "Known" or "Recipe from a vendor or drop"
     GameTooltip:AddDoubleLine("Source", src, S.dim[1], S.dim[2], S.dim[3], 1, 1, 1)
     if stp.needsRecipe then

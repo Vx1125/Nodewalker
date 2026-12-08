@@ -1227,6 +1227,14 @@ function NW.ClearKit(key) NW.RebuildKit(key) end
 
 -- Build the plan from skill `from` to `to`.
 -- Returns { steps = {...}, total, unknown, gaps }
+-- Recipes a trainer only teaches after a quest: never leveling steps, unless already known.
+-- The Discolored Healing Potion line: Apothecary Renferrel teaches nothing until the Horde quest
+-- Wild Eyes (91920, chain from Lost Deathstalkers; outof.games and a Wowhead comment, 2026-12-08).
+NW.QUEST_GATED = {
+  [4596] = "Wild Eyes", [247239] = "Wild Eyes", [247240] = "Wild Eyes", [247241] = "Wild Eyes",
+  [247242] = "Wild Eyes", [241650] = "Wild Eyes",
+}
+
 function NW.BuildPlan(key, from, to)
   local s = NW.db.settings
   -- strategy: nil (cheapest), "crafts" (fewest crafts) or "known" (recipes you know, then the trainer's)
@@ -1271,6 +1279,8 @@ function NW.BuildPlan(key, from, to)
       onceOf[i] = 0
     elseif NW.NotYet(r) then
       onceOf[i] = 1e9 -- can't be learned yet
+    elseif r.item and NW.QUEST_GATED[r.item] then
+      onceOf[i] = 1e9 -- behind a quest: not a guide step
     elseif r.src == "known" then
       onceOf[i] = 1e9 -- a specialization's, or no source in the data: only once you know it
     elseif r.src == "trainer" or r.src == "rank" then
