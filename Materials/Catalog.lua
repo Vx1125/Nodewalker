@@ -183,6 +183,13 @@ function M.Build()
       end
     end
   end
+  -- every other recipe item too (WoW Forever's new ones, Formula: Enchant Boots - Speed): no known
+  -- source yet, but findable by name and priced on the auction house
+  -- (only searches find them: the Recipes list stays the ones with a known source)
+  for id in pairs(recipeOf) do
+    local e = not byID[id] and addRecipe(id)
+    if e then e.searchOnly = true end
+  end
   -- every finished item a recipe makes (Item Finder: buy it, craft it, have it crafted)
   for id, r in pairs(made) do
     if not byID[id] then add(id, "made", r.name).src.craft = true end
@@ -255,7 +262,7 @@ function M.Search(text, cat)
     local e = row.e
     local ok
     if wantID then ok = e.id == wantID
-    elseif text == "" then ok = (not cat or (cat == "all" and e.cat ~= "recipe" and e.cat ~= "made") or e.cat == cat) -- All: materials only
+    elseif text == "" then ok = not e.searchOnly and (not cat or (cat == "all" and e.cat ~= "recipe" and e.cat ~= "made") or e.cat == cat) -- All: materials only
     else ok = row.text:find(text, 1, true) ~= nil end
     if ok then out[#out + 1] = e end
   end
@@ -264,7 +271,7 @@ end
 -- category counts (only categories with materials are shown)
 function M.Counts()
   local c = { all = 0 }
-  for _, e in ipairs(M.Build()) do c[e.cat] = (c[e.cat] or 0) + 1; if e.cat ~= "recipe" and e.cat ~= "made" then c.all = c.all + 1 end end
+  for _, e in ipairs(M.Build()) do if not e.searchOnly then c[e.cat] = (c[e.cat] or 0) + 1 end; if not e.searchOnly and e.cat ~= "recipe" and e.cat ~= "made" then c.all = c.all + 1 end end
   return c
 end
 

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Item Finder: searches find every recipe item, including WoW Forever's new ones with no known source yet (Formula: Enchant Boots - Speed).
 - Leveling: a reagent is only made from a recipe you know or can learn on a visit the plan makes; otherwise it's bought (Stonescale Oil past 250 without the recipe).
 - Leveling: a new trainer recipe that would need its own trip to a trainer (not on a rank-up visit) is avoided unless it saves real money; recipes you know carry you instead.
 - Leveling: a recipe just learned no longer reads "You don't know it yet"; the Next panel says to open the profession to craft it.
