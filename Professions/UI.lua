@@ -746,6 +746,8 @@ for i = 1, STEP_FRAMES do
     local b = self.craft
     -- any recipe you know gets the button; it's dim until your bags can make one
     b:SetShown(can ~= nil or knowsRecipe(key, r))
+    -- the step you're on: the Next panel above already has its Craft
+    if self.hot and MS.next and MS.next:IsShown() then b:Hide() end
     self.mats:SetWidth(MID_W - 116 - (b:IsShown() and 76 or 0))
     b.key, b.r, b.n = key, r, n
     -- what your bags make now, against what the step needs: "Craft 6/8"
