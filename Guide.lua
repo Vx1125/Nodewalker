@@ -1174,7 +1174,7 @@ W.cMatHead:SetSize(CL_W, 34)
 W.cMatHead.text = UI.Text(W.cMatHead, 11, S.dim)
 W.cMatHead.text:SetPoint("LEFT", 26, 0)
 W.cMatHead.sign = UI.Text(W.cMatHead, 11, S.gold, "RIGHT")
-W.cMatHead.sign:SetPoint("RIGHT", -8, 0)
+W.cMatHead.sign:SetPoint("RIGHT", W.cMatHead, "TOPRIGHT", -8, -17) -- on the first icon row
 W.cMatHead.sum = UI.Text(W.cMatHead, 11, S.text, "RIGHT")
 W.cMatHead.sum:SetPoint("RIGHT", W.cMatHead.sign, "LEFT", -12, 0)
 -- the reagents as their icons: count for what you're making, red edge when you're short; click one to open it
@@ -1355,7 +1355,7 @@ W.sheetFlow = function(n, owner, reagN, teaches)
   local function mats()
     W.cMatHead:ClearAllPoints()
     W.cMatHead:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, -y)
-    y = y + 34
+    y = y + (W.matH or 34)
     if W.matsOpen and reagN > 0 then
       local k = math.min(#W.cMats, reagN)
       cbox:ClearAllPoints()
@@ -2239,13 +2239,16 @@ W.fillMats = function(reag, crafts, cost, unknown, label)
     local ic = W.cPrev:Add(re[1], need, m > 0 and "short" or "ok")
     ic.ctx.have, ic.ctx.missing = have, m > 0 and m or nil
   end
-  local n = W.cPrev:Finish(math.min(#reag, 6) * 31)
+  -- up to 8 a row; more wrap and the line grows down (never up into the row above)
+  local n = W.cPrev:Finish(math.min(#reag, 8) * 31)
   W.cPrev:ClearAllPoints()
-  W.cPrev:SetPoint("LEFT", mh, "LEFT", 26, 0)
+  W.cPrev:SetPoint("TOPLEFT", mh, "TOPLEFT", 26, -4)
+  W.matH = open and 34 or (34 + (n - 1) * 31)
+  mh:SetHeight(W.matH)
   -- open: the rows replace the icons
   W.cPrev:SetShown(not open)
   mh.text:ClearAllPoints()
-  mh.text:SetPoint("LEFT", W.cPrev, "RIGHT", 8, 0)
+  mh.text:SetPoint("LEFT", W.cPrev, "TOPRIGHT", 8, -13)
   mh.text:SetText(label or "")
   mh.sign:SetText((open and "–  " or "+  ") .. "Materials")
   mh.sum:SetText(miss == 0 and (S.HEX.good .. "All in your bags|r") or ("%d missing"):format(miss))

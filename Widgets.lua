@@ -932,7 +932,7 @@ do
     -- gathering: the node's colour at your skill, as the game shows it (red: not yet)
     orange = { 1, 0.5, 0.25, 0.9 }, yellow = { 1, 1, 0, 0.8 }, green = { 0.25, 0.75, 0.25, 0.8 }, grey = { 0.5, 0.5, 0.5, 0.8 },
     red = { 0.760, 0.440, 0.390, 0.7 }, capped = { 0.5, 0.5, 0.5, 0.8 } }
-  local COUNT = { ok = { 1, 1, 1, 1 }, made = { 1, 1, 1, 1 }, short = { 1, 0.55, 0.45, 1 },
+  local COUNT = { ok = { 1, 1, 1, 1 }, made = { 1, 1, 1, 1 }, short = { 1, 0.62, 0.54, 1 },
     orange = { 1, 0.62, 0.4, 1 }, yellow = { 1, 1, 0.4, 1 }, green = { 0.5, 0.9, 0.5, 1 }, grey = { 0.75, 0.75, 0.75, 1 }, red = { 1, 0.55, 0.45, 1 }, capped = { 0.6, 0.58, 0.55, 1 } }
   local function iconOnEnter(self)
     local h = self.strip.handler
@@ -955,7 +955,7 @@ do
     b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     -- one craft's count, where the game puts a stack's
     b.count = b:CreateFontString(nil, "OVERLAY")
-    b.count:SetFont(FONT, size >= 24 and 12 or 10, "OUTLINE")
+    b.count:SetFont(FONT, size >= 24 and 12 or 10, size >= 24 and "THICKOUTLINE" or "OUTLINE") -- readable on any icon
     b.count:SetPoint("BOTTOMRIGHT", -1, 2)
     b.count:SetJustifyH("RIGHT")
     local hl = b:CreateTexture(nil, "HIGHLIGHT")

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Item Finder: the materials line fits 8 reagents a row and grows downward, so a long recipe's icons no longer cover the row above. Reagent counts have a heavier outline so they read on any icon.
 - Item Finder: enchant formulas show what one application costs under Teaches (Materials, To buy, or Mats ready; missing prices flagged) with Search missing for the reagents your bags lack. A formula with no auction price shows its rough estimate as one, matching the list's dim ~. New prices refresh the Item Finder.
 - Leveling: at your rank's cap, Train leads (the plan's Train row and the next rank's "now" go quiet: "after training"); the red Craft is only on the step you're on (other rows keep a quiet Craft, greyed when your bags can't make it); the step tab reads "For your next craft" while training comes first; partial stock shows "18 more" (owned / needed on hover).
 - Enchanting: a later rod in your bags covers the earlier ones (a Runed Silver Rod does the copper rod's job), so the plan no longer asks for a copper rod you don't need.
