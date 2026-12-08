@@ -1184,10 +1184,8 @@ W.cPrevHandler = {
     GameTooltip:SetOwner(icon, "ANCHOR_RIGHT")
     if not pcall(GameTooltip.SetItemByID, GameTooltip, id) then GameTooltip:SetText(NW.ItemName(id) or ("item " .. id), 1, 1, 1) end
     local d = S.dim
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddDoubleLine("Need", icon.qty, d[1], d[2], d[3], 1, 1, 1)
-    GameTooltip:AddDoubleLine("In your bags", icon.ctx.have or 0, d[1], d[2], d[3], 1, 1, 1)
-    if M.Get(id) then GameTooltip:AddDoubleLine("Click", "open it", d[1], d[2], d[3], 1, 1, 1) end
+    GameTooltip:AddLine(("%d / %d in bags"):format(math.min(icon.ctx.have or 0, icon.qty or 0), icon.qty or 0), 1, 1, 1)
+    if M.Get(id) then GameTooltip:AddLine("Click: open it here", d[1], d[2], d[3]) end
     GameTooltip:Show()
   end,
   click = function(icon)
@@ -1201,21 +1199,17 @@ W.cPrevHandler = {
 }
 W.cPrev = UI.ReagentStrip(W.cMatHead, W.cPrevHandler, 26)
 W.cMatHead:SetScript("OnClick", function() W.matsOpen = not W.matsOpen if W.matsOpen then W.detOpen = false end refresh() end)
-local MATCOL = { { "Need", CL_W - 158 }, { "Have", CL_W - 114 }, { "Missing", CL_W - 62 } }
+-- Materials, open: one compact row per reagent inside the crafting section (icon, name, "0 / 24"
+-- or a check); the whole row opens it, the tooltip has the exact counts
 local cbox = UI.Box(craft, CL_W, 4 * 22 + 4)
 W.cMatCaps = {}
-for _, c in ipairs(MATCOL) do
-  local t = UI.Text(craft, 10, S.dim, "RIGHT")
-  t:SetPoint("BOTTOMRIGHT", cbox, "TOPLEFT", c[2], 3)
-  t:SetText(c[1])
-  W.cMatCaps[#W.cMatCaps + 1] = t
-end
 W.cbox = cbox
 W.cMats = {}
-for i = 1, 4 do
+for i = 1, 8 do
   local r = CreateFrame("Button", nil, cbox)
-  r:SetSize(CL_W - 2, 22)
+  r:SetHeight(22)
   r:SetPoint("TOPLEFT", 1, -2 - (i - 1) * 22)
+  r:SetPoint("RIGHT", cbox, "RIGHT", -1, 0)
   UI.RowStripe(r)
   r:SetStripe(i % 2 == 0)
   UI.RowHighlight(r)
@@ -1223,29 +1217,24 @@ for i = 1, 4 do
   r.icon:SetSize(16, 16)
   r.icon:SetPoint("LEFT", 6, 0)
   r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  r.count = UI.Text(r, 12, S.text, "RIGHT")
+  r.count:SetPoint("RIGHT", -8, 0)
   r.name = UI.Text(r, 12, S.text)
   r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
-  r.name:SetWidth(CL_W - 220) -- ends before the Need column
+  r.name:SetPoint("RIGHT", r.count, "LEFT", -8, 0)
   r.name:SetWordWrap(false)
-  r.cells = {}
-  for k, c in ipairs(MATCOL) do
-    local t = UI.Text(r, 12, S.text, "RIGHT")
-    t:SetPoint("RIGHT", r, "LEFT", c[2], 0)
-    r.cells[k] = t
-  end
-  r.find = UI.Button(r, "Open", 46, function(self)
-    local id = self:GetParent().id
-    if id and W.goTo then W.goTo(id, self:GetParent().missing) end
-  end, 18)
-  r.find.label:SetFont(UI.FONT, 11, "")
-  r.find:SetPoint("RIGHT", -4, 0)
-  -- the whole row opens it too, in this tab (with the amount still missing)
+  -- the whole row opens it, in this tab (with the amount still missing)
   r:SetScript("OnClick", function(self) if self.id and M.Get(self.id) and W.goTo then W.goTo(self.id, self.missing) end end)
   r:SetScript("OnEnter", function(self)
     if not self.id then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetItemByID(self.id)
-    if M.Get(self.id) then GameTooltip:AddLine("Click: open it here", S.dim[1], S.dim[2], S.dim[3]) end
+    if not pcall(GameTooltip.SetItemByID, GameTooltip, self.id) then GameTooltip:SetText(NW.ItemName(self.id) or ("item " .. self.id), 1, 1, 1) end
+    local d = S.dim
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddDoubleLine("Need", self.need or 0, d[1], d[2], d[3], 1, 1, 1)
+    GameTooltip:AddDoubleLine("In bags and bank", self.have or 0, d[1], d[2], d[3], 1, 1, 1)
+    if (self.missing or 0) > 0 then GameTooltip:AddDoubleLine("Missing", self.missing, d[1], d[2], d[3], 0.82, 0.46, 0.4) end
+    if M.Get(self.id) then GameTooltip:AddLine("Click: open it here", d[1], d[2], d[3]) end
     GameTooltip:Show()
   end)
   r:SetScript("OnLeave", GameTooltip_Hide)
@@ -1351,18 +1340,25 @@ W.sheetFlow = function(n, owner, reagN, teaches)
     W.cMatHead:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, -y)
     y = y + 34
     if W.matsOpen and reagN > 0 then
-      y = y + 16
+      local k = math.min(#W.cMats, reagN)
       cbox:ClearAllPoints()
-      cbox:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, -y)
-      cbox:SetHeight(math.min(4, reagN) * 22 + 4)
-      y = y + math.min(4, reagN) * 22 + 4 + 4
+      cbox:SetPoint("TOPLEFT", craft, "TOPLEFT", 8, -y)
+      cbox:SetWidth(SW - 16)
+      cbox:SetHeight(k * 22 + 4)
+      y = y + k * 22 + 4 + 6
     end
   end
   for i, wr in ipairs(W.cWays) do
     if i <= n then
+      -- one line when there's no second line (source, price and action read together)
+      local two = (wr.b:GetText() or "") ~= ""
+      local h = two and WAY_H or 26
+      wr:SetHeight(h)
+      wr.a:ClearAllPoints()
+      if two then wr.a:SetPoint("TOPLEFT", 8, -4) else wr.a:SetPoint("LEFT", 8, 0) end
       wr:ClearAllPoints()
       wr:SetPoint("TOPLEFT", craft, "TOPLEFT", 1, -y)
-      y = y + WAY_H
+      y = y + h
       if i == owner and reagN > 0 then mats() end
     end
   end
@@ -2216,27 +2212,26 @@ W.fillMats = function(reag, crafts, cost, unknown, label)
   local n = W.cPrev:Finish(math.min(#reag, 6) * 31)
   W.cPrev:ClearAllPoints()
   W.cPrev:SetPoint("LEFT", mh, "LEFT", 26, 0)
+  -- open: the rows replace the icons
+  W.cPrev:SetShown(not open)
   mh.text:ClearAllPoints()
   mh.text:SetPoint("LEFT", W.cPrev, "RIGHT", 8, 0)
   mh.text:SetText(label or "")
   mh.sign:SetText((open and "–  " or "+  ") .. "Materials")
   mh.sum:SetText(miss == 0 and (S.HEX.good .. "All in your bags|r") or ("%d missing"):format(miss))
-  for _, t in ipairs(W.cMatCaps) do t:SetShown(open) end
   W.cbox:SetShown(open)
   for i, mr in ipairs(W.cMats) do
-    local re = reag[i]
-    mr:SetShown(re ~= nil)
+    local re = open and reag[i]
+    mr:SetShown(re and true or false)
     if re then
       local need = re[2] * crafts
       local have = NW.ItemCount(re[1]) or 0
       local m = math.max(0, need - have)
-      mr.id, mr.missing = re[1], m > 0 and m or nil
+      mr.id, mr.missing, mr.need, mr.have = re[1], m > 0 and m or nil, need, have
       mr.icon:SetTexture(NW.ItemIcon(re[1]))
       mr.name:SetText(craftName(re[1]))
-      mr.cells[1]:SetText(need)
-      mr.cells[2]:SetText(have)
-      mr.cells[3]:SetText(m > 0 and ("|cffd17665" .. m .. "|r") or "|cff94ba780|r")
-      mr.find:SetShown(M.Get(re[1]) ~= nil)
+      mr.count:SetText(m == 0 and ("|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12:0:0|t |cff94ba78%d|r"):format(need)
+        or ("%s%d|r |cff938c80/ %d|r"):format(have > 0 and "|cffe0dbd0" or "|cffd17665", math.min(have, need), need))
     end
   end
 end
@@ -2287,10 +2282,10 @@ local function viewCraft(e)
   local ways = {}
   -- buy it ready-made
   if hasAH or ahP then
-    ways[#ways + 1] = { "Buy ready-made", ahP and "Auction house, lowest buyout" or "Auctionator has no price yet",
+    ways[#ways + 1] = { "Buy ready-made", not ahP and "Auctionator has no price yet" or "",
       price = ahP and ahP * n, text = "Search AH", fn = hasAH and function()
         local nm = NW.ItemName(e.id) if nm and NW.SearchAH then NW.SearchAH({ { nm, n } }) end end or nil,
-      tip = "Buying it doesn't give skill-ups." }
+      tip = "The lowest buyout Auctionator last saw, for the amount shown. Buying it doesn't give skill-ups." }
   end
   -- craft it yourself
   if r then
@@ -2303,7 +2298,8 @@ local function viewCraft(e)
     elseif req and skill < req then
       w[2], w.off = ("Requires %s %d  ·  you have %d"):format(pname, req, skill), true
     else
-      w[2] = #missingList == 0 and "You have the materials" or "Missing materials"
+      w[2] = ""
+      w.tip = #missingList == 0 and "You have the materials." or "The price is the missing materials."
       w.text, w.fn = "Open " .. pname, function() if NW.OpenProfession then NW.OpenProfession(key) end end
     end
     w.partial = buyUnknown
@@ -2313,11 +2309,11 @@ local function viewCraft(e)
     -- have someone craft it: you bring the reagents
     -- (the reagents' cost only: a crafter's fee isn't known, so it's never ranked;
     -- left out when you can craft it yourself, which costs the same materials)
-    if not selfCraft then ways[#ways + 1] = { "Have it crafted", #missingList == 0 and "You have the materials  ·  the crafter's fee is extra" or "Missing materials, before the crafter's fee",
+    if not selfCraft then ways[#ways + 1] = { "Have it crafted", "",
       price = (not buyUnknown) and buyCost or false, partial = buyUnknown, fee = true,
       label = #missingList == 0 and (S.HEX.good .. "In your bags|r") or nil,
       text = #missingList > 0 and hasAH and "Search materials" or nil, fn = #missingList > 0 and hasAH and searchMissing or nil,
-      tip = "A crafter makes it from your reagents. Their tip isn't included." } end
+      tip = #missingList == 0 and "A crafter makes it from your materials (you have them all). Their fee is extra." or "A crafter makes it from your materials. The price is the missing materials, before the crafter's fee." } end
   end
   -- a vendor
   if vendorP then
