@@ -573,9 +573,19 @@ local function trackNow()
   local _, err = M.SetGoal(sel.id, W.mode or "total", n, sel.from)
   if err == "full" then W.note:SetText("|cffd17665Up to 8 targets: clear one first|r") return end
   W.goalEdit:ClearFocus()
+  W.goalOpen = false
   refresh()
 end
-W.goalSet = UI.Button(goalBar, "Track", 56, trackNow, 20)
+-- Track opens the target controls (number and mode); the second press sets it
+W.goalSet = UI.Button(goalBar, "Track", 56, function()
+  if not W.goalOpen then
+    W.goalOpen = true
+    refresh()
+    W.goalEdit:SetFocus()
+    return
+  end
+  trackNow()
+end, 20)
 local MODES = { { "total", "Own total" }, { "more", "Collect more" } }
 W.goalMode = UI.Dropdown(goalBar, 114, "", MODES, function() return W.mode or "total" end, function(v) W.mode = v end, 114,
   "Own total: have this many in your bags and bank.\nCollect more: get this many more than you have now.")
@@ -1298,6 +1308,7 @@ W.cSkill:SetWidth(CR_W)
 W.cUsedHead = heading(det, "", CR_W)
 W.cUsedHead:SetPoint("TOPLEFT", 0, -80)
 local ubox = UI.Box(det, CR_W, 10 * 20 + 4)
+W.ubox = ubox
 ubox:SetPoint("TOPLEFT", 0, -102)
 W.cUsed = {}
 for i = 1, 10 do
@@ -1324,6 +1335,12 @@ W.cUsedMore:SetWidth(CR_W)
 -- Everything snug: boxes fit their rows. Returns the height used.
 W.sheetFlow = function(n, owner, reagN, teaches)
   local SHEET_H = 384
+  -- the ways keep a readable width: label, price and button close together
+  local SW = math.min(CL_W, 480)
+  wbox:SetWidth(SW)
+  W.cWaysHead:SetWidth(SW)
+  W.cMatHead:SetWidth(SW)
+  for _, wr in ipairs(W.cWays) do wr:SetWidth(SW - 2) wr.b:SetWidth(SW - 200) end
   local y = 22 + 2
   local function mats()
     W.cMatHead:ClearAllPoints()
@@ -1355,7 +1372,7 @@ W.sheetFlow = function(n, owner, reagN, teaches)
     det:ClearAllPoints()
     det:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, -y)
     -- as many Used in rows as fit; the rest are counted under them
-    local rows = math.max(2, math.min(#W.cUsed, math.floor((SHEET_H - y - 102 - 18) / 20)))
+    local rows = math.max(2, math.min(#W.cUsed, math.floor((SHEET_H - y - 102 - 22) / 20)))
     ubox:SetHeight(rows * 20 + 4)
     for k, ur in ipairs(W.cUsed) do if k > rows then ur:Hide() end end
     W.usedRows = rows
@@ -2186,9 +2203,8 @@ W.fillMats = function(reag, crafts, cost, unknown, label)
   mh.text:ClearAllPoints()
   mh.text:SetPoint("LEFT", W.cPrev, "RIGHT", 8, 0)
   mh.text:SetText(label or "")
-  mh.sign:SetText(open and "Hide list" or "List")
-  mh.sum:SetText(miss == 0 and (S.HEX.good .. "All in your bags|r")
-    or ("%d missing  ·  %s"):format(miss, cost and cost > 0 and ("~" .. NW.Money(cost, true) .. (unknown and " |cffd17665+?|r" or "")) or "|cffd17665No price|r"))
+  mh.sign:SetText((open and "–  " or "+  ") .. "Materials")
+  mh.sum:SetText(miss == 0 and (S.HEX.good .. "All in your bags|r") or ("%d missing"):format(miss))
   for _, t in ipairs(W.cMatCaps) do t:SetShown(open) end
   W.cbox:SetShown(open)
   for i, mr in ipairs(W.cMats) do
@@ -2255,7 +2271,7 @@ local function viewCraft(e)
   local ways = {}
   -- buy it ready-made
   if hasAH or ahP then
-    ways[#ways + 1] = { "Buy ready-made", ahP and "Auction house" or "Auctionator has no price yet",
+    ways[#ways + 1] = { "Buy ready-made", ahP and "Auction house, lowest buyout" or "Auctionator has no price yet",
       price = ahP and ahP * n, text = "Search AH", fn = hasAH and function()
         local nm = NW.ItemName(e.id) if nm and NW.SearchAH then NW.SearchAH({ { nm, n } }) end end or nil,
       tip = "Buying it doesn't give skill-ups." }
@@ -2275,12 +2291,14 @@ local function viewCraft(e)
       w.text, w.fn = "Open " .. pname, function() if NW.OpenProfession then NW.OpenProfession(key) end end
     end
     w.partial = buyUnknown
-    ways[#ways + 1] = w
+    -- (blocked: the short requirement at the top says so, not a disabled row)
+    if not w.off then ways[#ways + 1] = w end
     -- have someone craft it: you bring the reagents
     -- (the reagents' cost only: a crafter's fee isn't known, so it's never ranked)
-    ways[#ways + 1] = { "Have it crafted", #missingList == 0 and "Hand over your reagents  ·  plus the crafter's fee" or "Reagents to buy  ·  plus the crafter's fee",
-      price = (not buyUnknown) and buyCost or false, partial = buyUnknown, label = #missingList == 0 and (S.HEX.good .. "In your bags|r") or nil,
-      text = #missingList > 0 and hasAH and "Search missing" or nil, fn = #missingList > 0 and hasAH and searchMissing or nil,
+    ways[#ways + 1] = { "Have it crafted", #missingList == 0 and "You have the materials  ·  the crafter's fee is extra" or "Missing materials, before the crafter's fee",
+      price = (not buyUnknown) and buyCost or false, partial = buyUnknown, fee = true,
+      label = #missingList == 0 and (S.HEX.good .. "In your bags|r") or nil,
+      text = #missingList > 0 and hasAH and "Search materials" or nil, fn = #missingList > 0 and hasAH and searchMissing or nil,
       tip = "A crafter makes it from your reagents. Their tip isn't included." }
   end
   -- a vendor
@@ -2297,12 +2315,14 @@ local function viewCraft(e)
     end
   end
   -- cheapest: only among complete prices you can act on (Craft only when you can make it)
-  local best
+  -- (Have it crafted leaves out the crafter's fee: never complete). With fewer than two
+  -- complete totals there's nothing to rank, so no badge.
+  local best, ranked = nil, 0
   for _, w in ipairs(ways) do
-    -- (Have it crafted leaves out the crafter's tip: not a complete price)
-    local ok = type(w.price) == "number" and not w.partial and not w.off and (w[1] ~= "Craft" or w.usable) and w[1] ~= "Have it crafted"
-    if ok and (not best or w.price < best.price) then best = w end
+    local ok = type(w.price) == "number" and not w.partial and not w.off and (w[1] ~= "Craft" or w.usable) and not w.fee
+    if ok then ranked = ranked + 1 if not best or w.price < best.price then best = w end end
   end
+  if ranked < 2 then best = nil end
   W.cWaysHead.text:SetText(n > 1 and ("Ways to get %d"):format(n) or "Ways to get it")
   for i, wr in ipairs(W.cWays) do
     local w = ways[i]
@@ -2317,7 +2337,7 @@ local function viewCraft(e)
       elseif w.label then wr.c:SetText(w.label)
       elseif w.price == nil or w.price == false and not w.partial then wr.c:SetText(NOPRICE)
       elseif w.price == false then wr.c:SetText(buyCost > 0 and ("~" .. money(buyCost, true)) or NOPRICE)
-      else wr.c:SetText("~" .. money(w.price, w.partial)) end
+      else wr.c:SetText("~" .. money(w.price, w.partial) .. (w.fee and (DIM .. " + fee|r") or "")) end
       wr.btn:SetShown(w.text ~= nil)
       if w.text then
         wr.btn:SetText(w.text)
@@ -2349,7 +2369,7 @@ local function viewCraft(e)
   W.sheetFlow(#ways, owner, r and #r.reagents or 0, false)
   if not r then return end
   local used = M.UsedBy and M.UsedBy(e.id) or {}
-  W.cDetSum:SetText(("%s %s  ·  skill-ups to %d  ·  used in %d"):format(pname, req or "?", r.grey or r.green or req or 0, #used))
+  W.cDetSum:SetText(("%s %s  ·  skill-ups to %d"):format(pname, req or "?", r.grey or r.green or req or 0) .. (#used > 0 and ("  ·  used in %d"):format(#used) or ""))
   if not dopen then return end
   W.cIcon:SetTexture(NW.ItemIcon(e.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
   W.cName:SetText(r.name)
@@ -2393,6 +2413,10 @@ local function viewCraft(e)
     return (a.r.orange or a.r.yellow or 0) < (b.r.orange or b.r.yellow or 0)
   end)
   W.cUsedHead.text:SetText(("Used in %d"):format(#list))
+  -- nothing uses it: no empty Used in box
+  W.cUsedHead:SetShown(#list > 0)
+  W.ubox:SetShown(#list > 0)
+  W.cUsedMore:SetShown(#list > 0)
   local fit = W.usedRows or #W.cUsed
   for i, ur in ipairs(W.cUsed) do
     local u = i <= fit and list[i]
@@ -2623,7 +2647,13 @@ W.eligibility = function(e, src)
     if need and skill < need then return BAD .. ("Requires %s %d"):format(prof(key), need) .. "|r" .. DIMC .. ("  ·  you have %d|r"):format(skill) end
     return DIMC .. ("Requires %s %d  ·  you have %d|r"):format(prof(key), need or 0, skill)
   elseif src == "craft" then
-    -- (the Craft row under Ways to get says what crafting it needs)
+    -- only when you can't make it yourself (the Craft row is left out then)
+    local r0, key0 = NW.RecipeFor(e.id)
+    if not r0 then return nil end
+    local sk0 = NW.ProfSkill and NW.ProfSkill(key0)
+    local need0 = r0.orange or r0.yellow
+    if not sk0 then return BAD .. ("Requires %s %s"):format(prof(key0), need0 or "") .. "|r" end
+    if need0 and sk0 < need0 then return BAD .. ("Requires %s %d"):format(prof(key0), need0) .. "|r" .. DIMC .. ("  ·  you have %d|r"):format(sk0) end
     if true then return nil end
     local r, key = NW.RecipeFor(e.id)
     if not r then return nil end
@@ -2816,7 +2846,7 @@ refresh = function()
   end
   if sel.id ~= nil then s.matSel = sel.id end
   if sel.needFor ~= sel.id then sel.need = nil end -- a shopping list's amount belongs to its material
-  if W.shownID ~= sel.id then W.shownID = sel.id; W.expanded = false end
+  if W.shownID ~= sel.id then W.shownID = sel.id; W.expanded = false; W.goalOpen = false end
   local srcs = e and (e.id == "both" and { "nodes" } or M.Sources(e)) or {}
   local okSrc = false
   for _, k in ipairs(srcs) do if k == sel.src then okSrc = true end end
@@ -2866,9 +2896,20 @@ refresh = function()
     subParts = { ("One route past every %s you can gather"):format(what) }
     if hid > 0 then subParts[#subParts + 1] = ("|cffd17665%d hidden in Settings|r"):format(hid) end
   end
-  if e.uses and e.uses > 0 then subParts[#subParts + 1] = ("Used in %d recipe%s"):format(e.uses, e.uses == 1 and "" or "s") end
+  -- one short line of what it is: "Formula · Enchanting 300", "Plate · Head"; prices are on the sheet
+  local sheet = e.cat == "recipe" or sel.src == "craft"
+  local _, _, _, _, _, itype, isub, _, iloc = nil, nil, nil, nil, nil, nil, nil, nil, nil
+  if type(e.id) == "number" then _, _, _, _, _, itype, isub, _, iloc = NW.ItemInfo(e.id) end
+  if e.cat == "recipe" and e.recipe then
+    local kind = (M.Name(e):match("^(%a+):")) or "Recipe"
+    local pr = NW.PROF_BY_KEY[e.recipeKey]
+    subParts = { ("%s  ·  %s %s"):format(kind, pr and pr.name or "", e.recipe.orange or e.recipe.yellow or "") }
+  elseif iloc and iloc ~= "" and _G[iloc] then
+    subParts = { (isub and isub ~= "" and (isub .. "  ·  ") or "") .. _G[iloc] }
+  end
+  if not sheet and e.uses and e.uses > 0 then subParts[#subParts + 1] = ("Used in %d recipe%s"):format(e.uses, e.uses == 1 and "" or "s") end
   local p, psrc
-  if type(e.id) == "number" and NW.Price then p, psrc = NW.Price(e.id) end
+  if not sheet and type(e.id) == "number" and NW.Price then p, psrc = NW.Price(e.id) end
   if p then subParts[#subParts + 1] = (psrc == "vendor" and "Vendor " or "~") .. NW.Money(p, "mid") end
   W.sub:SetText(table.concat(subParts, "  ·  "))
   local isItem = type(e.id) == "number"
@@ -2919,7 +2960,12 @@ refresh = function()
     W.goalClear:SetShown(g ~= nil)
     W.goalSet:ClearAllPoints()
     if g then W.goalSet:SetPoint("RIGHT", W.goalClear, "LEFT", -4, 0) else W.goalSet:SetPoint("RIGHT", 0, 0) end
-    W.goalSet:SetText(g and "Update" or "Track")
+    local open = W.goalOpen
+    W.goalSet:SetText(open and (g and "Update" or "Set") or (g and "Edit" or "Track"))
+    W.goalEdit:SetShown(open)
+    W.goalMode:SetShown(open)
+    W.goalText:ClearAllPoints()
+    if open then W.goalText:SetPoint("RIGHT", W.goalEdit, "LEFT", -8, 0) else W.goalText:SetPoint("RIGHT", W.goalSet, "LEFT", -8, 0) end
     local gkey = tostring(e.id) .. ":" .. tostring(g and g.at) .. ":" .. tostring(sel.need)
     if W.goalKey ~= gkey and not W.goalEdit:HasFocus() then
       W.goalKey = gkey
@@ -2929,7 +2975,7 @@ refresh = function()
     end
     W.goalHint:SetShown((W.goalEdit:GetText() or "") == "" and not W.goalEdit:HasFocus())
     W.goalMode:Refresh()
-    goalW = (W.goalText:GetStringWidth() or 60) + 8 + 56 + 4 + 114 + 4 + 56 + (g and 50 or 0)
+    goalW = (W.goalText:GetStringWidth() or 60) + 8 + (open and (56 + 4 + 114 + 4) or 0) + 56 + (g and 50 or 0)
   end
   W.sub:SetWidth(math.max(80, R_W - 50 - goalW - 12))
   -- source switches, then what that way needs from you

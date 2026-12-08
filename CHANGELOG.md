@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Item Finder: the line under the name says what it is (Plate · Head, Formula · Enchanting 300); prices only on the sheet. Track opens Target and mode; an active target stays in view.
+- Item Finder: Have it crafted reads "~247g + fee" (missing materials, before the crafter's fee) with Search materials; Cheapest only when two complete totals compare; a blocked craft shows "Requires Blacksmithing 300" once instead of a row. Ways keep a readable width.
 - Item Finder: one item sheet. Ways to get it first, with each item's materials as icons under the row that uses them (List opens names, needs and what's missing); Recipe details and Used in fold below. Requirements read "Requires Blacksmithing 300".
 - Item Finder: no source tabs when there's only one; the list shows one detail per item (its price); the top Search AH gives way to the sheet's own auction row.
 - Item Finder: recipes, patterns and formulas use the Ways to get it layout: drop (creature · place · chance, Classic), vendor and auction house, each with its action; no empty instance maps. Teaches · Materials shows what the recipe needs.
