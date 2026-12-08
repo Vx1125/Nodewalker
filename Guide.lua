@@ -1725,7 +1725,7 @@ local function viewFishing(e)
     W.fold.text:SetText("Used in Cooking" .. (#used > W.cRows and ("  ·  %d-%d of %d"):format(W.cOffset + 1, math.min(#used, W.cOffset + W.cRows), #used) or ""))
     W.fold.c1:SetText("Uses"); W.fold.c2:SetText("Learn"); W.fold.c3:SetText("Grey"); W.fold.n:SetText("")
     for i, r in ipairs(W.crows) do
-      local u = i <= W.cRows and used[i + W.cOffset]
+      local u = i <= W.cRows and used[i + W.cOffset] or nil
       r:SetShown(u ~= nil)
       r.npc = nil
       if u then
