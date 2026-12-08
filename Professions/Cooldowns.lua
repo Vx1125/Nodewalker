@@ -253,10 +253,15 @@ local function drawBox()
   local rows = (parent and NW.db and NW.db.settings.profCDBook ~= false) and CD.Rows() or {}
   if not parent or #rows == 0 then box:Hide() return end
   local S, UI = NW.STYLE, NW.UI
-  if box:GetParent() ~= parent then
-    box:SetParent(parent)
-    box:ClearAllPoints()
-    box:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", -12, 2) -- (the Next: line takes the left)
+  if box:GetParent() ~= parent then box:SetParent(parent) end
+  -- beside the Next: line when both fit under the window, else under it (never on top of it)
+  box:ClearAllPoints()
+  local nb = NW.TradeNextBox
+  local both = nb and nb:IsShown() and nb:GetParent() == parent
+  if both and ((parent:GetWidth() or 0) - 24) < ((nb:GetWidth() or 0) + BOX_W + 8) then
+    box:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", -12, 2 - (nb:GetHeight() or 30) - 4)
+  else
+    box:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", -12, 2)
   end
   local me = charKey()
   local n = math.min(#rows, MAX_ROWS)

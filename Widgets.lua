@@ -112,33 +112,59 @@ function UI.Tip(frame, title, body)
 end
 
 ------------------------------------------------------------------------
--- Button. style: nil (plain) | "primary" (gold) | "danger"
+-- Button. style: nil (plain) | "primary" (gold) | "danger" | "craft": only for controls that start
+-- crafting: the game's red button (UIPanelButtonTemplate: red face, brass edge, gold label, its own
+-- hover, pressed and grey disabled states), or a red flat button where the client has no template
 ------------------------------------------------------------------------
 function UI.Button(parent, text, w, onClick, h, style)
+  if style == "craft" then
+    local ok, nb = pcall(CreateFrame, "Button", nil, parent, "UIPanelButtonTemplate")
+    local fs0 = ok and nb and nb.GetFontString and nb:GetFontString()
+    if ok and nb and fs0 and nb.GetNormalTexture and nb:GetNormalTexture() then
+      nb:SetSize(w, h or 26)
+      nb:SetText(text or "")
+      nb.label = fs0
+      fs0:SetWordWrap(false)
+      if nb.SetMotionScriptsWhileDisabled then nb:SetMotionScriptsWhileDisabled(true) end -- (the tooltip says why)
+      if onClick then nb:SetScript("OnClick", onClick) end
+      return nb
+    end
+  end
   local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
   b:SetSize(w, h or 26)
-  local base = style == "primary" and { S.gold[1] * 0.3, S.gold[2] * 0.3, S.gold[3] * 0.3, 1 } or S.cell
-  local over = style == "primary" and { S.gold[1] * 0.42, S.gold[2] * 0.42, S.gold[3] * 0.42, 1 } or S.hover
-  UI.Flat(b, base, S.edge)
-  local fs = UI.Text(b, 12, style == "primary" and S.gold or S.text, "CENTER")
+  local craft = style == "craft"
+  local base = style == "primary" and { S.gold[1] * 0.3, S.gold[2] * 0.3, S.gold[3] * 0.3, 1 } or craft and { 0.42, 0.07, 0.05, 1 } or S.cell
+  local over = style == "primary" and { S.gold[1] * 0.42, S.gold[2] * 0.42, S.gold[3] * 0.42, 1 } or craft and { 0.58, 0.11, 0.07, 1 } or S.hover
+  local edge = craft and { 0.62, 0.48, 0.24, 1 } or S.edge
+  UI.Flat(b, base, edge)
+  local fs = UI.Text(b, 12, (style == "primary" or craft) and S.gold or S.text, "CENTER")
   fs:SetPoint("LEFT", 6, 0)
   fs:SetPoint("RIGHT", -6, 0)
   fs:SetWordWrap(false)
   b:SetFontString(fs)
   b:SetText(text or "")
   b.label = fs
-  local textColor = style == "primary" and S.gold or S.text
+  local textColor = (style == "primary" or craft) and S.gold or S.text
   b:SetScript("OnEnter", function(self)
     if not self:IsEnabled() then return end
     self:SetBackdropColor(unpack(over))
     self:SetBackdropBorderColor(unpack(S.gold))
   end)
   b:SetScript("OnLeave", function(self)
+    if not self:IsEnabled() then return end
     self:SetBackdropColor(unpack(base))
-    self:SetBackdropBorderColor(unpack(S.edge))
+    self:SetBackdropBorderColor(unpack(edge))
   end)
-  b:SetScript("OnMouseDown", function(self) if self:IsEnabled() then fs:SetPoint("LEFT", 7, -1); fs:SetPoint("RIGHT", -5, -1) end end)
-  b:SetScript("OnMouseUp", function() fs:SetPoint("LEFT", 6, 0); fs:SetPoint("RIGHT", -6, 0) end)
+  b:SetScript("OnMouseDown", function(self)
+    if not self:IsEnabled() then return end
+    fs:SetPoint("LEFT", 7, -1); fs:SetPoint("RIGHT", -5, -1)
+    if craft then self:SetBackdropColor(0.30, 0.05, 0.03, 1) end -- pressed: darker
+  end)
+  b:SetScript("OnMouseUp", function(self)
+    fs:SetPoint("LEFT", 6, 0); fs:SetPoint("RIGHT", -6, 0)
+    if craft and self:IsEnabled() then self:SetBackdropColor(unpack(self:IsMouseOver() and over or base)) end
+  end)
+  if craft and b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
   b:SetScript("OnDisable", function(self)
     fs:SetTextColor(unpack(S.disabled))
     self:SetBackdropColor(unpack(S.sunk))
@@ -147,6 +173,7 @@ function UI.Button(parent, text, w, onClick, h, style)
   b:SetScript("OnEnable", function(self)
     fs:SetTextColor(unpack(textColor))
     self:SetBackdropColor(unpack(base))
+    self:SetBackdropBorderColor(unpack(edge))
   end)
   if onClick then b:SetScript("OnClick", onClick) end
   return b
@@ -406,9 +433,18 @@ function UI.CheckMenu(parent, text, w, items, onChange)
 end
 
 ------------------------------------------------------------------------
--- Close button: a flat X drawn with two lines
+-- Close button: a flat X drawn with two lines. size: the game's own framed close button
+-- (UIPanelCloseButton) at that size, where the client has it; for closing and dismissing only
 ------------------------------------------------------------------------
-function UI.Close(parent, onClick)
+function UI.Close(parent, onClick, size)
+  if size then
+    local ok, nb = pcall(CreateFrame, "Button", nil, parent, "UIPanelCloseButton")
+    if ok and nb and nb.GetNormalTexture and nb:GetNormalTexture() then
+      nb:SetSize(size, size)
+      nb:SetScript("OnClick", onClick)
+      return nb
+    end
+  end
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(22, 22)
   local lines = {}
@@ -529,7 +565,7 @@ win.title:SetText("Nodewalker")
 win.sub = UI.Text(titleBar, 12, S.dim)
 win.sub:SetPoint("LEFT", win.title, "RIGHT", 10, -1)
 
-local close = UI.Close(titleBar, function() win:Hide() end)
+local close = UI.Close(titleBar, function() win:Hide() end, 28)
 close:SetPoint("RIGHT", -6, 0)
 win.version = UI.Text(titleBar, 11, S.dim, "RIGHT")
 win.version:SetPoint("RIGHT", close, "LEFT", -10, 0)

@@ -239,7 +239,7 @@ big:Hide()
 tinsert(UISpecialFrames, "NodewalkerBigMap") -- Escape closes it
 local bigTitle = UI.Text(big, 14, S.gold)
 bigTitle:SetPoint("TOPLEFT", 14, -12)
-local bigClose = UI.Close(big, function() big:Hide() end)
+local bigClose = UI.Close(big, function() big:Hide() end, 24)
 bigClose:SetPoint("TOPRIGHT", -6, -6)
 local bigAvoid = UI.Button(big, "Draw avoid zone", 150, function() setDrawMode(not drawMode) end)
 bigAvoid:SetPoint("RIGHT", bigClose, "LEFT", -12, 0)

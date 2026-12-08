@@ -393,7 +393,7 @@ do
   local title = UI.Text(panel, 12, S.gold)
   title:SetPoint("TOPLEFT", 10, -9)
   title:SetText("Plan options")
-  local close = UI.Close(panel, function() panel:Hide() end)
+  local close = UI.Close(panel, function() panel:Hide() end, 24)
   close:SetSize(18, 18)
   close:SetPoint("TOPRIGHT", -4, -4)
   -- the controls that were in the row, one per line, labels left and choices right
@@ -715,7 +715,7 @@ for i = 1, STEP_FRAMES do
   row.tick:SetHeight(1)
   row.tick:Hide()
   -- Craft what this row makes, as many as your bags allow
-  row.craft = UI.Button(row, "", 70, function(self) craftClick(self) end, 17)
+  row.craft = UI.Button(row, "", 70, function(self) craftClick(self) end, 18, "craft")
   row.craft.label:SetFont(UI.FONT, 11, "")
   row.craft:SetPoint("BOTTOMRIGHT", -6, 1)
   row.craft:Hide()
@@ -745,7 +745,8 @@ for i = 1, STEP_FRAMES do
     b:SetText(short and ("Craft %d/%d"):format(n, want) or (n > 1 and ("Craft " .. n) or "Craft"))
     b:SetWidth(math.max(70, (b.label:GetStringWidth() or 50) + 18))
     if b:IsShown() then self.mats:SetWidth(MID_W - 116 - b:GetWidth() - 6) end
-    b:SetAlpha(n > 0 and 1 or 0.45)
+    -- blocked (nothing to make it from): the button's own disabled look; the tooltip still says why
+    b:SetEnabled(n > 0)
     -- why it can't (or can't do them all), for the tooltip
     b.why = nil
     if short then
@@ -1666,7 +1667,7 @@ CW.cClose = UI.Close(cardFrame, function()
   -- Profit: closing it shows the list's counts until you open a recipe again
   if mode == "profit" then MS.profitClosed = true end
   card = nil refresh()
-end)
+end, 22)
 CW.cClose:SetPoint("TOPRIGHT", 2, 2)
 CW.cSource = UI.Text(cardFrame, 11, S.dim)
 CW.cSource:SetPoint("TOPLEFT", CW.cIconBox, "BOTTOMLEFT", 0, -6)
@@ -1759,7 +1760,7 @@ CW.cMatsCount:SetPoint("BOTTOMRIGHT", CW.cMatsHead, "BOTTOMLEFT", RIGHT_W, 0)
 
 -- Actions under the materials
 CW.HALF = math.floor((RIGHT_W - 6) / 2)
-local cardCraft = UI.Button(right, "Craft", CW.HALF, function(self) craftClick(self) end, 24, "primary")
+local cardCraft = UI.Button(right, "Craft", CW.HALF, function(self) craftClick(self) end, 24, "craft")
 cardCraft:HookScript("OnEnter", function(self)
   if not self.why then return end
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -2274,14 +2275,20 @@ do
   P.prev:SetPoint("LEFT", P.prevIcon, "RIGHT", 6, 0)
   P.prev:SetWordWrap(false)
   P.act = UI.Button(P, "", 120, function(self) if self.fn then self.fn() end end, 24, "primary")
-  P.act:HookScript("OnEnter", function(self)
+  P.actTip = function(self)
     if not self.tip then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText(self:GetText() or "", 1, 1, 1)
     GameTooltip:AddLine(self.tip, S.dim[1], S.dim[2], S.dim[3], true)
     GameTooltip:Show()
-  end)
+  end
+  P.act:HookScript("OnEnter", P.actTip)
   P.act:HookScript("OnLeave", GameTooltip_Hide)
+  -- the same action when it starts crafting: the red craft button, beside the active recipe
+  P.actCraft = UI.Button(P, "", 120, function(self) if self.fn then self.fn() end end, 24, "craft")
+  P.actCraft:HookScript("OnEnter", P.actTip)
+  P.actCraft:HookScript("OnLeave", GameTooltip_Hide)
+  P.actCraft:Hide()
   P.craftParts = { P.progress, P.range, P.icon, P.name, P.crafts, P.est, P.strip, P.title, P.why }
   P.blockParts = { P.leadIcon, P.lead, P.hint, P.then_, P.prevIcon, P.prev }
   -- the step's tooltip, as its row in the list has; and the reason when blocked
@@ -2332,17 +2339,22 @@ function MS.drawNext(stp, tool)
   for _, w in ipairs(P.blockParts) do w:SetShown(a.block and true or false) end
   for _, l in ipairs(P.labels) do l:Hide() end
   -- the one button: top right when something comes first, bottom right beside the craft
-  P.act:ClearAllPoints()
-  if a.block then P.act:SetPoint("TOPRIGHT", -10, -22) else P.act:SetPoint("BOTTOMRIGHT", -8, 6) end
-  P.act:SetShown(not a.hide)
+  -- crafting gets the red button; learning, training, getting something the quiet one
+  local quiet = P.act
+  local isCraft = not a.block
+  P.act:Hide() P.actCraft:Hide()
+  local act = isCraft and P.actCraft or quiet
+  act:ClearAllPoints()
+  if a.block then act:SetPoint("TOPRIGHT", -10, -22) else act:SetPoint("BOTTOMRIGHT", -8, 6) end
+  act:SetShown(not a.hide)
   if not a.hide then
-    P.act:SetText(a.text or "")
-    P.act:SetWidth(math.max(112, (P.act.label:GetStringWidth() or 80) + 28))
-    P.act.fn = a.fn
-    P.act:SetEnabled(a.fn ~= nil)
+    act:SetText(a.text or "")
+    act:SetWidth(math.max(112, (act.label:GetStringWidth() or 80) + 28))
+    act.fn = a.fn
+    act:SetEnabled(a.fn ~= nil)
   end
-  P.act.tip = a.why
-  local btnW = a.hide and 0 or (P.act:GetWidth() + 16)
+  act.tip = a.why
+  local btnW = a.hide and 0 or (act:GetWidth() + 16)
   if a.block then
     -- what comes first, and the craft after it in one line
     P.whyTip = a.why
@@ -4276,7 +4288,7 @@ local function drawCard()
   local doN = math.min(can or 0, n)
   cardCraft.key, cardCraft.r, cardCraft.n = card.key, craftable and r or nil, doN
   cardCraft:SetText(doN > 1 and ("Craft " .. doN) or "Craft")
-  cardCraft:SetAlpha(doN > 0 and 1 or 0.45)
+  cardCraft:SetEnabled(doN > 0)
   cardCraft.why = nil
   if not craftable then
     -- Profit shows Craft anyway, with why not
@@ -5093,6 +5105,8 @@ tradeTab:SetScript("OnMouseUp", function() tint(1) end)
 
 -- next step from the plan, along the bottom of the profession window
 local nextBox = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+NW.TradeNextBox = nextBox -- (the cooldown box under profession windows keeps clear of it)
+nextBox:SetScript("OnHide", function() if NW.ProfCD and NW.ProfCD.DrawBookBox then NW.ProfCD.DrawBookBox() end end)
 nextBox:SetHeight(30)
 UI.Flat(nextBox, S.bg, S.edge)
 nextBox:Hide()
@@ -5166,6 +5180,7 @@ local function updateNext()
   nextText:SetText(("Next: |cffd6b266%s|r x%d  to %d%s"):format(stp.recipe.name, math.ceil(left - 0.05), stp.to, tag))
   nextBox:SetWidth(nextText:GetStringWidth() + 40)
   nextBox:Show()
+  if NW.ProfCD and NW.ProfCD.DrawBookBox then NW.ProfCD.DrawBookBox() end
 end
 
 -- Find the profession window: known names first, then any big shown frame

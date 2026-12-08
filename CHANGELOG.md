@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Craft buttons use the game's red button (hover, pressed and a grey disabled look when your bags can't make one); everything else stays bronze. The window's close button is the game's framed X.
+- The cooldown box under profession windows moves below the Next: line when both don't fit side by side.
 - Item Finder: ways read on one line (Buy ready-made · ~2g 74s · Search AH); Materials opens compact rows inside the crafting section (icon, name, 0 / 24 or a check, the row opens it) instead of a table; the price basis is in the tooltips.
 - Saved lists: each item shows live progress, e.g. Briarthorn 2 / 14 ready to send (your mailable bag stock against what the alt still needs), and a check with Ready to send when it's all there. It follows your bags as you loot, spend, trade or mail. Your own list shows what you own against what it needs.
 - Item Finder: less on the sheet. No generic subtitle; prices with silver (~1g 38s); a craft you can't make yet reads "Crafting requires Leatherworking 220" under the materials; when you can, Craft replaces Have it crafted. Recipe details start at the skill-up chart; no Used in when nothing uses it.
