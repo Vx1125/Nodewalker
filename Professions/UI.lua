@@ -2200,6 +2200,9 @@ function MS.currentAction(stp, tool)
   end
   local can = NW.CanCraft(key, r)
   if can == nil then
+    -- learned since the window was last read: the window gives the spell to craft with
+    local kn = NW.charDB.known[key]
+    if scanned and kn and kn[r.name] then return { title = "Craft", text = "Craft", why = ("Open %s to craft it from here."):format(pname) } end
     return { title = "Craft", text = "Craft", why = scanned and ("You don't know %s yet."):format(r.name) or ("Open %s once so Nodewalker can see your recipes and craft from here."):format(pname) }
   end
   if can >= 1 then

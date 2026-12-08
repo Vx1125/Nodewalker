@@ -669,6 +669,10 @@ local function learnedName(name)
     for _, r in ipairs(list) do
       if r.name == name or (r.item and NW.ItemName and NW.ItemName(r.item) == name) then
         NW.charDB.known[key] = NW.charDB.known[key] or {}
+        -- the window's list, when it has this recipe with its spell: craftable from here too
+        local scan = NW.charDB.recipeScan and NW.charDB.recipeScan[key]
+        local e = scan and scan[r.name]
+        if e and e.id and not e.learned then e.learned = true; NW.charDB.known[key][r.name] = nil end
         if not NW.charDB.known[key][r.name] then
           NW.charDB.known[key][r.name] = true
           NW.InvalidatePlans()
