@@ -715,17 +715,23 @@ for i = 1, STEP_FRAMES do
   row.tick:SetHeight(1)
   row.tick:Hide()
   -- Craft what this row makes, as many as your bags allow
-  row.craft = UI.Button(row, "", 70, function(self) craftClick(self) end, 18, "craft")
-  row.craft.label:SetFont(UI.FONT, 11, "")
-  row.craft:SetPoint("BOTTOMRIGHT", -6, 1)
-  row.craft:Hide()
-  row.craft:HookScript("OnEnter", function(self)
-    if not self.why then return end
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:SetText(self.why, 1, 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
-  row.craft:HookScript("OnLeave", GameTooltip_Hide)
+  -- (a fixed spot: bottom right, under the price, one width; red only on the step you're on)
+  row.craftQuiet = UI.Button(row, "", 66, function(self) craftClick(self) end, 18)
+  row.craftHot = UI.Button(row, "", 66, function(self) craftClick(self) end, 18, "craft")
+  for _, b in ipairs({ row.craftQuiet, row.craftHot }) do
+    b.label:SetFont(UI.FONT, 10, "")
+    b:SetPoint("BOTTOMRIGHT", -6, 2)
+    b:Hide()
+    if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
+    b:HookScript("OnEnter", function(self)
+      if not self.why then return end
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+      GameTooltip:SetText(self.why, 1, 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    b:HookScript("OnLeave", GameTooltip_Hide)
+  end
+  row.craft = row.craftQuiet
   function row:SetCraft(key, r, want)
     if not key then
       -- a row being reused: back to its normal sizes (FitText may have shrunk them)
@@ -735,6 +741,8 @@ for i = 1, STEP_FRAMES do
     end
     local can = r and NW.CanCraft(key, r)
     local n = can and math.min(can, want or can) or 0
+    self.craftQuiet:Hide() self.craftHot:Hide()
+    self.craft = self.hot and self.craftHot or self.craftQuiet
     local b = self.craft
     -- any recipe you know gets the button; it's dim until your bags can make one
     b:SetShown(can ~= nil or knowsRecipe(key, r))
@@ -743,7 +751,7 @@ for i = 1, STEP_FRAMES do
     -- what your bags make now, against what the step needs: "Craft 6/8"
     local short = want and n > 0 and n < want
     b:SetText(short and ("Craft %d/%d"):format(n, want) or (n > 1 and ("Craft " .. n) or "Craft"))
-    b:SetWidth(math.max(70, (b.label:GetStringWidth() or 50) + 18))
+    b:SetWidth(66)
     if b:IsShown() then self.mats:SetWidth(MID_W - 116 - b:GetWidth() - 6) end
     -- blocked (nothing to make it from): the button's own disabled look; the tooltip still says why
     b:SetEnabled(n > 0)
@@ -1003,6 +1011,8 @@ function MS.drawShopTabs(on)
   rTotal:SetPoint("TOPLEFT", on and t or rHead, "BOTTOMLEFT", 0, -6)
   if not on then return end
   local mode = MS.shopMode == "full" and "full" or "step"
+  -- while something comes before the craft (training, say), the step tab lists the next craft's supplies
+  t.step.label:SetText(MS.trainPending and "For your next craft" or "Needed for this step")
   for _, k in ipairs({ "step", "full" }) do
     local b = t[k]
     b.on = k == mode
@@ -1162,7 +1172,7 @@ for i = 1, SHOP_ROWS do
     end
     GameTooltip:SetItemByID(e.id)
     GameTooltip:AddLine(" ")
-    GameTooltip:AddDoubleLine("Need", e.need, S.dim[1], S.dim[2], S.dim[3], 1, 1, 1)
+    GameTooltip:AddDoubleLine("Need", (e.have > 0 and e.buy > 0) and ("%d owned / %d needed"):format(math.min(e.have, e.need), e.need) or e.need, S.dim[1], S.dim[2], S.dim[3], 1, 1, 1)
     if e.quest then GameTooltip:AddDoubleLine("For", e.quest .. " quest", S.dim[1], S.dim[2], S.dim[3], 0.91, 0.77, 0.42) end
     if NW.IsFish and NW.IsFish(e.id) and not ahOpen() then GameTooltip:AddDoubleLine("Click", "where to fish it", S.dim[1], S.dim[2], S.dim[3], 1, 1, 1)
     elseif not ahOpen() and not e.recipe and NW.Mat and NW.Mat.Get(e.id) then GameTooltip:AddDoubleLine("Click", "where to get it", S.dim[1], S.dim[2], S.dim[3], 1, 1, 1)
@@ -1859,6 +1869,9 @@ end
 drawSteps = function()
   local rank = NW.ProfSkill(selected) or 0
   local learned = NW.ProfSkill(selected) ~= nil
+  -- at your rank's cap: training is the next thing (the Next card says so); the plan stays quiet
+  local _, capMax = NW.ProfSkill(selected)
+  MS.trainPending = learned and capMax and capMax < 300 and rank >= capMax or false
   MS.fixedRows()
   MS.dynamic = true
   local y, room, full = 0, STEPS_BOX_H - 2, false
@@ -1891,23 +1904,28 @@ drawSteps = function()
       row.crafts:SetText("") row.cost:SetText("")
       row:SetSelected(false)
       row.head:SetText(("|TInterface\\Buttons\\UI-%sButton-Up:14:14:0:0|t  %s"):format(stp.folded and "Plus" or "Minus", stp.rankHead))
-      local state = stp.done and "  |cff94ba78done|r" or stp.current and "  |cffd6b266now|r" or ""
+      local state = stp.done and "  |cff94ba78done|r" or stp.current and (MS.trainPending and stp.lo >= capMax and "  |cff938c80after training|r" or "  |cffd6b266now|r") or ""
       row.headCount:SetText(("%d-%d%s"):format(stp.lo, stp.hi, state))
     elseif stp then
       local done = learned and stp.to and rank >= stp.to and not stp.banner
       row:SetAlpha(done and 0.5 or 1)
-      row:SetSelected(learned and rank >= stp.from and rank < stp.to)
+      row:SetSelected(learned and rank >= stp.from and rank < stp.to and not MS.trainPending)
+      -- the red Craft only where crafting is the next thing: the step you're on, or its missing tool
+      local cur = MS.curStep
+      local toolNext = MS.curTool and stp.tool and stp.tool.item == MS.curTool.item
+      row.hot = not MS.trainPending and cur ~= nil and ((stp == cur and not MS.curTool) or toolNext) or false
       UI.FitText(row.range, (done and "|TInterface\\RaidFrame\\ReadyCheck-Ready:10:10:0:0|t" or "") .. ("%d-%d"):format(stp.shownFrom or stp.from, stp.to), 12, 10)
       if stp.banner then
         -- a trip to the trainer: who, where, and when you can go
         local ru = stp.rankUp
         row.trainBg:Show()
-        row:SetSelected(learned and rank >= ru.skill and rank <= stp.from)
+        -- (when it's the thing to do now, the Next card leads; this row just shows where it sits)
+        row:SetSelected(learned and rank >= ru.skill and rank <= stp.from and not MS.trainPending)
         row.range:SetText(tostring(stp.from))
         row.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
         row.icon:Show()
         local who, where, mapID, _, _, needs = NW.RankWhere(selected, ru.name)
-        row.name:SetText(("|cffd6b266Train %s|r"):format(ru.name))
+        row.name:SetText((MS.trainPending and "|cffe0dbd0Train %s|r" or "|cffd6b266Train %s|r"):format(ru.name))
         row.crafts:SetText("")
         row.cost:SetText(stp.rankFee and stp.rankFee > 0 and NW.Money(stp.rankFee, true) or "")
         local place = who and (who .. "  ·  " .. where) or "Any trainer in a capital city"
@@ -2049,7 +2067,7 @@ function MS.paintShopRow(row, e)
       row.icon:SetTexture(itemIcon(e.id))
       local qty
       if e.buy == 0 then qty = ("|cff94ba78%d|r"):format(e.need)
-      elseif e.have > 0 then qty = ("|cffe0dbd0%d|r|cff938c80/%d|r"):format(math.min(e.have, e.need), e.need)
+      elseif e.have > 0 then qty = ("|cffd6b266%d more|r"):format(e.buy)
       else qty = ("|cffd6b266%d|r"):format(e.need) end
       local nm, okn = itemName(e.id)
       if not okn and e.it and e.it.n then nm = e.it.n end -- (a saved list keeps the name)
@@ -3941,7 +3959,7 @@ local function drawProfitRows(key)
     row.sectionRow = nil
     -- Craft lives in the opened recipe on the right, not on every row
     row:SetCraft()
-    row.craft:Hide()
+    row.craftQuiet:Hide() row.craftHot:Hide()
     if not rawget(row, "pMat") then
       row.pMat = UI.Text(row, 12, S.text, "RIGHT")
       row.pSell = UI.Text(row, 12, S.text, "RIGHT")

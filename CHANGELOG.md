@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Leveling: at your rank's cap, Train leads (the plan's Train row and the next rank's "now" go quiet: "after training"); the red Craft is only on the step you're on (other rows keep a quiet Craft, greyed when your bags can't make it); the step tab reads "For your next craft" while training comes first; partial stock shows "18 more" (owned / needed on hover).
+- Enchanting: a later rod in your bags covers the earlier ones (a Runed Silver Rod does the copper rod's job), so the plan no longer asks for a copper rod you don't need.
 - Craft buttons use the game's red button (hover, pressed and a grey disabled look when your bags can't make one); everything else stays bronze. The window's close button is the game's framed X.
 - The cooldown box under profession windows moves below the Next: line when both don't fit side by side.
 - Item Finder: ways read on one line (Buy ready-made · ~2g 74s · Search AH); Materials opens compact rows inside the crafting section (icon, name, 0 / 24 or a check, the row opens it) instead of a table; the price basis is in the tooltips.

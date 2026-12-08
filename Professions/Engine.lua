@@ -1737,9 +1737,21 @@ end
 
 -- The tools the plan reaches: { item, recipe, step, have } where step is the first step
 -- that needs it and have says one is already in your bags or bank
+-- Enchanting's rods go in a line: a later rod in your bags does a lower rod's job, so a Runed
+-- Silver Rod covers recipes that ask for the copper one (Wowhead's WoW Forever Enchanting guide
+-- uses each rod only until the next replaces it, 2026-11-03; not a confirmed client rule).
+NW.TOOL_CHAIN = { enchanting = true }
 function NW.PlanTools(key, plan)
   local out = {}
-  for _, t in ipairs(NW.TOOLS[key] or {}) do
+  local list = NW.TOOLS[key] or {}
+  local function owned(i)
+    if (NW.ItemCount(list[i][1]) or 0) > 0 then return true end
+    if NW.TOOL_CHAIN[key] then
+      for j = i + 1, #list do if (NW.ItemCount(list[j][1]) or 0) > 0 then return true end end
+    end
+    return false
+  end
+  for ti, t in ipairs(list) do
     if plan.to > t[2] then
       local at
       for _, st in ipairs(plan.steps) do
@@ -1748,7 +1760,7 @@ function NW.PlanTools(key, plan)
       if at then
         local r
         if t[3] then for _, rr in ipairs(NW.RECIPES[key] or {}) do if rr.name == t[3] then r = rr break end end end
-        out[#out + 1] = { item = t[1], recipe = r, step = at, have = (NW.ItemCount(t[1]) or 0) > 0 }
+        out[#out + 1] = { item = t[1], recipe = r, step = at, have = owned(ti) }
       end
     end
   end
