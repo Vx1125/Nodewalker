@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Professions: a recipe learned at a trainer counts as known right away, without opening the profession window.
 - Leveling: the step you're on no longer repeats the Craft button; it's in the Next panel.
 - Alchemy Leveling: the Discolored Healing Potion line is no longer planned (its trainer needs the quest Wild Eyes first) unless you already know the recipe.
 - Fixed a Lua error when talking to some NPCs (secret GUID).

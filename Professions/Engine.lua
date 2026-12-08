@@ -661,6 +661,45 @@ NW.On("TRADE_SKILL_UPDATE", function() scanTradeSkill(); NW.InvalidatePlans() en
 NW.On("TRADE_SKILL_LIST_UPDATE", function() scanTradeSkill(); NW.InvalidatePlans() end)
 NW.On("TRADE_SKILL_DATA_SOURCE_CHANGED", function() C_Timer.After(0.5, scanTradeSkill) end)
 NW.On("NEW_RECIPE_LEARNED", function() C_Timer.After(0.5, scanTradeSkill); NW.InvalidatePlans() end)
+-- Learned at a trainer (or from a scroll) with the profession window closed: the window scan
+-- can't run, so the system message marks the recipe known until the next full scan.
+local function learnedName(name)
+  if type(name) ~= "string" or (issecretvalue and issecretvalue(name)) or name == "" then return end
+  for key, list in pairs(NW.RECIPES or {}) do
+    for _, r in ipairs(list) do
+      if r.name == name or (r.item and NW.ItemName and NW.ItemName(r.item) == name) then
+        NW.charDB.known[key] = NW.charDB.known[key] or {}
+        if not NW.charDB.known[key][r.name] then
+          NW.charDB.known[key][r.name] = true
+          NW.InvalidatePlans()
+          C_Timer.After(0.2, function() if NW.RefreshProfessions then NW.RefreshProfessions() end end)
+        end
+        return
+      end
+    end
+  end
+end
+local learnPats
+NW.On("CHAT_MSG_SYSTEM", function(msg)
+  if type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return end
+  if not learnPats then
+    learnPats = {}
+    for _, g in ipairs({ ERR_LEARN_RECIPE_S, ERR_LEARN_SPELL_S }) do
+      if type(g) == "string" then
+        local esc = g:gsub("%%s", "\1"):gsub("([%%%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("\1", "(.+)")
+        learnPats[#learnPats + 1] = "^" .. esc .. "$"
+      end
+    end
+  end
+  for _, pat in ipairs(learnPats) do
+    local name = msg:match(pat)
+    if name then
+      name = name:gsub("|H.-|h%[?(.-)%]?|h", "%1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+      learnedName(name)
+      return
+    end
+  end
+end)
 NW.On("CRAFT_SHOW", function() C_Timer.After(0.5, scanCraft) end)
 NW.On("CRAFT_UPDATE", function() scanCraft(); NW.InvalidatePlans() end)
 NW.On("TRAINER_SHOW", function() C_Timer.After(0.5, scanTrainer) end)
