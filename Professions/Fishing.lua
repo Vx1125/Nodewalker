@@ -594,24 +594,22 @@ do
   local TABS = { { "leveling", "Leveling", 84 }, { "combined", "Fishing + Cooking", 136 }, { "journal", "Journal", 76 } }
   local x = 0
   for _, t in ipairs(TABS) do
-    local b = CreateFrame("Button", nil, fp, "BackdropTemplate")
+    local b = CreateFrame("Button", nil, fp)
     b:SetSize(t[3], 26)
     b:SetPoint("TOPLEFT", W.iconBox, "BOTTOMLEFT", x, -10)
     x = x + t[3] + 4
-    UI.Flat(b, S.cell, S.edge)
-    b.label = UI.Text(b, 12, S.text, "CENTER")
-    b.label:SetPoint("CENTER")
+    b.label = UI.Text(b, 13, S.text, "CENTER")
+    b.label:SetPoint("CENTER", 0, 1)
     b.label:SetText(t[2])
     b.bar = b:CreateTexture(nil, "OVERLAY")
-    b.bar:SetPoint("BOTTOMLEFT", 1, 1)
-    b.bar:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.bar:SetPoint("BOTTOMLEFT", 6, 0)
+    b.bar:SetPoint("BOTTOMRIGHT", -6, 0)
     b.bar:SetHeight(2)
     b.bar:SetColorTexture(S.gold[1], S.gold[2], S.gold[3], 1)
     function b:SetSelected(on)
       self.on = on
       self.bar:SetShown(on)
       self.label:SetTextColor(unpack(on and S.gold or S.dim))
-      self:SetBackdropColor(unpack(on and S.hover or S.cell))
     end
     b:SetScript("OnEnter", function(self) if not self.on then self.label:SetTextColor(unpack(S.text)) end end)
     b:SetScript("OnLeave", function(self) self:SetSelected(self.on) end)
@@ -623,17 +621,16 @@ do
   local x2 = 0
   for i, v in ipairs(NW.COOK_VIEWS or {}) do
     local w = NW.COOK_VIEW_W[i]
-    local b = CreateFrame("Button", nil, fp, "BackdropTemplate")
+    local b = CreateFrame("Button", nil, fp)
     b:SetSize(w, 26)
     b:SetPoint("TOPLEFT", W.iconBox, "BOTTOMLEFT", x2, -10)
     x2 = x2 + w + 4
-    UI.Flat(b, S.cell, S.edge)
-    b.label = UI.Text(b, 12, S.text, "CENTER")
-    b.label:SetPoint("CENTER")
+    b.label = UI.Text(b, 13, S.text, "CENTER")
+    b.label:SetPoint("CENTER", 0, 1)
     b.label:SetText(v[2])
     b.bar = b:CreateTexture(nil, "OVERLAY")
-    b.bar:SetPoint("BOTTOMLEFT", 1, 1)
-    b.bar:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.bar:SetPoint("BOTTOMLEFT", 6, 0)
+    b.bar:SetPoint("BOTTOMRIGHT", -6, 0)
     b.bar:SetHeight(2)
     b.bar:SetColorTexture(S.gold[1], S.gold[2], S.gold[3], 1)
     b.bar:Hide()
@@ -641,12 +638,17 @@ do
     b.on = on
     b.bar:SetShown(on)
     b.label:SetTextColor(unpack(on and S.gold or S.dim))
-    b:SetBackdropColor(unpack(on and S.hover or S.cell))
     b:SetScript("OnEnter", function(self) if not self.on then self.label:SetTextColor(unpack(S.text)) end end)
     b:SetScript("OnLeave", function(self) if not self.on then self.label:SetTextColor(unpack(S.dim)) end end)
     b:SetScript("OnClick", function() if not on and NW.SetCookView then NW.SetCookView(v[1]) end end)
     W.cookTabs[i] = b
   end
+  -- a hairline under the tabs, as in Leveling
+  W.tabRule = fp:CreateTexture(nil, "BACKGROUND")
+  W.tabRule:SetColorTexture(unpack(S.sep))
+  W.tabRule:SetHeight(1)
+  W.tabRule:SetPoint("TOPLEFT", W.iconBox, "BOTTOMLEFT", 0, -36)
+  W.tabRule:SetWidth(MID_W)
 end
 
 -- the list in the middle
@@ -750,6 +752,15 @@ for i = 1, 24 do
   r.headBg = r:CreateTexture(nil, "BACKGROUND", nil, 2)
   r.headBg:SetAllPoints()
   r.headBg:SetColorTexture(unpack(S.header))
+  -- the step you're on: a warm band and a gold edge
+  r.curBg = r:CreateTexture(nil, "BACKGROUND", nil, 3)
+  r.curBg:SetAllPoints()
+  r.curBg:SetColorTexture(S.gold[1], S.gold[2], S.gold[3], 0.08)
+  r.curEdge = r:CreateTexture(nil, "ARTWORK")
+  r.curEdge:SetPoint("TOPLEFT")
+  r.curEdge:SetPoint("BOTTOMLEFT")
+  r.curEdge:SetWidth(2)
+  r.curEdge:SetColorTexture(S.gold[1], S.gold[2], S.gold[3], 0.9)
   r.mark = UI.Text(r, 12, S.text, "CENTER")
   r.mark:SetPoint("LEFT", 2, 0)
   r.mark:SetWidth(16)
@@ -841,6 +852,8 @@ function F.drawRows()
       r:Show()
       r:EnableMouse(not it.colhead)
       r.headBg:SetShown(it.head and true or false)
+      r.curBg:SetShown(it.cur and true or false)
+      r.curEdge:SetShown(it.cur and true or false)
       r:SetStripe(not it.head and (i % 2 == 0))
       r:SetSelected(not it.head and it.selKey ~= nil and it.selKey == F.sel)
       r:SetAlpha(it.dim and 0.55 or 1)
@@ -1059,15 +1072,16 @@ local function panelStrip(k)
   return s
 end
 -- a line's tooltip: a hover area made the first time a line needs one
-local function lineTip(ln, fn, h)
-  if not fn then if ln.hit then ln.hit:Hide() end return end
+local function lineTip(ln, fn, h, click)
+  if not fn and not click then if ln.hit then ln.hit:Hide() end return end
   if not ln.hit then
     ln.hit = CreateFrame("Frame", nil, W.right)
     ln.hit:EnableMouse(true)
-    ln.hit:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_LEFT") self.fn(GameTooltip) GameTooltip:Show() end)
+    ln.hit:SetScript("OnEnter", function(self) if not self.fn then return end GameTooltip:SetOwner(self, "ANCHOR_LEFT") self.fn(GameTooltip) GameTooltip:Show() end)
     ln.hit:SetScript("OnLeave", GameTooltip_Hide)
+    ln.hit:SetScript("OnMouseUp", function(self) if self.click then self.click() end end)
   end
-  ln.hit.fn = fn
+  ln.hit.fn, ln.hit.click = fn, click
   ln.hit:ClearAllPoints()
   ln.hit:SetPoint("TOPLEFT", ln.l, "TOPLEFT", 0, 2)
   ln.hit:SetSize(RIGHT_W, h or 15)
@@ -1078,6 +1092,11 @@ F.lineTip = lineTip
 -- { icons = { {id, qty|false, state, ctx}, ... }, label = text } ; any line may have tip = function(tooltip)
 function F.detail(head, icon, title, sub, rows, b1, b2)
   W.rHead.text:SetText(head or "")
+  -- no heading (head ""): the title leads
+  local headed = (head or "") ~= ""
+  W.rHead:SetShown(headed)
+  W.rIconBox:ClearAllPoints()
+  if headed then W.rIconBox:SetPoint("TOPLEFT", W.rHead, "BOTTOMLEFT", 0, -8) else W.rIconBox:SetPoint("TOPLEFT", W.right, "TOPLEFT", 0, 0) end
   W.rIconBox:SetShown(icon ~= nil)
   W.rIcon:SetTexture(icon)
   W.rTitle:SetText(title or "")
@@ -1086,7 +1105,7 @@ function F.detail(head, icon, title, sub, rows, b1, b2)
   for _, b in ipairs(W.bars) do b:Hide() end
   W.map:Hide()
   local n, nb, ns = 0, 0, 0
-  local usedBtn = false
+  local usedBtn, inline1, inline2 = false, false, false
   for _, ln in ipairs(W.lines) do if ln.arrow then ln.arrow:Hide() end end
   for _, row in ipairs(rows or {}) do
     if row == "gap" then
@@ -1181,6 +1200,22 @@ function F.detail(head, icon, title, sub, rows, b1, b2)
         if ln.hit and row.tip then ln.hit:ClearAllPoints() ln.hit:SetPoint("TOPLEFT", ln.v, "TOPLEFT", 0, 9) ln.hit:SetWidth(row.item2 and ITEM2_INFO or 70) end
         y = y - 28
       end
+    elseif row.button then
+      -- buttons in the flow (Show on map under the place it shows)
+      local half = math.floor((RIGHT_W - 6) / 2)
+      local function inl(b, spec, x, w)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", x, y - 2)
+        b:SetWidth(w)
+        b:SetText(spec[1])
+        b:SetScript("OnClick", spec[2])
+        b:SetEnabled(spec[2] ~= nil)
+        b:Show()
+      end
+      inl(W.btn1, row.button, 0, row.button2 and half or RIGHT_W)
+      inline1 = true
+      if row.button2 then inl(W.btn2, row.button2, half + 6, half) inline2 = true end
+      y = y - 32
     elseif row.stats then
       -- values side by side, each under its small label
       local cw = math.floor(RIGHT_W / #row.stats)
@@ -1259,7 +1294,7 @@ function F.detail(head, icon, title, sub, rows, b1, b2)
         y = y - 15
       end
       ln.l:Show() ln.v:Show()
-      lineTip(ln, row.tip)
+      lineTip(ln, row.tip, nil, row.click)
     end
   end
   for i = n + 1, #W.lines do W.lines[i].l:Hide() W.lines[i].v:Hide() lineTip(W.lines[i], nil) end
@@ -1275,8 +1310,8 @@ function F.detail(head, icon, title, sub, rows, b1, b2)
     b:SetEnabled(spec[2] ~= nil)
     b:Show()
   end
-  place(W.btn1, b1, 0)
-  place(W.btn2, b2, b1 and (math.floor((RIGHT_W - 6) / 2) + 6) or 0)
+  if not inline1 then place(W.btn1, b1, 0) end
+  if not inline2 then place(W.btn2, b2, b1 and (math.floor((RIGHT_W - 6) / 2) + 6) or 0) end
 end
 
 -- open a zone's map (fishing data is by zone, so no pin)
@@ -1479,6 +1514,36 @@ local function lureRow(b)
   return row
 end
 
+-- your fishing and this stretch's lure, on one row: "Fishing 7" or "Fishing 32 with lure";
+-- the lure's icon shows whether you carry one, its +N whether it's on; Base / Bonus / Effective on hover
+function F.lureLine(b)
+  local rank, _, bonus = F.skill()
+  local lure = F.lureOn()
+  local eq = {}
+  F.equipLines(eq)
+  local tip = eq[1] and eq[1].tip
+  local text = not rank and (H.dim .. "Fishing not learned|r")
+    or (bonus > 0 and ("Fishing %d %swith %s|r"):format(rank + bonus, H.dim, lure and "lure" or "gear"))
+    or ("Fishing %d"):format(rank)
+  local want
+  for _, l in ipairs(F.LURES) do if l[1] == b.lure then want = l end end
+  if not want then return { text, tip = tip } end
+  local row = lureRow(b)
+  local lb = lure and F.lureBonus()
+  local on = lure and (lb or bonus) >= want[2]
+  local have = NW.ItemCount(want[1]) or 0
+  row.text = text
+  row.item[3] = on and "made" or "ok"
+  row.info = on and (BLUE_HEX .. "+" .. (lb or want[2]) .. " on|r") or (have > 0 and ("+%d"):format(want[2])) or (H.dim .. "+" .. want[2] .. "|r")
+  row.tip = function(tt)
+    if tip then tip(tt) else tt:SetText("Fishing skill", 1, 1, 1) end
+    tt:AddLine(" ")
+    tt:AddDoubleLine(F.itemName(want[1]), "+" .. want[2], 1, 1, 1, 1, 1, 1)
+    tt:AddLine(on and "On your pole." or have > 0 and ("%d in your bags."):format(have) or "None in your bags.", S.dim[1], S.dim[2], S.dim[3], true)
+  end
+  return row
+end
+
 function F.zoneDetail(zone, bi, later)
   local b = F.BRACKETS[bi]
   local here, range = F.fishIn(zone, bi)
@@ -1542,7 +1607,7 @@ function F.zoneDetail(zone, bi, later)
     end })
 end
 
-function F.rankDetail(r, prof)
+function F.rankDetail(r, prof, plain)
   local level = UnitLevel and UnitLevel("player") or 60
   local rows = {}
   if r.skill then rows[#rows + 1] = { "Skill", tostring(r.skill) } end
@@ -1568,6 +1633,11 @@ function F.rankDetail(r, prof)
     rows[#rows + 1] = { F.TRAINERS.both[1], color = S.dim }
   end
   local mapFn = r.map and function() if OpenWorldMap then pcall(OpenWorldMap, r.map) end end or nil
+  if plain then
+    F.detail("", r.item and NW.ItemIcon(r.item) or "Interface\\Icons\\INV_Misc_Book_09", "Train " .. r.name .. " Fishing",
+      r.skill and ("Requires Fishing %d  ·  cap %d"):format(r.skill, r.cap) or ("Fishing to %d"):format(r.cap), rows, mapFn and { "Show on map", mapFn } or nil)
+    return
+  end
   F.detail("Training", r.item and NW.ItemIcon(r.item) or "Interface\\Icons\\INV_Misc_Book_09", r.name .. " Fishing",
     ("Fishing to %d"):format(r.cap), rows, mapFn and { "Show on map", mapFn } or nil)
 end
@@ -1678,18 +1748,22 @@ local function profLine(y, key, label, color)
   f.bar:SetHeight(5)
   f.bar:SetPoint("LEFT", f.barBg, "LEFT")
   local field = key == "fishing" and "fishTo" or "cookTo"
-  f.target = UI.Dropdown(f, 150, "Target", { { 75, "75" }, { 150, "150" }, { 225, "225" }, { 300, "300" } },
+  f.target = UI.Dropdown(f, 70, "", { { 75, "75" }, { 150, "150" }, { 225, "225" }, { 300, "300" } },
     function() return F.cfg()[field] or 300 end, function(v) F.cfg()[field] = v; F.Redraw() end, 70)
   f.target:SetPoint("RIGHT", 0, 0)
   return f
 end
 W.fishLine = profLine(0, "fishing", "Fishing", F.BLUE)
 W.cookLine = profLine(-24, "cooking", "Cooking", S.gold)
+-- one Target label for both dropdowns, between them
+W.targetCap = UI.Text(W.combo, 12, S.dim, "RIGHT")
+W.targetCap:SetPoint("RIGHT", W.combo, "TOPRIGHT", -78, -23)
+W.targetCap:SetText("Target")
 W.box2y = TOP + 56
-W.mode = UI.Dropdown(W.combo, 220, "Fish", { { false, "Catch them" }, { true, "Catch or buy" } },
-  function() return F.cfg().buyFish or false end, function(v) F.cfg().buyFish = v or nil; F.Redraw() end, 170,
+W.mode = UI.Dropdown(W.combo, 130, "", { { false, "Catch them" }, { true, "Catch or buy" } },
+  function() return F.cfg().buyFish or false end, function(v) F.cfg().buyFish = v or nil; F.Redraw() end, 130,
   "Catch them: never plans to buy fish. Catch or buy: buys a fish you can't catch yet.")
-W.opts = UI.CheckMenu(W.combo, "Options", 100, {
+W.opts = UI.CheckMenu(W.combo, "Plan options", 120, {
   { "Non-fish recipes", function() return F.cfg().nonFish end, function(v) F.cfg().nonFish = v or nil end,
     "Meat and other ingredients you'd buy or farm, where they're cheaper or fill a gap." },
   { "Recipes to buy", function() return not F.cfg().noRecipes end, function(v) F.cfg().noRecipes = (not v) or nil end,
@@ -1709,34 +1783,48 @@ local function actionIcon(a)
   return KIND_ICON[a.kind]
 end
 -- what a row says next to its icon: the icon and the section say the action
+-- what a row says: a short action, as the game's own lists would put it
+local function itemsLabel(verb, list)
+  local e = list and list[1]
+  if not e then return verb end
+  local nm, ok = F.itemName(e.id)
+  if not ok then return verb .. (#list > 1 and (" " .. #list .. " items") or "") end
+  return ("%s %d %s"):format(verb, e.need, nm) .. (#list > 1 and (H.dim .. "  +" .. (#list - 1) .. "|r") or "")
+end
 function F.shortLabel(a)
   local k = a.kind
-  if k == "catch" then return (a.buy and "Buy " or "") .. (F.itemName(a.fish)):gsub("^Raw ", "") end
-  if k == "cook" then return a.recipe.name end
+  if k == "catch" then return (a.buy and "Buy " or "Catch ") .. (F.itemName(a.fish)):gsub("^Raw ", "") end
+  if k == "cook" then return "Cook " .. a.recipe.name end
   if k == "recipe" then return "Recipe: " .. a.recipe.name end
   if k == "train" then
     local r = a.rank or a.crank
-    return ("%s  %s%s|r"):format(r.name, H.dim, a.prof == "fishing" and "Fishing" or "Cooking")
+    return ("Train %s %s"):format(r.name, a.prof == "fishing" and "Fishing" or "Cooking")
   end
   if k == "fishto" then
     local b = a.b
     local z = b and (b.best or F.sortZones(b.zones)[1])
-    return z and ("Fish: " .. z) or a.label
+    return z and ("Fish in " .. z) or a.label
   end
-  if k == "vendor" then return "Vendor" end
-  if k == "other" then return "Ingredients" end
+  if k == "vendor" then return itemsLabel("Buy", a.items) end
+  if k == "other" then return itemsLabel("Get", a.items) end
   return a.label
 end
-local function actionRight(a)
+local function actionRight(a, plan)
   if a.kind == "catch" then
     return ("%s%d|r%s/~%d|r"):format(a.have >= a.need and H.good or H.text, a.have, H.dim, a.need)
   elseif a.kind == "cook" then
-    return ("×%d %s %d"):format(a.step.crafts, ARROW, a.step.to)
+    return ("×%d %s %sCooking|r %d"):format(a.step.crafts, ARROW, H.dim, a.step.to)
   elseif a.kind == "fishto" then
-    return ("%s %d"):format(ARROW, a.to)
+    -- where training stops further gains: the cap
+    local _, fmax = NW.ProfSkill("fishing")
+    local capped = not a.done and a.to == (fmax or 75) and a.to < (plan and plan.fishTo or 300)
+    return ("%s %d"):format(ARROW, a.to) .. (capped and (H.dim .. "  cap|r") or "")
   elseif a.kind == "train" then
     local r = a.rank or a.crank
-    return a.blocked and (H.bad .. a.blocked .. "|r") or (r.skill and ("%d+"):format(r.skill) or "")
+    if a.done or not r.skill then return a.done and "" or (a.blocked and (H.bad .. a.blocked .. "|r") or "") end
+    if a.blocked then return H.bad .. a.blocked .. "|r" end
+    local now = NW.ProfSkill(a.prof)
+    return ((now or 0) >= r.skill and H.good or H.dim) .. ("Requires %s %d"):format(a.prof == "fishing" and "Fishing" or "Cooking", r.skill) .. "|r"
   elseif a.kind == "recipe" then
     return money(a.cost)
   end
@@ -1756,16 +1844,19 @@ function F.combinedItems(plan)
       if a.kind == "fishto" then fLo, fHi = math.min(fLo or a.from, a.from), math.max(fHi or a.to, a.to) end
       if a.kind == "cook" then cLo, cHi = math.min(cLo or a.step.from, a.step.from), math.max(cHi or a.step.to, a.step.to) end
     end
-    local parts = {}
-    if fLo then parts[#parts + 1] = ("Fishing %d-%d"):format(fLo, fHi) end
-    if cLo then parts[#parts + 1] = ("Cooking %d-%d"):format(cLo, cHi) end
-    local what = #parts > 0 and table.concat(parts, "  ·  ") or ("%s  %d-%d"):format(ph.name, ph.lo, ph.hi)
-    items[#items + 1] = { head = true, text = what .. tag, foldKey = key, folded = folded }
+    -- fishing on the left; cooking, where it advances, on the right
+    local what, cookPart
+    if cLo then cookPart = ("%sCooking %d %s %d|r"):format(H.gold, math.max(cLo, plan.cookNow or 0), ARROW, cHi) end
+    if fLo then what = ("Fishing %d-%d"):format(fLo, fHi)
+    elseif cLo then what, cookPart = ("Cooking %d-%d"):format(cLo, cHi), nil
+    else what = ("%s  %d-%d"):format(ph.name, ph.lo, ph.hi) end
+    items[#items + 1] = { head = true, text = what .. tag, foldKey = key, folded = folded, right = (not ph.done) and cookPart or nil }
+    local later = plan.current and ph.ti > plan.current.ti
     if not folded then
       for ai, a in ipairs(ph.actions) do
         local state = a.done and "done" or a.blocked and "blocked" or (plan.next == a and "next") or nil
         local label = F.shortLabel(a)
-        if plan.next == a then label = H.gold .. label .. "|r" elseif a.blocked then label = H.dim .. label .. "|r" end
+        if plan.next == a then label = H.gold .. label .. "|r" elseif a.blocked or later then label = H.dim .. label .. "|r" end
         -- what connects them: a catch shows the dish it's cooked into, a cook
         -- step its fish and other ingredients (one craft's worth)
         local strip
@@ -1794,8 +1885,8 @@ function F.combinedItems(plan)
             strip[#strip + 1] = { re[1], re[2], st }
           end
         end
-        items[#items + 1] = { icon = actionIcon(a), mark = mark(state), text = label, right = actionRight(a),
-          selKey = ("a%d:%d"):format(ph.ti, ai), action = a, dim = a.done or ph.done, strip = strip }
+        items[#items + 1] = { icon = actionIcon(a), mark = mark(state), text = label, right = actionRight(a, plan),
+          selKey = ("a%d:%d"):format(ph.ti, ai), action = a, dim = a.done or ph.done, strip = strip, cur = plan.next == a }
       end
     end
   end
@@ -1890,7 +1981,7 @@ function F.actionDetail(a, plan)
     for z = 1, math.min(6, #alt) do altI[z] = fishIcons({ alt[z] })[1] end
     rows[#rows + 1] = { icons = altI, label = "Or", tip = function(tt)
       tt:SetText("Also gives skill-ups", 1, 1, 1) tt:AddLine("Other fish whose recipes level Cooking here.", d[1], d[2], d[3], true) end }
-    F.detail(a.buy and "Buy" or "Catch", NW.ItemIcon(a.fish), F.itemName(a.fish),
+    F.detail("", NW.ItemIcon(a.fish), (a.buy and "Buy " or "Catch ") .. (F.itemName(a.fish)):gsub("^Raw ", ""),
       ("%s%d|r / ~%d"):format(a.have >= a.need and H.good or H.text, a.have, a.need), rows,
       zones[1] and { "Show on map", F.showZone(zones[1]) } or nil,
       { "Item Finder", function() NW.OpenFishFinder(a.fish) end })
@@ -1911,11 +2002,11 @@ function F.actionDetail(a, plan)
     if not known then
       rows[#rows + 1] = { "Recipe", (r.src == "trainer" or r.src == "rank") and "trainer" or (H.bad .. "to get|r") }
     end
-    F.detail("Cook", r.item and NW.ItemIcon(r.item) or nil, r.name, ("×~%d  ·  Cooking %d-%d"):format(stp.crafts, stp.from, stp.to), rows,
+    F.detail("", r.item and NW.ItemIcon(r.item) or nil, "Cook " .. r.name, ("×~%d  %s  Cooking %d %s %d"):format(stp.crafts, ARROW, stp.from, ARROW, stp.to), rows,
       #missing > 0 and NW.SearchAH and { "Search missing", function() NW.SearchAH(missing) end } or nil,
       { "Cooking plan", function() NW.OpenProfession("cooking") end })
   elseif k == "train" then
-    if a.prof == "fishing" then F.rankDetail(a.rank) return end
+    if a.prof == "fishing" then F.rankDetail(a.rank, nil, true) return end
     local ru = a.crank
     local who, where, mapID, x, y = NW.RankWhere("cooking", ru.name)
     local level = UnitLevel and UnitLevel("player") or 60
@@ -1924,7 +2015,7 @@ function F.actionDetail(a, plan)
       { who or "Any cooking trainer" } }
     if where then rows[#rows + 1] = { where, color = S.dim } end
     if a.cost then rows[#rows + 1] = { "Cost", NW.Money(a.cost, "mid") } end
-    F.detail("Train", "Interface\\Icons\\INV_Misc_Book_09", ru.name .. " Cooking", ("Cooking to %d"):format(ru.cap), rows,
+    F.detail("", "Interface\\Icons\\INV_Misc_Book_09", "Train " .. ru.name .. " Cooking", ("Requires Cooking %d  ·  cap %d"):format(ru.skill or 0, ru.cap), rows,
       mapID and { "Show on map", function() NW.PinMap(mapID, x, y, who) end } or nil)
   elseif k == "recipe" then
     local r = a.recipe
@@ -1944,26 +2035,52 @@ function F.actionDetail(a, plan)
     rows[#rows + 1] = { icons = r.item and recipeIcons({ r }) or {}, label = "Makes" }
     local nm, ok
     if r.recipeItem then nm, ok = F.itemName(r.recipeItem) end
-    F.detail("Recipe", r.recipeItem and NW.ItemIcon(r.recipeItem) or "Interface\\Icons\\INV_Scroll_03", r.name,
+    F.detail("", r.recipeItem and NW.ItemIcon(r.recipeItem) or "Interface\\Icons\\INV_Scroll_03", "Recipe: " .. r.name,
       a.done and (H.good .. "Known|r") or ("Learn at Cooking %d"):format(r.orange or r.yellow),
       rows, ok and NW.SearchAH and { "Search", function() NW.SearchAH({ { nm, 1 } }) end } or nil)
   elseif k == "fishto" then
+    -- where to go, the map, then the other waters folded away
     local b = a.b
-    local rows = {}
-    for _, z in ipairs(F.sortZones(b.zones)) do
-      if #rows < 4 then rows[#rows + 1] = { z .. ((b.best == z) and (H.gold .. "  best|r") or ""), color = F.hostile(z) and S.dim or S.text } end
-    end
-    if #b.zones > 4 then rows[#rows + 1] = { ("+%d more"):format(#b.zones - 4), color = S.dim, tip = function(tt)
-      tt:SetText("Also", 1, 1, 1)
-      local list = F.sortZones(b.zones)
-      for z = 5, #list do tt:AddLine(list[z], 1, 1, 1) end
-    end } end
-    rows[#rows + 1] = "gap"
-    lureFor(b, rows)
-    F.equipLines(rows)
+    local zones = F.sortZones(b.zones)
+    local dest = b.best or zones[1]
     local now = plan.fishNow or a.from
-    F.detail("Fishing", "Interface\\Icons\\Trade_Fishing", ("Fishing %d %s %d"):format(math.max(now, a.from), ARROW, a.to), "", rows,
-      { "Show on map", F.showZone(b.best or F.sortZones(b.zones)[1]) })
+    local rows = { { button = { "Show on map", F.showZone(dest) } } }
+    local others = {}
+    for _, z in ipairs(zones) do if z ~= dest then others[#others + 1] = z end end
+    if #others > 0 then
+      local open = F.otherOpen
+      rows[#rows + 1] = { ("|TInterface\\Buttons\\UI-%sButton-Up:12:12:0:0|t Other spots  %s%d|r"):format(open and "Minus" or "Plus", H.dim, #others),
+        color = S.gold, click = function() F.otherOpen = not F.otherOpen F.Redraw() end }
+      if open then
+        for z = 1, math.min(6, #others) do
+          local zn = others[z]
+          rows[#rows + 1] = { "    " .. zn, color = F.hostile(zn) and S.dim or S.text, click = F.showZone(zn), tip = function(tt)
+            tt:SetText(zn, 1, 1, 1)
+            if F.hostile(zn) then tt:AddLine("The other faction's city", S.bad[1], S.bad[2], S.bad[3]) end
+            tt:AddLine("Click: show on map", S.dim[1], S.dim[2], S.dim[3])
+          end }
+        end
+        if #others > 6 then rows[#rows + 1] = { ("    +%d more"):format(#others - 6), color = S.dim, tip = function(tt)
+          tt:SetText("Also", 1, 1, 1)
+          for z = 7, #others do tt:AddLine(others[z], 1, 1, 1) end
+        end } end
+      end
+    end
+    -- the cap: where this stretch stops until you train
+    local _, fmax = NW.ProfSkill("fishing")
+    if not a.done and a.to == (fmax or 75) and a.to < (plan.fishTo or 300) then
+      local nr = F.nextRank(fmax)
+      rows[#rows + 1] = { ("Cap %d"):format(a.to), nr and ("Train %s"):format(nr.name) or "", tip = function(tt)
+        tt:SetText(("Fishing stops at %d"):format(a.to), 1, 1, 1)
+        if nr then tt:AddLine(("%s Fishing raises it to %d. You can train from %d."):format(nr.name, nr.cap, nr.skill or 0), S.dim[1], S.dim[2], S.dim[3], true) end
+      end }
+    end
+    rows[#rows + 1] = "gap"
+    local lr = F.lureLine(b)
+    if lr then rows[#rows + 1] = lr end
+    local sub = ("Fishing %d %s %d"):format(math.max(now, a.from), ARROW, a.to)
+    if a.done then sub = sub .. "  " .. H.good .. "done|r" elseif plan.next ~= a then sub = H.dim .. sub .. "|r" end
+    F.detail("", "Interface\\Icons\\Trade_Fishing", "Fish in " .. dest, sub, rows)
   elseif k == "vendor" or k == "other" then
     local icons, search = {}, {}
     for _, e in ipairs(a.items) do
@@ -1971,7 +2088,7 @@ function F.actionDetail(a, plan)
       icons[#icons + 1] = { e.id, e.need, e.have >= e.need and "ok" or "short", { need = e.need, have = e.have } }
       if e.have < e.need and ok then search[#search + 1] = { nm, e.need - e.have } end
     end
-    F.detail(k == "vendor" and "Vendor" or "Ingredients", actionIcon(a), k == "vendor" and "Vendor supplies" or "Other ingredients",
+    F.detail("", actionIcon(a), F.shortLabel(a):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""),
       k == "vendor" and "Trade goods and cooking vendors" or "", { { icons = icons, label = "Need" } },
       k == "other" and #search > 0 and NW.SearchAH and { "Search missing", function() NW.SearchAH(search) end } or nil)
   elseif k == "learn" then
@@ -2112,7 +2229,7 @@ function F.Redraw()
       F.detail("Plan", nil, "", "", rows)
     end
     -- the plan's money stays in view under any step
-    W.sum:SetText(("%sTo pay|r  %s%s    %sCatch worth|r  %s"):format(H.dim, NW.Money(plan.pay, "gs"), plan.unknownPrice and (H.bad .. " +?|r") or "",
+    W.sum:SetText(("%sTo pay|r %s%s   %sCatch worth|r %s"):format(H.dim, NW.Money(plan.pay, "gs"), plan.unknownPrice and (H.bad .. " +?|r") or "",
       H.dim, plan.value > 0 and ("~" .. NW.Money(plan.value, "gs")) or "–"))
   end
   W.sum:SetShown(t == "combined")
@@ -2138,14 +2255,36 @@ W.filters = UI.CheckMenu(fp, "Filters", 100, {
   { "In my Fishing + Cooking plan", function() return F.cfg().fPlan end, function(v) F.cfg().fPlan = v or nil end },
 }, function() F.offset = 0; F.Redraw() end)
 W.filters:SetPoint("TOPRIGHT", fp, "TOPLEFT", MID_W, -TOP)
+-- plan options together: what to do about fish, the rest, and the plan's money beside them
 W.mode:SetPoint("TOPLEFT", W.combo, "TOPLEFT", 0, -50)
-W.opts:SetPoint("TOPRIGHT", W.combo, "TOPRIGHT", 0, -50)
+W.opts:SetPoint("LEFT", W.mode, "RIGHT", 6, 0)
 W.box2y = TOP + 80
 W.combo:SetHeight(80)
-W.sum = UI.Text(fp, 11, S.text)
-W.sum:SetPoint("BOTTOMLEFT", W.right, "BOTTOMLEFT", 0, 4)
-W.sum:SetWidth(RIGHT_W)
+W.sum = UI.Text(W.combo, 11, S.text, "RIGHT")
+W.sum:SetPoint("RIGHT", W.combo, "TOPRIGHT", 0, -62)
+W.sum:SetWidth(MID_W - 130 - 6 - 120 - 10)
+W.sum:SetWordWrap(false)
 W.sum:Hide()
+W.sumHit = CreateFrame("Frame", nil, W.combo)
+W.sumHit:SetPoint("TOPRIGHT", W.combo, "TOPRIGHT", 0, -52)
+W.sumHit:SetSize(220, 20)
+W.sumHit:EnableMouse(true)
+W.sumHit:SetScript("OnEnter", function(self)
+  local plan = F.plan
+  if not plan then return end
+  local d = S.dim
+  GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+  GameTooltip:SetText("Plan", 1, 1, 1)
+  local catch = 0
+  for _, a in ipairs(plan.fish) do if not a.buy then catch = catch + math.max(0, a.need - a.have) end end
+  GameTooltip:AddDoubleLine("Fish to catch", ("~%d"):format(catch), d[1], d[2], d[3], 1, 1, 1)
+  GameTooltip:AddDoubleLine("To pay", NW.Money(plan.pay, "gs") .. (plan.unknownPrice and " +?" or ""), d[1], d[2], d[3], 1, 1, 1)
+  GameTooltip:AddDoubleLine("Catch worth", plan.value > 0 and ("~" .. NW.Money(plan.value, "gs")) or "–", d[1], d[2], d[3], 1, 1, 1)
+  GameTooltip:AddLine("To pay: training, recipes, supplies and fish to buy, at today's prices. Catch worth: your catch at auction. Both are estimates.", d[1], d[2], d[3], true)
+  if plan.unknownPrice then GameTooltip:AddLine("+?: some prices aren't known.", d[1], d[2], d[3], true) end
+  GameTooltip:Show()
+end)
+W.sumHit:SetScript("OnLeave", GameTooltip_Hide)
 
 ------------------------------------------------------------------------
 -- Journal: your catches by fish, by zone, and by session

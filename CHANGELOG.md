@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Fishing + Cooking: the step panel leads with where to go (Fish in Durotar, Fishing 7 ▸ 75) and Show on map; other spots fold away; your skill and the lure share one row (+25 on, or in your bags).
+- Fishing + Cooking: steps read as actions (Catch, Cook, Train Journeyman Fishing with Requires Fishing 50, Buy 3 Mild Spices); the current step is marked in gold; cooking progress sits on the phases where Cooking rises; the cap shows where training is needed.
+- Fishing + Cooking: one Target label, plan options together, and To pay / Catch worth beside them (hover for the details).
 - Missing recipes: Trainer only names trainers who teach the recipe, with their rank; Available now needs one who takes you at your skill (Doctor Herbert Halsey from 125). Opening a trainer, or being turned away, updates this.
 - Missing recipes: recipes with no known source are under Source › Unknown and not counted as missing.
 - Discolored healing potions: Apothecary Renferrel (Silverpine) or Odd Child (Westfall), not the Undercity trainers.
