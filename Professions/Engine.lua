@@ -1802,7 +1802,13 @@ function NW.ShoppingList(key, plan)
     end
     local r = st.recipe
     if keep and r and r.item and st.crafts then made[r.item] = (made[r.item] or 0) + st.crafts * (r.yield or 1) end
-    for _, t in ipairs(toolsAt[st] or {}) do if not t.have then add(t.item, 1, 0) end end
+    -- a tool: made from its materials when the plan has you make it (Runed Copper Rod), else bought
+    for _, t in ipairs(toolsAt[st] or {}) do
+      if not t.have then
+        if t.recipe then for _, re in ipairs(t.recipe.reagents) do add(re[1], re[2], 0) end
+        else add(t.item, 1, 0) end
+      end
+    end
     -- what the next rank's quest asks for
     if st.rankUp then
       local _, _, _, _, _, needs = NW.RankWhere(key, st.rankUp.name)

@@ -1,7 +1,10 @@
 # Changelog
 
 ## Unreleased
-- Item Finder: a recipe scroll shows its recipe's materials as icons (red edge: not in your bags), the cost a craft, Search missing and Open craft.
+- Item Finder: recipes, patterns and formulas use the Ways to get it layout: drop (creature · place · chance, Classic), vendor and auction house, each with its action; no empty instance maps. Teaches · Materials shows what the recipe needs.
+- Item Finder: Have it crafted shows the reagents to buy, plus the crafter's fee, and is never marked Cheapest.
+- Leveling: when the plan has you make a tool (Runed Copper Rod), the next step says Make Runed Copper Rod with what's missing, and both shopping lists count its materials (shared ones once) instead of the rod.
+- Fishing + Cooking: the recipe and supplies a cook step needs sit under it.
 - Leveling tips: Enchanting notes disenchanting skill-ups (less often past 20, none past 60); Alchemy says to keep a Philosopher's Stone for transmutes.
 - Fishing + Cooking: the step panel leads with where to go (Fish in Durotar, Fishing 7 ▸ 75) and Show on map; other spots fold away; your skill and the lure share one row (+25 on, or in your bags).
 - Fishing + Cooking: steps read as actions (Catch, Cook, Train Journeyman Fishing with Requires Fishing 50, Buy 3 Mild Spices); the current step is marked in gold; cooking progress sits on the phases where Cooking rises; the cap shows where training is needed.

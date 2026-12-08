@@ -785,6 +785,10 @@ for i = 1, 24 do
   r.tick = r:CreateTexture(nil, "ARTWORK")
   r.tick:SetColorTexture(S.edge[1], S.edge[2], S.edge[3], 0.9)
   r.tick:SetHeight(1)
+  -- a cook row's line down to what it needs (recipe, supplies) nested under it
+  r.link2 = r:CreateTexture(nil, "ARTWORK")
+  r.link2:SetColorTexture(S.edge[1], S.edge[2], S.edge[3], 0.9)
+  r.link2:SetWidth(1)
   r:SetScript("OnClick", function(self)
     local it = self.item
     if not it or it.colhead then return end
@@ -872,9 +876,10 @@ function F.drawRows()
       end
       -- a catch under its dish: indented, a line from its icon down to the dish's
       r.icon:ClearAllPoints()
-      r.icon:SetPoint("LEFT", it.child and 38 or 20, 0)
+      r.icon:SetPoint("LEFT", (it.child or it.sub) and 38 or 20, 0)
       r.link:Hide()
       r.tick:Hide()
+      r.link2:Hide()
       -- Leveling's zone rows: the place in its column, no map icon; captions on top
       r.text:ClearAllPoints()
       if it.colhead or it.zone then
@@ -901,11 +906,27 @@ function F.drawRows()
         r.tick:SetPoint("LEFT", r, "LEFT", 29, 0)
         r.tick:SetWidth(8)
         r.tick:Show()
+      elseif it.sub then
+        -- under its cook row: the line from above, to this row (and on, unless it's the last)
+        r.link:ClearAllPoints()
+        r.link:SetPoint("TOP", r, "TOPLEFT", 29, 1)
+        r.link:SetPoint("BOTTOM", r, "BOTTOMLEFT", 29, it.subLast and (r:GetHeight() / 2) or -1)
+        r.link:Show()
+        r.tick:ClearAllPoints()
+        r.tick:SetPoint("LEFT", r, "LEFT", 29, 0)
+        r.tick:SetWidth(8)
+        r.tick:Show()
       elseif it.parent then
         r.link:ClearAllPoints()
         r.link:SetPoint("TOP", r, "TOPLEFT", 29, 1)
         r.link:SetPoint("BOTTOM", r, "TOPLEFT", 29, -(r:GetHeight() - 18) / 2)
         r.link:Show()
+      end
+      if it.parentBelow then
+        r.link2:ClearAllPoints()
+        r.link2:SetPoint("TOP", r, "BOTTOMLEFT", 29, (r:GetHeight() - 18) / 2)
+        r.link2:SetPoint("BOTTOM", r, "BOTTOMLEFT", 29, -1)
+        r.link2:Show()
       end
       r.icon:SetShown((it.icon ~= nil or it.head) and not it.zone and not it.colhead)
       r.icon:SetDesaturated(it.desat and true or false)
@@ -934,7 +955,7 @@ function F.drawRows()
       else
         strip:SetPoint("RIGHT", r, "RIGHT", -6 - rw, 0)
         -- the label stops short of the icons and the right-hand text
-        r.text:SetWidth(MID_W - 8 - 44 - 12 - rw - (n > 0 and (w + 8) or 0) - (it.child and 18 or 0))
+        r.text:SetWidth(MID_W - 8 - 44 - 12 - rw - (n > 0 and (w + 8) or 0) - ((it.child or it.sub) and 18 or 0))
       end
       strip:SetShown(n > 0)
     else
@@ -1910,6 +1931,32 @@ function F.combinedItems(plan)
         end
       end
     end
+  end
+  -- the recipe and supplies a cook step needs: nested under the first cook row that uses them
+  local function uses(r, list)
+    for _, re in ipairs(r.reagents or {}) do for _, e in ipairs(list or {}) do if e.id == re[1] then return true end end end
+  end
+  local i = 1
+  while i <= #items do
+    local a = items[i].action
+    if a and a.kind == "cook" then
+      local moved = {}
+      for j = #items, 1, -1 do
+        local b = items[j].action
+        if b and not items[j].nested and b.phase == a.phase
+          and ((b.kind == "recipe" and b.recipe == a.recipe) or ((b.kind == "vendor" or b.kind == "other") and uses(a.recipe, b.items))) then
+          table.insert(moved, 1, table.remove(items, j))
+          if j < i then i = i - 1 end
+        end
+      end
+      for k, m in ipairs(moved) do
+        m.nested, m.sub, m.subLast = true, true, k == #moved
+        table.insert(items, i + k, m)
+      end
+      if #moved > 0 then items[i].parentBelow = true end
+      i = i + #moved
+    end
+    i = i + 1
   end
   return items
 end

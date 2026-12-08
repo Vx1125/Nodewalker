@@ -420,7 +420,7 @@ end, 20)
 W.compare.label:SetFont(UI.FONT, 11, "")
 W.compare:SetPoint("TOPLEFT", mid, "BOTTOMLEFT", 0, -3)
 W.compare:Hide()
-UI.Tip(W.compare, "Compare crafts", "Every recipe the search finds, in every profession: its materials at today's prices, what's left to buy after your bags, and buying it ready-made.")
+UI.Tip(W.compare, "Compare crafts", "Every recipe the search finds, in every profession: its materials at today's prices, what's left to buy after your bags, and buying it ready-made. It counts recipes, enchants included, so it can differ from the item count.")
 W.midEmpty = UI.Text(mid, 12, S.dim, "CENTER")
 W.midEmpty:SetPoint("TOP", 0, -20)
 W.midEmpty:SetWidth(L_W - 20)
@@ -2027,7 +2027,6 @@ local function viewVendor(e)
   action(W.main, "Show on map", function()
     if pick and pick.mapID and NW.PinMap then NW.PinMap(pick.mapID, pick.x, pick.y, pick.u.name) end
   end, nil, nil, pick ~= nil and pick.mapID ~= nil)
-  if e.recipe then W.recipeMats(e) end
 end
 
 -- Recipes: who drops the recipe, where, and the chance (instances have no map)
@@ -2084,76 +2083,6 @@ W.viewDrop = function(e)
   action(W.main, "Show on map", function()
     if pick and pick.mapID and NW.PinMap then NW.PinMap(pick.mapID, d.x, d.y, d.name) end
   end, nil, nil, pick ~= nil and pick.mapID ~= nil)
-  W.recipeMats(e)
-end
--- a recipe scroll: what its recipe takes, under the map (click one to open it), a search for
--- what's missing, and the crafted item's own page
-W.recipeMats = function(e)
-  local rr = e.recipe
-  if not (rr and rr.reagents and #rr.reagents > 0) then return end
-  if not W.matStrip then
-    -- the materials as their icons, as in Professions: count per craft, red edge when short
-    W.matHandler = {
-      tip = function(icon)
-        local id = icon.id
-        GameTooltip:SetOwner(icon, "ANCHOR_RIGHT")
-        if not pcall(GameTooltip.SetItemByID, GameTooltip, id) then GameTooltip:SetText(NW.ItemName(id) or ("item " .. id), 1, 1, 1) end
-        local d = S.dim
-        GameTooltip:AddLine(" ")
-        GameTooltip:AddDoubleLine("Each craft", icon.qty, d[1], d[2], d[3], 1, 1, 1)
-        GameTooltip:AddDoubleLine("In your bags", icon.ctx.have or 0, d[1], d[2], d[3], 1, 1, 1)
-        local p = NW.Price(id)
-        if p then GameTooltip:AddDoubleLine("Price", NW.Money(p, "mid"), d[1], d[2], d[3], 1, 1, 1) end
-        if M.Get(id) then GameTooltip:AddDoubleLine("Click", "open it", d[1], d[2], d[3], 1, 1, 1) end
-        GameTooltip:AddDoubleLine("Shift-click", "link in chat", d[1], d[2], d[3], 1, 1, 1)
-        GameTooltip:Show()
-      end,
-      click = function(icon)
-        if IsShiftKeyDown and IsShiftKeyDown() then
-          local link = select(2, NW.ItemInfo(icon.id))
-          if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
-          return
-        end
-        W.goTo(icon.id)
-      end,
-    }
-    W.matCap = UI.Text(right, 11, S.dim)
-    W.matStrip = UI.ReagentStrip(right, W.matHandler, 36)
-    W.matSum = UI.Text(right, 11, S.text)
-  end
-  local missing, all, cost, priced, short = {}, {}, 0, true, 0
-  W.matStrip:Begin()
-  for _, re in ipairs(rr.reagents) do
-    local id, n = re[1], re[2]
-    local nm = NW.ItemName(id)
-    local have = NW.ItemCount and NW.ItemCount(id) or 0
-    if not nm and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
-    if nm then
-      all[#all + 1] = { nm, n }
-      if have < n then missing[#missing + 1] = { nm, n - have } end
-    end
-    if have < n then short = short + 1 end
-    local p = NW.Price(id)
-    if p then cost = cost + p * n else priced = false end
-    local ic = W.matStrip:Add(id, n, have >= n and "ok" or "short")
-    ic.ctx.have = have
-  end
-  local rows = W.matStrip:Finish(math.min(R_W - 180, #rr.reagents * 41))
-  W.matCap:ClearAllPoints()
-  W.matCap:SetPoint("TOPLEFT", W.strip, "BOTTOMLEFT", 0, -(4 + 22 + 10))
-  W.matCap:SetText("Materials  ·  " .. rr.name)
-  W.matStrip:ClearAllPoints()
-  W.matStrip:SetPoint("TOPLEFT", W.matCap, "BOTTOMLEFT", 0, -6)
-  W.matSum:ClearAllPoints()
-  W.matSum:SetPoint("LEFT", W.matStrip, "RIGHT", 8, 0)
-  W.matSum:SetText((short == 0 and (S.HEX.good .. "All in your bags|r") or ("%d missing"):format(short))
-    .. (cost > 0 and (DIM .. "  ·  " .. (priced and "" or "~") .. NW.Money(cost, "mid") .. " a craft|r") or ""))
-  W.matCap:Show() W.matStrip:Show() W.matSum:Show()
-  local list = #missing > 0 and missing or all
-  action(W.second, short > 0 and "Search missing" or "Search materials", function() NW.SearchAH(list) end,
-    nil, nil, NW.SearchAH ~= nil and #list > 0)
-  -- a crafted item: its own page has the full craft (ways to get it, costs)
-  if rr.item and M.Get(rr.item) then action(W.third, "Open craft", function() W.goTo(rr.item) end) end
 end
 
 
@@ -2176,6 +2105,7 @@ local function viewCraft(e)
   local r, key = NW.RecipeFor(e.id)
   ws:Hide()
   craft:Show()
+  W.cDetHead.text:SetText("Recipe details")
   local p = r and NW.PROF_BY_KEY[key]
   local pname = p and p.name or (key or "the profession")
   local skill = key and NW.ProfSkill and NW.ProfSkill(key)
@@ -2234,8 +2164,9 @@ local function viewCraft(e)
     w.partial = buyUnknown
     ways[#ways + 1] = w
     -- have someone craft it: you bring the reagents
-    ways[#ways + 1] = { "Have it crafted", #missingList == 0 and "You have the reagents to hand over" or "Bring the reagents: the missing ones cost",
-      price = buyUnknown and false or buyCost, partial = buyUnknown,
+    -- (the reagents' cost only: a crafter's fee isn't known, so it's never ranked)
+    ways[#ways + 1] = { "Have it crafted", #missingList == 0 and "Hand over your reagents  ·  plus the crafter's fee" or "Reagents to buy  ·  plus the crafter's fee",
+      price = buyUnknown and false or buyCost, partial = buyUnknown, label = #missingList == 0 and (S.HEX.good .. "In your bags|r") or nil,
       text = #missingList > 0 and hasAH and "Search missing" or nil, fn = #missingList > 0 and hasAH and searchMissing or nil,
       tip = "A crafter makes it from your reagents. Their tip isn't included." }
   end
@@ -2270,8 +2201,9 @@ local function viewCraft(e)
       wr.b:SetText((w.off and "|cffd17665" or "") .. (w[2] or "") .. (w.off and "|r" or ""))
       if w.free then wr.c:SetText(DIM .. "time|r")
       elseif w.off then wr.c:SetText("")
+      elseif w.label then wr.c:SetText(w.label)
       elseif w.price == nil or w.price == false and not w.partial then wr.c:SetText(NOPRICE)
-      elseif w.price == false then wr.c:SetText("~" .. money(buyCost, true))
+      elseif w.price == false then wr.c:SetText(buyCost > 0 and ("~" .. money(buyCost, true)) or NOPRICE)
       else wr.c:SetText("~" .. money(w.price, w.partial)) end
       wr.btn:SetShown(w.text ~= nil)
       if w.text then
@@ -2383,6 +2315,162 @@ local function viewCraft(e)
   W.cUsedMore:SetText(#list > #W.cUsed and (("%d more  ·  colours: skill-ups at your skill"):format(#list - #W.cUsed)) or "Colours: skill-ups at your skill")
 end
 
+-- A recipe, pattern or formula: the same "Ways to get it" rows (drop, vendor, auction), each
+-- with its price and action, and what it teaches (the recipe's materials) folded under them.
+-- No map: a drop's place goes in its row ("Show on map" only where the place is on the map).
+W.viewRecipe = function(e)
+  ws:Hide()
+  craft:Show()
+  local rr, rkey = e.recipe, e.recipeKey
+  local SR = NW.SRC
+  local hasAH = NW.HasAuctionator and NW.HasAuctionator()
+  local NOPRICE = "|cffd17665No price|r"
+  local ways = {}
+  -- drops: the likeliest creature in the row, the rest on hover
+  local drops = M.RecipeDrops(e.id)
+  if drops[1] or drops.world > 0 then
+    local d = drops[1]
+    local mapID = d and d.zone and zoneID(d.place) or nil
+    local tip = {}
+    for k = 1, math.min(8, #drops) do
+      local x = drops[k]
+      tip[#tip + 1] = ("%s  ·  %s  ·  %s"):format(x.name, x.place ~= "" and x.place or "?", H.ChanceText(x.chance, true))
+    end
+    if drops.world > 0 then tip[#tip + 1] = ("World drop: %d more creature%s, rarely"):format(drops.world, drops.world == 1 and "" or "s") end
+    tip[#tip + 1] = "Classic data"
+    ways[#ways + 1] = { "Drop",
+      d and ("%s  ·  %s  ·  %s (Classic)"):format(d.name, d.place ~= "" and d.place or "?", H.ChanceText(d.chance, true))
+        .. ((#drops > 1) and ("  " .. DIM .. "+" .. (#drops - 1) .. "|r") or "") or "World drop, rarely (Classic)",
+      free = true, tip = table.concat(tip, "\n"),
+      text = mapID and "Show on map" or nil, fn = mapID and function() NW.PinMap(mapID, d.x, d.y, d.name) end or nil }
+  end
+  -- vendors: yours first (Classic data, and Forever's own vendors with their cost)
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  local myF = fac == "Alliance" and "A" or fac == "Horde" and "H" or ""
+  local vlist = {}
+  for _, npc in ipairs(SR and SR.vendors[e.id] or {}) do
+    local u, at = H.Unit(npc), SR.vendorAt[npc]
+    if u and at then
+      local ok = u.fac == "" or myF == "" or u.fac:find(myF, 1, true) ~= nil
+      vlist[#vlist + 1] = { name = u.name, zone = SR.zones[at[1]], x = at[2], y = at[3], ok = ok }
+    end
+  end
+  for _, v in ipairs(SR and SR.fvendors and SR.fvendors[e.id] or {}) do
+    vlist[#vlist + 1] = { name = v[1], zone = SR.zones[v[2]], x = v[3], y = v[4], ok = true, cost = v[6] ~= "" and v[6] or nil, forever = true }
+  end
+  -- WoW Forever's own vendors first, then yours
+  table.sort(vlist, function(a, b)
+    if (a.forever or false) ~= (b.forever or false) then return a.forever or false end
+    if a.ok ~= b.ok then return a.ok end
+    return a.name < b.name
+  end)
+  local vendorP, ahP = NW.PriceParts(e.id)
+  if vlist[1] then
+    local v = vlist[1]
+    local mapID = v.zone and zoneID(v.zone)
+    local tip = {}
+    for k = 1, math.min(6, #vlist) do
+      local x = vlist[k]
+      tip[#tip + 1] = ("%s  ·  %s%s%s"):format(x.name, x.zone or "?", x.cost and ("  ·  " .. x.cost) or "", x.forever and "  (WoW Forever)" or (x.ok and "" or "  (other faction)"))
+    end
+    if not vlist[1].forever then tip[#tip + 1] = "Classic data" end
+    -- a cost in tokens goes in the line (too long for the price column)
+    ways[#ways + 1] = { "Vendor", ("%s  ·  %s"):format(v.name, v.zone or "?") .. (v.cost and ("  ·  " .. v.cost) or "") .. (#vlist > 1 and ("  " .. DIM .. "+" .. (#vlist - 1) .. "|r") or ""),
+      price = not v.cost and vendorP or nil, label = v.cost and "" or nil, tip = table.concat(tip, "\n"), off = not v.ok,
+      text = mapID and "Show vendor" or nil, fn = mapID and function() NW.PinMap(mapID, v.x, v.y, v.name) end or nil }
+  end
+  -- the auction house
+  if hasAH or ahP then
+    ways[#ways + 1] = { "Buy on the auction house", ahP and "Lowest buyout" or "Auctionator has no price yet", price = ahP,
+      text = hasAH and "Search AH" or nil, fn = hasAH and function()
+        local nm = NW.ItemName(e.id) if nm and NW.SearchAH then NW.SearchAH({ { nm, 1 } }) end end or nil }
+  end
+  if #ways == 0 then ways[1] = { "Source unknown", "Not in Nodewalker's data", off = true } end
+  -- cheapest: only between real prices (gold), never against time
+  local best, priced = nil, 0
+  for _, w in ipairs(ways) do if type(w.price) == "number" and not w.off then priced = priced + 1 if not best or w.price < best.price then best = w end end end
+  if priced < 2 then best = nil end
+  W.cWaysHead.text:SetText("Ways to get it")
+  for i, wr in ipairs(W.cWays) do
+    local w = ways[i]
+    wr:SetShown(w ~= nil)
+    if w then
+      wr.a:SetText(w[1])
+      wr.a:SetTextColor(unpack(w.off and S.dim or S.text))
+      wr.tag:SetText(w == best and "Cheapest" or "")
+      wr.b:SetText(w[2] or "")
+      if w.free then wr.c:SetText(DIM .. "time|r")
+      elseif w.label then wr.c:SetText(w.label)
+      elseif w.price then wr.c:SetText(NW.Money(w.price, true))
+      else wr.c:SetText(NOPRICE) end
+      wr.btn:SetShown(w.text ~= nil)
+      if w.text then
+        wr.btn:SetText(w.text)
+        wr.btn:SetWidth(math.max(70, (wr.btn.label:GetStringWidth() or 50) + 18))
+        wr.btn.fn = w.fn
+        wr.btn:SetEnabled(w.fn ~= nil)
+      end
+      wr.tip = w.tip
+    end
+  end
+  -- what it teaches: the recipe's materials (icons folded, the table open)
+  local mh = W.cMatHead
+  local reag = rr and rr.reagents or {}
+  mh:SetShown(#reag > 0)
+  local open = W.matsOpen and #reag > 0
+  mh.sign:SetText(open and "–" or "+")
+  mh.text:SetText(rr and ("Teaches  ·  Materials") or "")
+  local x = 16 + (mh.text:GetStringWidth() or 60) + 10
+  local miss, cost, unknown = 0, 0, false
+  for k, t in ipairs(mh.icons) do
+    local re = reag[k]
+    t:SetShown(re ~= nil and not open)
+    if re then
+      t:SetTexture(NW.ItemIcon(re[1]))
+      t:ClearAllPoints()
+      t:SetPoint("LEFT", mh, "LEFT", x, 0)
+      x = x + 20
+    end
+  end
+  for _, re in ipairs(reag) do
+    local m = math.max(0, re[2] - (NW.ItemCount(re[1]) or 0))
+    if m > 0 then
+      miss = miss + 1
+      local pr, src = NW.Price(re[1])
+      if pr and src ~= "est" then cost = cost + pr * m else unknown = true end
+    end
+  end
+  mh.sum:SetText(miss == 0 and (S.HEX.good .. "all in your bags|r") or ("%d missing  ·  %s"):format(miss, cost > 0 and ("~" .. NW.Money(cost, true) .. (unknown and " |cffd17665+?|r" or "")) or NOPRICE))
+  for _, t in ipairs(W.cMatCaps) do t:SetShown(open) end
+  W.cbox:SetShown(open)
+  for i, mr in ipairs(W.cMats) do
+    local re = reag[i]
+    mr:SetShown(re ~= nil)
+    if re then
+      local have = NW.ItemCount(re[1]) or 0
+      local m = math.max(0, re[2] - have)
+      mr.id, mr.missing = re[1], m > 0 and m or nil
+      mr.icon:SetTexture(NW.ItemIcon(re[1]))
+      mr.name:SetText(craftName(re[1]))
+      mr.cells[1]:SetText(re[2])
+      mr.cells[2]:SetText(have)
+      mr.cells[3]:SetText(m > 0 and ("|cffd17665" .. m .. "|r") or "|cff94ba780|r")
+      mr.find:SetShown(M.Get(re[1]) ~= nil)
+    end
+  end
+  -- the recipe it teaches, on the right: name, profession and skill; the crafted item's page
+  W.cDetHead:Show()
+  W.cDetHead.sign:SetText("")
+  W.cDetHead.text:SetText("Teaches")
+  W.cDet:Hide()
+  W.cDetSum:Show()
+  local p = rkey and NW.PROF_BY_KEY[rkey]
+  local req = rr and (rr.orange or rr.yellow)
+  W.cDetSum:SetText(rr and ("%s\n%s %s  ·  skill-ups to %d"):format(rr.name, p and p.name or "", req or "?", rr.grey or rr.green or req or 0) or "")
+  -- the crafted item has its own page (ways to get it, its costs)
+  local item = rr and rr.item and M.Get(rr.item) and rr.item or nil
+  if item then action(W.second, "Open " .. craftName(item), function() W.goTo(item) end) end
+end
 ------------------------------------------------------------------------
 -- Refresh
 ------------------------------------------------------------------------
@@ -2498,7 +2586,6 @@ local function resetViews()
   for _, b in ipairs({ W.main, W.second, W.third }) do b:Hide(); b.tipTitle, b.tipBody = nil, nil end
   W.mapBtn:Hide()
   W.huntCollapsed, W.cRows = false, 3
-  if W.matStrip then W.matStrip:Hide() W.matCap:Hide() W.matSum:Hide() end
   W.mainClick, W.secondClick, W.thirdClick = nil, nil, nil
   W.note:SetText("")
   W.caption:SetText("")
@@ -2799,6 +2886,8 @@ refresh = function()
     b.label:SetTextColor(unpack(k == sel.src and S.gold or S.dim))
     b:Show()
   end
+  -- a recipe has one layout (its ways to get it): no source tabs
+  if e.cat == "recipe" then for _, k in ipairs(srcs) do W.srcBtns[k]:Hide() end x = 0 end
   local reqText, reqTip = W.eligibility(e, sel.src)
   W.req:ClearAllPoints()
   W.req:SetPoint("TOPRIGHT", right, "TOPRIGHT", 0, srcY)
@@ -2817,7 +2906,8 @@ refresh = function()
   W.tRows = tRows
   tbox:SetHeight(tRows * TROW_H + 4)
   resetViews()
-  if sel.src == "nodes" then viewNodes(e)
+  if e.cat == "recipe" then W.viewRecipe(e); tbl:Hide(); mapTabs({}, nil)
+  elseif sel.src == "nodes" then viewNodes(e)
   elseif sel.src == "fishing" then viewFishing(e)
   elseif sel.src == "skin" or sel.src == "loot" or sel.src == "obj" then viewHunt(e, sel.src)
   elseif sel.src == "vendor" then viewVendor(e)
@@ -2848,7 +2938,6 @@ refresh = function()
     for _, f in ipairs(leftSide) do f:Hide() end
     for _, f in ipairs(head) do f:Hide() end
     for _, f in ipairs({ tbl, W.ah, W.back, W.goalBar, W.req, W.strip, W.fold, W.mapBtn }) do f:Hide() end
-    if W.matStrip then W.matStrip:Hide() W.matCap:Hide() W.matSum:Hide() end
     for _, r in ipairs(W.crows) do r:Hide() end
     for _, k in ipairs(SRC_ORDER) do W.srcBtns[k]:Hide() end
   else

@@ -1493,16 +1493,21 @@ function MS.stepShop(key, stp, tool)
     end
     out[#out + 1] = e
   end
-  if tool then
+  -- a tool you make (Runed Copper Rod): its materials, counted with the step's (they can share one)
+  local need, order, forTool = {}, {}, {}
+  local function want(id, n) if not need[id] then order[#order + 1] = id end need[id] = (need[id] or 0) + n end
+  if tool and tool.recipe then
+    for _, re in ipairs(tool.recipe.reagents) do want(re[1], re[2]) forTool[re[1]] = true end
+  elseif tool then
     local price, src = NW.Price(tool.item)
     out[#out + 1] = { id = tool.item, need = 1, have = 0, buy = 1, price = price, cost = price, src = src, tool = true }
   end
-  for _, re in ipairs(r.reagents) do
-    local id, need = re[1], re[2] * stp.crafts
+  for _, re in ipairs(r.reagents) do want(re[1], re[2] * stp.crafts) end
+  for _, id in ipairs(order) do
     local have = NW.ItemCount(id) or 0
-    local buy = math.max(0, need - have)
+    local buy = math.max(0, need[id] - have)
     local price, src = NW.Price(id)
-    out[#out + 1] = { id = id, need = need, have = have, buy = buy, price = price, cost = price and price * buy or nil, src = src }
+    out[#out + 1] = { id = id, need = need[id], have = have, buy = buy, price = price, cost = price and price * buy or nil, src = src, forTool = forTool[id] }
   end
   return out
 end
@@ -2108,8 +2113,28 @@ function MS.currentAction(stp, tool)
   if tool then
     local tname = (itemName(tool.item))
     if tool.recipe then
-      return { block = true, title = "Make a " .. tname, hint = "First step in the plan below", hide = true,
-        why = ("Crafting needs a %s in your bags."):format(tname), icon = tool.item }
+      -- what making it still needs (one craft)
+      local miss, search = {}, {}
+      for _, re in ipairs(tool.recipe.reagents) do
+        local m = re[2] - math.min(re[2], NW.ItemCount(re[1]) or 0)
+        if m > 0 then
+          local nm, ok = itemName(re[1])
+          local _, src = NW.Price(re[1])
+          miss[#miss + 1] = (m > 1 and (m .. " ") or "") .. nm .. (src == "vendor" and " (Vendor)" or "")
+          if ok and src ~= "vendor" then search[#search + 1] = { nm, m } end
+        end
+      end
+      local t = { block = true, title = "Make " .. tname, icon = tool.item,
+        why = ("Crafting from here needs a %s in your bags. You make it first."):format(tname) }
+      if #miss == 0 then
+        t.hint, t.text, t.fn = "You have the materials", "Open " .. pname, function() if NW.OpenProfession then NW.OpenProfession(key) end end
+      else
+        t.hint = "Missing: " .. table.concat(miss, ", ")
+        if #search > 0 and NW.HasAuctionator and NW.HasAuctionator() then
+          t.text, t.fn = #search == 1 and ("Search " .. search[1][1]) or ("Search %d items"):format(#search), function() searchAH(search) end
+        else t.hide = true end
+      end
+      return t
     end
     local v = NW.RecipeVendors(tool.item)[1]
     if v and v.ok and v.mapID then
