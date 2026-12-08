@@ -394,7 +394,7 @@ W.filters = UI.CheckMenu(page, "Filters", 100, {
   { "Hide recipes", function() return st().ifNoRecipes end, function(v) st().ifNoRecipes = v or nil end,
     "Leave recipe scrolls (Recipe:, Pattern:, Plans: ...) out of searches." },
   { "Sort by name", function() return st().matSort == "name" end, sortSet("name") },
-  { "Sort by price", function() return st().matSort == "price" end, sortSet("price") },
+  { "Sort by price", function() return st().matSort == "price" or st().matSort == "priceAsc" end, sortSet("price") },
   { "Sort by owned", function() return st().matSort == "have" end, sortSet("have") },
 }, function() W.listOffset = 0; refresh() end)
 W.filters:SetPoint("TOPRIGHT", page, "TOPLEFT", 16 + L_W, -38)
@@ -406,6 +406,26 @@ W.midHead:SetText("Item")
 W.midCap = UI.Text(page, 10, S.dim, "RIGHT")
 W.midCap:SetPoint("TOPRIGHT", page, "TOPLEFT", 16 + L_W - 8, -68)
 W.midCap:SetText("Price")
+W.midArrow = page:CreateTexture(nil, "OVERLAY")
+W.midArrow:SetTexture("Interface\\Buttons\\UI-SortArrow")
+W.midArrow:SetSize(9, 8)
+W.midArrow:SetPoint("LEFT", W.midCap, "RIGHT", 3, 0)
+W.midArrow:Hide()
+-- click Price: most gold first, then least first, then the normal order
+W.midCapHit = CreateFrame("Button", nil, page)
+W.midCapHit:SetPoint("TOPRIGHT", page, "TOPLEFT", 16 + L_W - 4, -64)
+W.midCapHit:SetSize(70, 18)
+W.midCapHit:SetScript("OnClick", function()
+  if W.midCap:GetText() == "Target" then return end
+  local s = st()
+  if s.matSort == "price" then s.matSort = "priceAsc"
+  elseif s.matSort == "priceAsc" then s.matSort = nil
+  else s.matSort = "price" end
+  W.listOffset = 0
+  refresh()
+end)
+W.midCapHit:SetScript("OnEnter", function() W.midCap:SetTextColor(unpack(S.gold)) end)
+W.midCapHit:SetScript("OnLeave", function() W.midCap:SetTextColor(unpack(S.dim)) end)
 local mid = UI.Box(page, L_W, 5 * LROW_H + 4)
 mid:SetPoint("TOPLEFT", 16, -82)
 mid:EnableMouseWheel(true)
@@ -2897,7 +2917,9 @@ refresh = function()
     for _, e in ipairs(list) do
       if by == "name" then key[e] = M.Name(e)
       elseif by == "have" then key[e] = type(e.id) == "number" and -NW.ItemCount(e.id) or 1
-      elseif by == "price" then key[e] = type(e.id) == "number" and NW.Price and -(NW.Price(e.id) or 0) or 1 end
+      elseif by == "price" then key[e] = type(e.id) == "number" and NW.Price and -(NW.Price(e.id) or 0) or 1
+      -- least first; no price stays at the bottom
+      elseif by == "priceAsc" then key[e] = type(e.id) == "number" and NW.Price and NW.Price(e.id) or math.huge end
     end
     table.sort(list, function(a, b)
       if key[a] ~= key[b] then return key[a] < key[b] end
@@ -2947,7 +2969,14 @@ refresh = function()
     end
   end
   mid:SetHeight(shownN * LROW_H + 4)
-  W.midCap:SetText(sel.cat == "tracked" and searchText == "" and "Target" or "Price")
+  local tgt = sel.cat == "tracked" and searchText == ""
+  W.midCap:SetText(tgt and "Target" or "Price")
+  -- the sort arrow (the auction house's): down = most gold first
+  local by2 = not tgt and (s.matSort == "price" or s.matSort == "priceAsc") and s.matSort
+  W.midArrow:SetShown(by2 and true or false)
+  if by2 == "price" then W.midArrow:SetTexCoord(0, 0.5625, 0, 1) else W.midArrow:SetTexCoord(0, 0.5625, 1, 0) end
+  W.midCap:ClearAllPoints()
+  W.midCap:SetPoint("TOPRIGHT", page, "TOPLEFT", 16 + L_W - (by2 and 20 or 8), -68)
   W.listCache, W.listSel = list, e
   W.drawRows()
   -- right
