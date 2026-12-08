@@ -110,7 +110,7 @@ F.FISH = {
   -- page, read 2026-12-07, citing Wowhead's catch log: Redridge Mountains, School of Whimsyfin pools
   -- in the river south and east of Lake Everstill and the east lake near Stonewatch Keep. Its ~150
   -- skill is one beta player's report, so no skill is given. Community-observed, not Classic.
-  [251524] = { zones = { "Redridge Mountains" }, note = "School of Whimsyfin pools: river south of Lake Everstill, east lake by Stonewatch Keep", src = "community" },
+  [251524] = { zones = { "Redridge Mountains" }, note = "School of Whimsyfin pools: river south of Lake Everstill, east lake by Stonewatch Keep", src = "community", noPlan = true }, -- never a leveling step (the user's call, 2026-12-07)
   [6522] = {}, [13890] = {}, [8959] = {},
 }
 F.ORDER = {}
@@ -232,6 +232,8 @@ function NW.CookAllow(r, sk)
     local id = re[1]
     local f = F.FISH[id]
     if f then
+      -- too hard to get to level with (Whimsyfin: pools plus a rare recipe drop)
+      if f.noPlan then return false end
       if not ctx.buyFish and not (f.skill and f.skill <= canFish) then return false end
       -- a fish only caught in one season isn't planned for catching (buying it is fine)
       if not ctx.buyFish and f.season then return false end
