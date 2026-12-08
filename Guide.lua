@@ -1289,6 +1289,8 @@ W.cDesc = UI.Text(det, 11, S.dim)
 W.cDesc:SetPoint("BOTTOMLEFT", cIconBox, "BOTTOMRIGHT", 8, 0)
 W.cDesc:SetWidth(CR_W - 34)
 W.cDesc:SetWordWrap(false)
+-- (the header already shows the item: the details start at the skill-up chart)
+cIconBox:Hide() W.cName:Hide() W.cDesc:Hide()
 W.cBar = {}
 local BAR_COL = { { 1, 0.5, 0.25 }, { 1, 0.9, 0.2 }, { 0.35, 0.8, 0.35 }, { 0.44, 0.44, 0.44 } }
 for k = 1, 4 do
@@ -1303,13 +1305,13 @@ W.cBarMark:SetSize(2, 10)
 W.cBarLbl = {}
 for k = 1, 4 do W.cBarLbl[k] = UI.Text(det, 10, S.dim) end
 W.cSkill = UI.Text(det, 11, S.text)
-W.cSkill:SetPoint("TOPLEFT", 0, -58)
+W.cSkill:SetPoint("TOPLEFT", 0, -30)
 W.cSkill:SetWidth(CR_W)
 W.cUsedHead = heading(det, "", CR_W)
-W.cUsedHead:SetPoint("TOPLEFT", 0, -80)
+W.cUsedHead:SetPoint("TOPLEFT", 0, -52)
 local ubox = UI.Box(det, CR_W, 10 * 20 + 4)
 W.ubox = ubox
-ubox:SetPoint("TOPLEFT", 0, -102)
+ubox:SetPoint("TOPLEFT", 0, -74)
 W.cUsed = {}
 for i = 1, 10 do
   local r = CreateFrame("Frame", nil, ubox)
@@ -1333,6 +1335,8 @@ W.cUsedMore:SetWidth(CR_W)
 -- Lay the sheet out top to bottom: the ways (n rows), the materials under the row that uses them
 -- (owner), or under a Teaches heading (teaches), then the details heading and, open, the details.
 -- Everything snug: boxes fit their rows. Returns the height used.
+W.cReq = UI.Text(craft, 11, S.text)
+W.cReq:SetWordWrap(false)
 W.sheetFlow = function(n, owner, reagN, teaches)
   local SHEET_H = 384
   -- the ways keep a readable width: label, price and button close together
@@ -1362,6 +1366,15 @@ W.sheetFlow = function(n, owner, reagN, teaches)
       if i == owner and reagN > 0 then mats() end
     end
   end
+  -- what crafting it yourself needs, once, under the materials
+  local reqText = not teaches and W.cReq:GetText() or ""
+  W.cReq:SetShown(reqText ~= "")
+  if reqText ~= "" then
+    W.cReq:ClearAllPoints()
+    W.cReq:SetPoint("TOPLEFT", craft, "TOPLEFT", 8, -(y + 4))
+    W.cReq:SetWidth(SW - 16)
+    y = y + 22
+  end
   wbox:SetHeight(y - 22 + 2)
   y = y + 10
   W.cDetHead:ClearAllPoints()
@@ -1372,11 +1385,14 @@ W.sheetFlow = function(n, owner, reagN, teaches)
     det:ClearAllPoints()
     det:SetPoint("TOPLEFT", craft, "TOPLEFT", 0, -y)
     -- as many Used in rows as fit; the rest are counted under them
-    local rows = math.max(2, math.min(#W.cUsed, math.floor((SHEET_H - y - 102 - 22) / 20)))
+    local rows = math.max(2, math.min(#W.cUsed, math.floor((SHEET_H - y - 74 - 22) / 20)))
+    -- snug: only the rows it has (none: no Used in at all)
+    local have = W.usedCount or rows
+    rows = math.min(rows, have)
     ubox:SetHeight(rows * 20 + 4)
     for k, ur in ipairs(W.cUsed) do if k > rows then ur:Hide() end end
     W.usedRows = rows
-    y = y + 102 + rows * 20 + 22
+    y = y + (have > 0 and (74 + rows * 20 + 22) or 40)
   end
   W.sheetH = y
   return y
@@ -2256,7 +2272,7 @@ local function viewCraft(e)
   end
   local vendorP, ahP = NW.PriceParts(e.id)
   local hasAH = NW.HasAuctionator and NW.HasAuctionator()
-  local function money(c, partial) return NW.Money(c, true) .. (partial and " |cffd17665+?|r" or "") end
+  local function money(c, partial) return NW.Money(c, "mid") .. (partial and " |cffd17665+?|r" or "") end
   local NOPRICE = "|cffd17665No price|r"
   local function searchMissing()
     local q = {}
@@ -2287,19 +2303,21 @@ local function viewCraft(e)
     elseif req and skill < req then
       w[2], w.off = ("Requires %s %d  ·  you have %d"):format(pname, req, skill), true
     else
-      w[2] = #missingList == 0 and "You have the reagents" or "Buy or gather the missing reagents"
+      w[2] = #missingList == 0 and "You have the materials" or "Missing materials"
       w.text, w.fn = "Open " .. pname, function() if NW.OpenProfession then NW.OpenProfession(key) end end
     end
     w.partial = buyUnknown
-    -- (blocked: the short requirement at the top says so, not a disabled row)
+    -- (blocked: a short requirement under the materials says so, not a disabled row)
     if not w.off then ways[#ways + 1] = w end
+    local selfCraft = not w.off
     -- have someone craft it: you bring the reagents
-    -- (the reagents' cost only: a crafter's fee isn't known, so it's never ranked)
-    ways[#ways + 1] = { "Have it crafted", #missingList == 0 and "You have the materials  ·  the crafter's fee is extra" or "Missing materials, before the crafter's fee",
+    -- (the reagents' cost only: a crafter's fee isn't known, so it's never ranked;
+    -- left out when you can craft it yourself, which costs the same materials)
+    if not selfCraft then ways[#ways + 1] = { "Have it crafted", #missingList == 0 and "You have the materials  ·  the crafter's fee is extra" or "Missing materials, before the crafter's fee",
       price = (not buyUnknown) and buyCost or false, partial = buyUnknown, fee = true,
       label = #missingList == 0 and (S.HEX.good .. "In your bags|r") or nil,
       text = #missingList > 0 and hasAH and "Search materials" or nil, fn = #missingList > 0 and hasAH and searchMissing or nil,
-      tip = "A crafter makes it from your reagents. Their tip isn't included." }
+      tip = "A crafter makes it from your reagents. Their tip isn't included." } end
   end
   -- a vendor
   if vendorP then
@@ -2336,7 +2354,7 @@ local function viewCraft(e)
       elseif w.off then wr.c:SetText("")
       elseif w.label then wr.c:SetText(w.label)
       elseif w.price == nil or w.price == false and not w.partial then wr.c:SetText(NOPRICE)
-      elseif w.price == false then wr.c:SetText(buyCost > 0 and ("~" .. money(buyCost, true)) or NOPRICE)
+      elseif w.price == false then wr.c:SetText(buyCost > 0 and ("~" .. money(buyCost, true) .. (w.fee and (DIM .. " + fee|r") or "")) or NOPRICE)
       else wr.c:SetText("~" .. money(w.price, w.partial) .. (w.fee and (DIM .. " + fee|r") or "")) end
       wr.btn:SetShown(w.text ~= nil)
       if w.text then
@@ -2366,9 +2384,13 @@ local function viewCraft(e)
   W.cDetSum:SetPoint("LEFT", W.cDetHead.text, "RIGHT", 12, 0)
   W.cDetSum:SetJustifyH("LEFT")
   W.cDetSum:SetWidth(CR_W - 160)
+  local used = r and M.UsedBy and M.UsedBy(e.id) or {}
+  W.usedCount = #used
+  -- crafting it yourself: the short requirement under the materials, when you can't yet
+  W.cReq:SetText(r and not (skill and req and skill >= req)
+    and ("|cffd17665Crafting requires %s %s|r"):format(pname, req or "") .. (skill and (DIM .. ("  ·  you have %d|r"):format(skill)) or "") or "")
   W.sheetFlow(#ways, owner, r and #r.reagents or 0, false)
   if not r then return end
-  local used = M.UsedBy and M.UsedBy(e.id) or {}
   W.cDetSum:SetText(("%s %s  ·  skill-ups to %d"):format(pname, req or "?", r.grey or r.green or req or 0) .. (#used > 0 and ("  ·  used in %d"):format(#used) or ""))
   if not dopen then return end
   W.cIcon:SetTexture(NW.ItemIcon(e.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
@@ -2383,24 +2405,23 @@ local function viewCraft(e)
   for k = 1, 4 do
     local w = math.max(1, (edges[k + 1] - edges[k]) / span * CR_W)
     W.cBar[k]:ClearAllPoints()
-    W.cBar[k]:SetPoint("TOPLEFT", W.cDet, "TOPLEFT", x0, -34)
+    W.cBar[k]:SetPoint("TOPLEFT", W.cDet, "TOPLEFT", x0, -6)
     W.cBar[k]:SetWidth(w)
     W.cBarLbl[k]:ClearAllPoints()
-    W.cBarLbl[k]:SetPoint("TOPLEFT", W.cDet, "TOPLEFT", x0, -43)
+    W.cBarLbl[k]:SetPoint("TOPLEFT", W.cDet, "TOPLEFT", x0, -15)
     W.cBarLbl[k]:SetText(edges[k])
     x0 = x0 + w
   end
   if skill and skill >= lo then
     W.cBarMark:Show()
     W.cBarMark:ClearAllPoints()
-    W.cBarMark:SetPoint("TOPLEFT", W.cDet, "TOPLEFT", math.min(CR_W - 2, (skill - lo) / span * CR_W), -32)
+    W.cBarMark:SetPoint("TOPLEFT", W.cDet, "TOPLEFT", math.min(CR_W - 2, (skill - lo) / span * CR_W), -4)
   else
     W.cBarMark:Hide()
   end
   local col = diffColor(r, skill)
   local WORDS = { red = "too high for you", orange = "always a skill-up", yellow = "usually a skill-up", green = "small chance of a skill-up", grey = "no skill-ups" }
-  W.cSkill:SetText(skill and ((SKILL_HEX[col] or "") .. (col and (col:sub(1, 1):upper() .. col:sub(2)) or "") .. " at your " .. skill .. "|r" .. DIM .. ": " .. WORDS[col] .. "|r")
-    or DIM .. "Colours at your skill once you learn " .. pname .. "|r")
+  W.cSkill:SetText(skill and ((SKILL_HEX[col] or "") .. (col and (col:sub(1, 1):upper() .. col:sub(2)) or "") .. " at your " .. skill .. "|r" .. DIM .. ": " .. WORDS[col] .. "|r") or "")
   -- used in
   local RANK = { orange = 1, yellow = 2, green = 3, red = 4, grey = 5 }
   local list = {}
@@ -2427,7 +2448,7 @@ local function viewCraft(e)
       ur.req:SetText((SKILL_HEX[u.col] or S.HEX.dim) .. (u.r.orange or u.r.yellow or "?") .. "|r")
     end
   end
-  W.cUsedMore:SetText(#list > fit and (("%d more  ·  colours: skill-ups at your skill"):format(#list - fit)) or "Colours: skill-ups at your skill")
+  W.cUsedMore:SetText(#list > fit and ("%d more"):format(#list - fit) or "")
 end
 
 -- A recipe, pattern or formula: the same "Ways to get it" rows (drop, vendor, auction), each
@@ -2530,6 +2551,7 @@ W.viewRecipe = function(e)
   end
   -- what it teaches: the recipe, then its materials under it (separate from getting the formula)
   W.teachMode = true
+  W.cReq:SetText("")
   local reag = rr and rr.reagents or {}
   local miss, cost, unknown = 0, 0, false
   for _, re in ipairs(reag) do
@@ -2652,9 +2674,7 @@ W.eligibility = function(e, src)
     if not r0 then return nil end
     local sk0 = NW.ProfSkill and NW.ProfSkill(key0)
     local need0 = r0.orange or r0.yellow
-    if not sk0 then return BAD .. ("Requires %s %s"):format(prof(key0), need0 or "") .. "|r" end
-    if need0 and sk0 < need0 then return BAD .. ("Requires %s %d"):format(prof(key0), need0) .. "|r" .. DIMC .. ("  ·  you have %d|r"):format(sk0) end
-    if true then return nil end
+    if sk0 or need0 or true then return nil end -- (the sheet says it, under the materials)
     local r, key = NW.RecipeFor(e.id)
     if not r then return nil end
     local skill = NW.ProfSkill and NW.ProfSkill(key)
@@ -2906,6 +2926,9 @@ refresh = function()
     subParts = { ("%s  ·  %s %s"):format(kind, pr and pr.name or "", e.recipe.orange or e.recipe.yellow or "") }
   elseif iloc and iloc ~= "" and _G[iloc] then
     subParts = { (isub and isub ~= "" and (isub .. "  ·  ") or "") .. _G[iloc] }
+  elseif sheet then
+    -- a crafted thing that isn't gear: its type, if the client says ("Trade Goods"); never a generic label
+    subParts = { isub and isub ~= "" and isub or (itype or "") }
   end
   if not sheet and e.uses and e.uses > 0 then subParts[#subParts + 1] = ("Used in %d recipe%s"):format(e.uses, e.uses == 1 and "" or "s") end
   local p, psrc
