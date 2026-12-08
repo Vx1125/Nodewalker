@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fishing: Raw Sagefish (Loch Modan, Silverpine Forest) and Raw Greater Sagefish (Alterac Mountains, Stranglethorn Vale) now have waters, from Classic data; not yet confirmed in Forever.
 - Item Finder: a fish after a hunting item no longer leaves the creature table showing below the window.
 - Item Finder: the materials line fits 8 reagents a row and grows downward, so a long recipe's icons no longer cover the row above. Reagent counts have a heavier outline so they read on any icon.
 - Item Finder: enchant formulas show what one application costs under Teaches (Materials, To buy, or Mats ready; missing prices flagged) with Search missing for the reagents your bags lack. A formula with no auction price shows its rough estimate as one, matching the list's dim ~. New prices refresh the Item Finder.

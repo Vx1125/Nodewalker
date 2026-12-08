@@ -97,7 +97,16 @@ F.FISH = {
   -- you need a lure or gear, so plans count on buying it.
   [13889] = { skill = 330, bracket = 4, zones = { "Feralas", "Eastern Plaguelands", "Winterspring", "Deadwind Pass", "Silithus", "Burning Steppes" },
     note = "Lakes; needs 330 with lures and gear", src = "wowhead" },
-  [21071] = {}, [21153] = {}, [6522] = {}, [13890] = {}, [8959] = {},
+  -- Raw Sagefish: Classic only has it in Sagefish School pools (cMaNGOS classic-db 13e9337,
+  -- gameobjects 180656 and 180663, loot 17494 and 17502). Zones: Warcraft Wiki's Lesser Sagefish
+  -- School page (inland waters of Loch Modan and Silverpine Forest), read 2026-12-07. No skill
+  -- cited. outof.games' Forever page lists no source yet (2026-12-07): not verified in Forever.
+  [21071] = { zones = { "Loch Modan", "Silverpine Forest" }, note = "Inland water; Sagefish School pools (Classic)", src = "classic" },
+  -- Raw Greater Sagefish: Warcraft Wiki's Greater Sagefish page (southern shore of Lordamere Lake in
+  -- Alterac Mountains, the river in Stranglethorn Vale; added in 1.9.0), read 2026-12-07; classic-db
+  -- has the Greater Sagefish School pool (gameobject 180684, loot 17519). Not verified in Forever.
+  [21153] = { zones = { "Alterac Mountains", "Stranglethorn Vale" }, note = "Lordamere Lake's south shore; Stranglethorn's river (Classic)", src = "classic" },
+  [6522] = {}, [13890] = {}, [8959] = {},
 }
 F.ORDER = {}
 for id in pairs(F.FISH) do F.ORDER[#F.ORDER + 1] = id end
