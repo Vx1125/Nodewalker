@@ -2027,6 +2027,7 @@ local function viewVendor(e)
   action(W.main, "Show on map", function()
     if pick and pick.mapID and NW.PinMap then NW.PinMap(pick.mapID, pick.x, pick.y, pick.u.name) end
   end, nil, nil, pick ~= nil and pick.mapID ~= nil)
+  if e.recipe then W.recipeMats(e) end
 end
 
 -- Recipes: who drops the recipe, where, and the chance (instances have no map)
@@ -2083,6 +2084,58 @@ W.viewDrop = function(e)
   action(W.main, "Show on map", function()
     if pick and pick.mapID and NW.PinMap then NW.PinMap(pick.mapID, d.x, d.y, d.name) end
   end, nil, nil, pick ~= nil and pick.mapID ~= nil)
+  W.recipeMats(e)
+end
+-- a recipe scroll: what its recipe takes, under the map (click one to open it), a search for
+-- what's missing, and the crafted item's own page
+W.recipeMats = function(e)
+  local rr = e.recipe
+  if rr and rr.reagents and #rr.reagents > 0 then
+    local mats = rr.reagents
+    W.fold:Show()
+    W.cN = #mats
+    W.cOffset = math.max(0, math.min(W.cOffset or 0, #mats - W.cRows))
+    W.fold.text:SetText("Materials  ·  " .. rr.name .. (#mats > W.cRows and ("  ·  %d-%d of %d"):format(W.cOffset + 1, math.min(#mats, W.cOffset + W.cRows), #mats) or ""))
+    W.fold.c1:SetText("Have"); W.fold.c2:SetText("Each craft"); W.fold.c3:SetText(""); W.fold.n:SetText("Price")
+    local missing, all = {}, {}
+    for _, re in ipairs(mats) do
+      local nm = NW.ItemName(re[1])
+      local have = NW.ItemCount and NW.ItemCount(re[1]) or 0
+      if not nm and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, re[1]) end
+      if nm then
+        all[#all + 1] = { nm, re[2] }
+        if have < re[2] then missing[#missing + 1] = { nm, re[2] - have } end
+      end
+    end
+    for i, row in ipairs(W.crows) do
+      local re = i <= W.cRows and mats[i + W.cOffset]
+      row:SetShown(re and true or false)
+      row.npc = re and re[1] or nil
+      if re then
+        local id, n = re[1], re[2]
+        local have = NW.ItemCount and NW.ItemCount(id) or 0
+        row:SetSelected(false)
+        row.name:SetText(NW.ItemName(id) or ("item " .. id))
+        row.lvl:SetText((have >= n and S.HEX.good or S.HEX.text) .. have .. "|r")
+        row.ch:SetText(tostring(n))
+        row.req:SetText("")
+        local p = NW.Price(id)
+        row.extra:SetText(p and NW.Money(p, "mid") or (DIM .. "No price|r"))
+        row.onEnter = function(self)
+          GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+          if not pcall(GameTooltip.SetItemByID, GameTooltip, id) then GameTooltip:SetText(NW.ItemName(id) or ("item " .. id), 1, 1, 1) end
+          GameTooltip:AddLine("Click: open it in Item Finder", S.dim[1], S.dim[2], S.dim[3])
+          GameTooltip:Show()
+        end
+      end
+    end
+    W.onCreature = function(id) W.goTo(id) end
+    local list = #missing > 0 and missing or all
+    action(W.second, #missing > 0 and "Search missing" or "Search materials", function() NW.SearchAH(list) end,
+      nil, nil, NW.SearchAH ~= nil and #list > 0)
+    -- a crafted item: its own page has the full craft (ways to get it, costs)
+    if rr.item and M.Get(rr.item) then action(W.third, "Open craft", function() W.goTo(rr.item) end) end
+  end
 end
 
 -- an item's name, or "item <id>" while the game hasn't sent it (asked for once;
