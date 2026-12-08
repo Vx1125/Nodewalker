@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Leveling: a new trainer recipe that would need its own trip to a trainer (not on a rank-up visit) is avoided unless it saves real money; recipes you know carry you instead.
 - Leveling: a recipe just learned no longer reads "You don't know it yet"; the Next panel says to open the profession to craft it.
 - Professions: a recipe learned at a trainer counts as known right away, without opening the profession window.
 - Leveling: the step you're on no longer repeats the Craft button; it's in the Next panel.

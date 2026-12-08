@@ -1316,6 +1316,24 @@ function NW.BuildPlan(key, from, to)
   -- What it costs once to get a recipe you don't know: the recipe item, or
   -- the trainer's fee. Spread over the points it would be used for, so the
   -- plan doesn't buy a recipe for a handful of skill-ups.
+  -- A trainer recipe you can't pick up on a rank-up visit the plan makes (or at the start, when
+  -- you're learning the profession) means its own trip to a trainer: weighed as if it cost 1g more,
+  -- so a recipe you know wins unless the new one saves real money. (Planning only; never shown.)
+  -- Made at skill sk, a visit counts when it comes before sk in this plan and the recipe can be
+  -- learned there.
+  local startVisit = not NW.ProfSkill(key)
+  local TRIP = 10000
+  local function tripAt(i, sk)
+    local r = recipes[i]
+    if not (r.src == "trainer" or r.src == "rank") or isKnown(key, r) then return false end
+    local req = r.orange or r.yellow or 0
+    if startVisit and req <= from then return false end
+    for _, rk in ipairs(NW.RANKS) do
+      local v = rk.cap
+      if v >= from and v <= sk and v < to and req <= v then return false end
+    end
+    return true
+  end
   local onceOf, buyOf = {}, {} -- buyOf: a recipe item with a real price
   for i, r in ipairs(recipes) do
     if isKnown(key, r) then
@@ -1440,8 +1458,9 @@ function NW.BuildPlan(key, from, to)
             -- Fewest crafts: the best skill-up chance wins; cost only breaks ties
             if strategy == "crafts" then c = 1 / p + c * 1e-7 end
             if needsRecipe then c = c * 1.15 end -- slight nudge toward what you can learn now
-            if not owned[i] and onceOf[i] > 0 and strategy ~= "crafts" then
-              c = c + onceOf[i] / math.max(1, math.min(r.green + (r.grey - r.green) / 2, to) - sk)
+            if not owned[i] and strategy ~= "crafts" then
+              local once = onceOf[i] + (tripAt(i, sk) and TRIP or 0)
+              if once > 0 then c = c + once / math.max(1, math.min(r.green + (r.grey - r.green) / 2, to) - sk) end
             end
             if pass == 1 and needsRecipe and not s.planRecipeItems then
               if not b2 or c < b2C then b2, b2C = i, c end
@@ -1607,7 +1626,8 @@ function NW.BuildPlan(key, from, to)
         or (NW.FavorBlocked and NW.FavorBlocked(r) and not isKnown(key, r))) then r = nil end
       if r then
         for sk = math.max(from, ks[1]), math.min(to, ks[2]) - 1 do
-          if required(key, r) <= sk and NW.SkillUpChance(r, sk) > 0 then
+          -- (not where it would need its own trip to the trainer: the fresh pick stands)
+          if required(key, r) <= sk and NW.SkillUpChance(r, sk) > 0 and not tripAt(i, sk) then
             local wasGap = not pick[sk]
             pick[sk] = { i = i, needs = not (isKnown(key, r) or r.src == "trainer" or r.src == "rank") }
             if wasGap then gaps = gaps - 1 end
