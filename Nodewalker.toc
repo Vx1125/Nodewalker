@@ -52,3 +52,4 @@ Consumes.lua
 Tracker.lua
 Tooltips.lua
 Options.lua
+ArtProbe.lua

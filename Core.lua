@@ -439,7 +439,8 @@ SlashCmdList.NODEWALKER = function(msg)
   msg = strtrim(msg or "")
   -- macro conditions, as in the action bar button: "/nw [btn:2] map; window"
   if msg:find("%[") and SecureCmdOptionParse then msg = SecureCmdOptionParse(msg) or "" end
-  msg = strtrim(msg):lower()
+  local raw = strtrim(msg)
+  msg = raw:lower()
   if msg == "" or msg == "map" or msg == "toggle" then
     NW.ToggleOverlay()
   elseif msg == "plan" or msg == "route" then
@@ -511,6 +512,8 @@ SlashCmdList.NODEWALKER = function(msg)
     else
       NW.Print("Usage: /nw continent <id> <folder>   (see /nw terrain for the id)")
     end
+  elseif msg == "art" or msg:find("^art ") then
+    if NW.ArtProbe then NW.ArtProbe(raw:match("^%S+%s+(.+)$")) end
   elseif msg == "frame" then
     if NW.FrameUnderMouse then NW.FrameUnderMouse() end
   elseif msg == "cut all" then
