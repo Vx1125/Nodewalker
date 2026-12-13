@@ -453,7 +453,7 @@ local function getLine(i)
     b.count:SetPoint("RIGHT", -6, 0)
     b.label = fs(b, font("GameFontHighlight_NoShadow", "GameFontHighlight"))
     b.label:SetPoint("LEFT", b.range, "RIGHT", 4, 0)
-    b.label:SetPoint("RIGHT", b.count, "LEFT", -4, 0)
+    b.label:SetPoint("RIGHT", b.count, "LEFT", -8, 0)
     UI.RowHighlight(b)
     b:SetScript("OnClick", function(self)
       sel[view] = self.id
@@ -598,7 +598,7 @@ local function buildControls(list)
       end
     end
   end)
-  levelTo:SetPoint("TOPLEFT", 21, -12)
+  levelTo:SetPoint("TOPLEFT", 21, -10)
   local planOpts = menuButton(list, 100, true, function() return "Options" end, function(root)
     local key = tradeKey()
     root:CreateTitle("Strategy")
@@ -623,7 +623,7 @@ local function buildControls(list)
     root:CreateDivider()
     root:CreateButton("Re-plan at today's prices", function() if key then NW.RebuildKit(key) end; changed() end)
   end)
-  planOpts:SetPoint("TOPRIGHT", -12, -14)
+  planOpts:SetPoint("TOPRIGHT", -12, -12)
   controls.leveling = { levelTo, planOpts }
 
   -- Missing and Profit: the recipe list's search box and Filter button
@@ -633,7 +633,7 @@ local function buildControls(list)
       root:CreateRadio(o[2], function() return (st().missingSource or "all") == o[1] end, function() st().missingSource = o[1] ~= "all" and o[1] or nil; N.Refresh() end)
     end
   end)
-  missingFilter:SetPoint("TOPRIGHT", -12, -9)
+  missingFilter:SetPoint("TOPRIGHT", -12, -12)
   local profitFilter = menuButton(list, 90, true, function() return FILTER or "Filter" end, function(root)
     root:CreateTitle("Sort by")
     for _, o in ipairs(SORTS) do
@@ -649,12 +649,12 @@ local function buildControls(list)
     root:CreateCheckbox("10% return or more", function() return st().profitMinRoi end, function() st().profitMinRoi = not st().profitMinRoi or nil; N.Refresh() end)
     root:CreateCheckbox("Recent prices only", function() return st().profitFresh end, function() st().profitFresh = not st().profitFresh or nil; N.Refresh() end)
   end)
-  profitFilter:SetPoint("TOPRIGHT", -12, -9)
+  profitFilter:SetPoint("TOPRIGHT", -12, -12)
   controls.missing = { missingFilter }
   controls.profit = { profitFilter }
 
   searchBox = UI.EditBox(list, 10, 20, true)
-  searchBox:SetPoint("TOPLEFT", 13, -8)
+  searchBox:SetPoint("TOPLEFT", 13, -13)
   searchBox:SetPoint("RIGHT", missingFilter, "LEFT", -6, 0)
   searchBox:HookScript("OnTextChanged", function(self)
     local t = strtrim(self:GetText() or "")
@@ -700,7 +700,7 @@ local function buildPage()
   W.empty:Hide()
 
   local scroll = CreateFrame("ScrollFrame", nil, list)
-  scroll:SetPoint("TOPLEFT", 8, -38)
+  scroll:SetPoint("TOPLEFT", 8, -44)
   scroll:SetPoint("BOTTOMRIGHT", -20, 5)
   local child = CreateFrame("Frame", nil, scroll)
   child:SetSize(276, 1)
@@ -742,13 +742,15 @@ local function buildPage()
   W.name = fs(det, font("GameFontHighlightLarge2", "GameFontHighlightLarge"))
   W.name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 14, -4)
   W.name:SetPoint("RIGHT", det, "RIGHT", -24, 0)
+  W.name:SetWordWrap(true)
+  if W.name.SetMaxLines then W.name:SetMaxLines(2) end
   W.sub = fs(det, "GameFontHighlight")
   W.sub:SetPoint("TOPLEFT", W.name, "BOTTOMLEFT", 0, -6)
   W.sub:SetPoint("RIGHT", det, "RIGHT", -24, 0)
   W.sub:SetWordWrap(true)
   W.sub:SetJustifyV("TOP")
-  W.note = fs(det, "GameFontNormal", "RIGHT")
-  W.note:SetPoint("BOTTOMRIGHT", det, "BOTTOMRIGHT", -20, 16)
+  W.note = fs(det, "GameFontNormal")
+  W.note:SetPoint("TOPLEFT", W.sub, "BOTTOMLEFT", 0, -4)
 
   W.reagentsLabel = fs(det, "GameFontNormal")
   W.reagentsLabel:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -24)
@@ -756,7 +758,7 @@ local function buildPage()
   W.reagents = {}
   local rscroll = CreateFrame("ScrollFrame", nil, det)
   rscroll:SetPoint("TOPLEFT", W.reagentsLabel, "BOTTOMLEFT", 0, -8)
-  rscroll:SetPoint("BOTTOMRIGHT", det, "BOTTOMRIGHT", -34, 84)
+  rscroll:SetPoint("BOTTOMRIGHT", det, "BOTTOMRIGHT", -34, 64)
   local rchild = CreateFrame("Frame", nil, rscroll)
   rchild:SetSize(10, 1)
   rscroll:SetScrollChild(rchild)
@@ -771,18 +773,29 @@ local function buildPage()
       self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - d * 38)))
     end)
   end
-  -- totals: one line each, from the bottom up (coins in multi-line text drift off their line)
+  -- totals: one line each, bottom up, wrapping inside the panel; the materials end above them
+  -- (one font string per line: coins in multi-line text drift off their line)
   local statLines = {}
   for i = 1, 3 do
     local t = fs(det, "GameFontHighlight")
-    t:SetPoint("BOTTOMLEFT", det, "BOTTOMLEFT", 28, 16 + (i - 1) * 22)
+    t:SetWordWrap(true)
+    t:SetJustifyV("BOTTOM")
+    t:SetPoint("LEFT", det, "LEFT", 28, 0)
+    t:SetPoint("RIGHT", det, "RIGHT", -28, 0)
+    if i == 1 then t:SetPoint("BOTTOM", det, "BOTTOM", 0, 16) else t:SetPoint("BOTTOM", statLines[i - 1], "TOP", 0, 8) end
     statLines[i] = t
   end
   W.stats = { lines = statLines }
   function W.stats:SetText(text)
     local l = {}
     for x in (text or ""):gmatch("[^\n]+") do l[#l + 1] = x end
-    for i, t in ipairs(self.lines) do t:SetText(l[#l - i + 1] or "") end
+    local h = 0
+    for i, t in ipairs(self.lines) do
+      local v = l[#l - i + 1]
+      t:SetText(v or "")
+      if v then h = h + t:GetStringHeight() + 8 end
+    end
+    rscroll:SetPoint("BOTTOMRIGHT", det, "BOTTOMRIGHT", -34, 16 + math.max(h, 40) + 8)
   end
   function W.stats:SetShown(on) for _, t in ipairs(self.lines) do t:SetShown(on) end end
 
