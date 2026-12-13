@@ -360,6 +360,11 @@ end
 -- Dropdown: gold label left, the game's dropdown (WowStyle1DropdownTemplate)
 -- on the right, its menu the game's own. items = { { value, text }, ... }
 ------------------------------------------------------------------------
+-- a getter that can't break a menu (e.g. before saved settings load)
+local function safeGet(fn)
+  local ok, v = pcall(fn)
+  if ok then return v end
+end
 local openMenu -- the flat fallback's open list
 local function autoClose(menu)
   menu:SetScript("OnUpdate", function(self)
@@ -431,12 +436,18 @@ function UI.Dropdown(parent, width, label, items, get, set, btnW, tip)
   if dd and dd.SetupMenu then
     dd:SetWidth(btnW)
     dd:SetPoint("RIGHT", -8, 0) -- (its art reaches 8px past the frame)
-    dd:SetupMenu(function(_, root)
-      for _, it in ipairs(items) do
-        root:CreateRadio(it[2], function() return get() == it[1] end, function() set(it[1]) end, it[1])
-      end
-    end)
-    function f:Refresh() dd:GenerateMenu() end
+    -- built on first show: saved settings aren't loaded when the addon builds its pages
+    local built
+    local function build()
+      if built then return end
+      built = true
+      dd:SetupMenu(function(_, root)
+        for _, it in ipairs(items) do
+          root:CreateRadio(it[2], function() return safeGet(get) == it[1] end, function() set(it[1]) end, it[1])
+        end
+      end)
+    end
+    function f:Refresh() if built then dd:GenerateMenu() else build() end end
     f:SetScript("OnHide", function() if dd:IsMenuOpen() then dd:CloseMenu() end end)
     f.button = dd
   else
@@ -514,32 +525,39 @@ function UI.CheckMenu(parent, text, w, items, onChange)
   if not (b and b.SetupMenu and b.Text) then return flatCheckMenu(parent, text, w, items, onChange) end
   b.resizeToText = false
   b:SetSize(w, 22)
-  b:SetupMenu(function(_, root)
+  -- built on first show: saved settings aren't loaded when the addon builds its pages
+  local built
+  local function build()
+    if built then return end
+    built = true
+    b:SetupMenu(function(_, root)
     for _, it in ipairs(items) do
       if it.action then
         local e = root:CreateButton(it[1], function() it.action(); if onChange then onChange() end end)
         if it.enabled and e.SetEnabled then e:SetEnabled(it.enabled) end
         if it.tip and e.SetTooltip then e:SetTooltip(function(tt) GameTooltip_SetTitle(tt, it[1]); GameTooltip_AddNormalLine(tt, it.tip) end) end
       else
-        local e = root:CreateCheckbox(it[1], function() return it[2]() and true or false end, function()
-          it[3](not it[2]())
+        local e = root:CreateCheckbox(it[1], function() return safeGet(it[2]) and true or false end, function()
+          it[3](not safeGet(it[2]))
           if onChange then onChange() end
           b:Refresh()
         end)
         if it[4] and e.SetTooltip then e:SetTooltip(function(tt) GameTooltip_SetTitle(tt, it[1]); GameTooltip_AddNormalLine(tt, it[4]) end) end
       end
     end
-  end)
+    end)
+  end
   -- the button shows how many are on
   function b:Refresh()
+    build()
     local n = 0
-    for _, it in ipairs(items) do if not it.action and it[2]() then n = n + 1 end end
+    for _, it in ipairs(items) do if not it.action and safeGet(it[2]) then n = n + 1 end end
     self.Text:SetText(n > 0 and ("%s (%d)"):format(text, n) or text)
   end
-  b:HookScript("OnShow", function(self) self:Refresh() end) -- saved settings aren't loaded yet at build time
+  b:HookScript("OnShow", function(self) self:Refresh() end)
   b.label = b.Text
+  b.Text:SetText(text)
   backdropShim(b)
-  b:Refresh()
   return b
 end
 
