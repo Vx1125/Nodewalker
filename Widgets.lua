@@ -853,7 +853,7 @@ end
 local tabs, tabOrder, current = {}, {}, nil
 local ticker
 -- Left to right; tabs not listed go at the end
-local ORDER = { "profs", "guide", "find", "consumes", "settings" }
+local ORDER = { "guide", "find", "consumes", "settings" }
 local rank = {}
 for i, k in ipairs(ORDER) do rank[k] = i end
 -- Pages grouped under one tab (Settings): small switches at the right of the tab row
@@ -969,8 +969,9 @@ function UI.HideGroupSubs(group)
 end
 
 -- key, label, onShow, onHide, onTick (once a second while shown), group
--- (a tab name its page goes under, e.g. "Settings"). Returns the page.
-function UI.AddTab(key, label, onShow, onHide, onTick, group)
+-- (a tab name its page goes under, e.g. "Settings"), hidden (no tab button: the page
+-- opens only through NW.ShowTab). Returns the page.
+function UI.AddTab(key, label, onShow, onHide, onTick, group, hidden)
   local page = CreateFrame("Frame", nil, win)
   page:SetPoint("TOPLEFT", 0, -UI.CONTENT_TOP)
   page:SetPoint("BOTTOMRIGHT")
@@ -992,6 +993,8 @@ function UI.AddTab(key, label, onShow, onHide, onTick, group)
     sb:Hide()
     g.subs[key] = sb
     layoutSubs(g)
+  elseif hidden then
+    t.hidden = true
   else
     t.button = tabButton(label, function() NW.ShowTab(key) end)
     tabOrder[#tabOrder + 1] = key
@@ -1005,7 +1008,11 @@ win:SetScript("OnShow", function()
     or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version"))
   win.version:SetText((v and not v:find("@")) and ("v" .. v:gsub("^[vV]", "")) or "")
   if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) end
-  NW.ShowTab((NW.db and NW.db.settings.lastTab) or tabOrder[1])
+  -- a hidden page opens only when asked for; otherwise the window opens on a tab
+  local last = NW.db and NW.db.settings.lastTab
+  if win.wantHidden then last = win.wantHidden; win.wantHidden = nil
+  elseif last and tabs[last] and tabs[last].hidden then last = nil end
+  NW.ShowTab(last or tabOrder[1])
   ticker = C_Timer.NewTicker(1, function()
     if current and current.onTick then current.onTick() end
   end)

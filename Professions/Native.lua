@@ -2,24 +2,34 @@ local ADDON, NW = ...
 
 ------------------------------------------------------------------------
 -- Nodewalker inside the game's own Professions window.
--- Tabs along the bottom of the window (Recipes | Leveling), and a Leveling
--- page laid out like the game's recipe page: the plan as a list on the left,
--- the selected step on the right, built from the game's own templates.
+-- Bottom tabs (Recipes | Leveling | Missing | Profit). Each Nodewalker page is
+-- laid out like the game's recipe page: a list on the left with its controls on
+-- top, the selected entry on the right, the buttons where Create sits.
 ------------------------------------------------------------------------
 local UI, S = NW.UI, NW.STYLE
 local N = {}
 NW.Native = N
 
+local VIEWS = { "recipes", "leveling", "missing", "profit" }
+local LABELS = { leveling = "Leveling", missing = "Missing", profit = "Profit" }
+
 local frame      -- ProfessionsFrame
 local holder     -- the bottom tabs
-local page       -- the Leveling page
+local page       -- the Nodewalker page (one, shared by the views)
 local W = {}     -- its pieces
 local view = "recipes"
+local wantView   -- a view asked for before the window was open
 local collapsed = {}
-local rows, selIndex = {}, 1
+local rows = {}
+local sel = {}   -- [view] = id of the selected row
+local search = ""
+
+local function st() return NW.db.settings end
 
 local ORANGE, YELLOW, GREEN, GREY = { 1, 0.5, 0.25 }, { 1, 1, 0 }, { 0.25, 0.75, 0.25 }, { 0.5, 0.5, 0.5 }
+local RED = { 1, 0.13, 0.13 }
 local function difficulty(r, skill)
+  if not (r.yellow and r.grey) then return S.text end
   if skill < r.yellow then return ORANGE end
   if skill >= r.grey then return GREY end
   if skill < (r.yellow + r.grey) / 2 then return YELLOW end
@@ -35,7 +45,7 @@ local function fs(parent, obj, justify)
 end
 
 local function recipeIcon(r)
-  local tex = r.item and NW.ItemIcon(r.item) or (r.spell and NW.SpellIcon(r.spell))
+  local tex = r.icon or (r.item and NW.ItemIcon(r.item)) or (r.spell and NW.SpellIcon(r.spell))
   return tex or "Interface\\Icons\\Trade_Engraving"
 end
 
@@ -45,47 +55,189 @@ local function tradeKey()
   if p and p.kind == "craft" and NW.RECIPES[key] then return key, p end
 end
 
--- the target you set in the plan, unless you're already past it
+local function money(c) return NW.Money(c, "mid") end
+local function signed(c)
+  if c >= 0 then return "|cff20ff20+|r" .. money(c) end
+  return "|cffff2020-|r" .. money(-c)
+end
+
+-- the target you set, unless you're already past it
 local function target(key, rank)
-  local t = NW.db and NW.db.settings.planTarget
+  local t = NW.db and st().planTarget
   t = t and t[key] or 300
   if rank and rank >= t then t = 300 end
   return t
 end
 
-------------------------------------------------------------------------
--- The plan as rows: rank headers, a Train row at each rank-up, the steps
-------------------------------------------------------------------------
 local function rankOf(skill)
   for _, rk in ipairs(NW.RANKS) do if skill < rk.cap then return rk end end
   return NW.RANKS[#NW.RANKS]
 end
 
-local function buildRows(key)
-  local out = {}
-  local rank = NW.ProfSkill(key)
-  if not rank then return out, nil, rank end
-  local to = target(key, rank)
-  if rank >= to then return out, nil, rank end
-  local plan = NW.BuildPlan(key, rank, to)
-  out[#out + 1] = { shop = true }
-  local cur
-  for _, st in ipairs(plan.steps) do
-    local rk = rankOf(st.from)
-    if rk ~= cur then
-      cur = rk
-      out[#out + 1] = { header = true, rank = rk }
-    end
-    if not collapsed[rk.name] then
-      if st.rankUp then out[#out + 1] = { train = true, step = st } end
-      out[#out + 1] = { step = st }
-    end
+local function matches(r)
+  if search == "" then return true end
+  local q = search:lower()
+  if r.name and r.name:lower():find(q, 1, true) then return true end
+  for _, re in ipairs(r.reagents or {}) do
+    local n = NW.ItemName(re[1])
+    if n and n:lower():find(q, 1, true) then return true end
   end
-  return out, plan, rank
+  return false
 end
 
 ------------------------------------------------------------------------
--- Right side: the selected step, or the plan's shopping list
+-- Rows for each view. A row: { header = text, id, right } or
+-- { id, range, label, color, right, ... } with whatever the details need.
+------------------------------------------------------------------------
+local build = {}
+
+function build.leveling(key, rank)
+  local out = {}
+  if not rank then return out, "Open the profession once" end
+  local to = target(key, rank)
+  if rank >= to then return out, ("Skill %d"):format(rank) end
+  local plan = NW.BuildPlan(key, rank, to)
+  out.plan, out.to = plan, to
+  out[#out + 1] = { id = "shop", shop = true, range = "|TInterface\\Icons\\INV_Misc_Bag_08:16:16:0:0:64:64:5:59:5:59|t",
+    label = "Shopping list", color = S.gold, right = money(plan.spend or plan.total), gap = 6 }
+  local cur
+  for n, stp in ipairs(plan.steps) do
+    local rk = rankOf(stp.from)
+    if rk ~= cur then
+      cur = rk
+      out[#out + 1] = { header = rk.name, id = "h:" .. rk.name }
+    end
+    if not collapsed[rk.name] then
+      if stp.rankUp then
+        out[#out + 1] = { id = "t:" .. stp.rankUp.name, train = true, step = stp, range = tostring(stp.from),
+          label = ("Train %s"):format(stp.rankUp.name), color = S.gold }
+      end
+      local r = stp.recipe
+      out[#out + 1] = { id = "s:" .. n .. ":" .. (r and r.name or "-"), step = stp,
+        range = ("%d-%d"):format(stp.shownFrom or stp.from, stp.to),
+        label = r and r.name or "No recipe", color = r and difficulty(r, math.max(rank, stp.from)) or S.dim,
+        right = r and ("x%d"):format(stp.crafts or 0) or "" }
+    end
+  end
+  return out
+end
+
+-- Missing: grouped by where the recipe comes from
+local GROUPS = {
+  { "now", "Learn now" }, { "later", "Trainer" }, { "vendor", "Vendor" }, { "merchant", "Merchant's Favor" },
+  { "drop", "World drop" }, { "quest", "Quest" }, { "other", "Other" }, { "unknown", "Unknown source" },
+}
+local GROUP_OF = { dim = "later" } -- the two trainer kinds share one heading
+local MISSING_FILTER = {
+  { "all", "All sources" }, { "trainer", "Trainer" }, { "vendor", "Vendor" }, { "merchant", "Merchant's Favor" },
+  { "drop", "World drop" }, { "quest", "Quest" }, { "unknown", "Unknown source" },
+}
+local FILTER_KINDS = {
+  trainer = { now = true, later = true, dim = true }, vendor = { vendor = true }, merchant = { merchant = true },
+  drop = { drop = true }, quest = { quest = true }, unknown = { unknown = true },
+}
+
+function build.missing(key, rank)
+  local out = {}
+  if not (NW.MissingList and NW.RecipeSource) then return out, "Not loaded" end
+  local want = FILTER_KINDS[st().missingSource or "all"]
+  local by, total = {}, 0
+  for _, r in ipairs(NW.MissingList(key)) do
+    if not r.knownNow and matches(r) then
+      local text, kind = NW.RecipeSource(key, r, rank)
+      kind = kind or "other"
+      if (want and want[kind]) or (not want and kind ~= "unknown") then
+        local g = GROUP_OF[kind] or kind
+        by[g] = by[g] or {}
+        table.insert(by[g], { r = r, source = text })
+        total = total + 1
+      end
+    end
+  end
+  for _, g in ipairs(GROUPS) do
+    local list = by[g[1]]
+    if list and #list > 0 then
+      out[#out + 1] = { header = g[2], id = "h:" .. g[2], right = tostring(#list) }
+      if not collapsed[g[2]] then
+        for _, e in ipairs(list) do
+          local r = e.r
+          local req = r.orange or r.yellow
+          local col = (not rank or not req or rank >= req) and S.text or RED
+          out[#out + 1] = { id = "m:" .. r.name, recipe = r, source = e.source, range = req and req > 0 and tostring(req) or "?",
+            label = r.name, color = col, right = "" }
+        end
+      end
+    end
+  end
+  return out, total == 0 and (search ~= "" and "No recipe matches your search." or "Nothing missing") or nil
+end
+
+-- Profit: what each craft earns at today's prices
+local SORTS = { { "profit", "Profit each" }, { "roi", "Return" }, { "total", "Total from bags" }, { "cheap", "Cheapest" } }
+local MINS = { { 0, "Any" }, { 1000, NW.Money(1000, true) }, { 5000, NW.Money(5000, true) }, { 10000, NW.Money(10000, true) }, { 50000, NW.Money(50000, true) } }
+
+function build.profit(key)
+  local out = {}
+  local s = st()
+  local known = NW.charDB.known[key] or {}
+  local scan = NW.charDB.recipeScan and NW.charDB.recipeScan[key]
+  local seen, list = {}, {}
+  for _, src in ipairs({ NW.RECIPES[key] or {}, NW.CATALOG[key] or {} }) do
+    for _, r in ipairs(src) do
+      if r.item and not seen[r.name] then
+        seen[r.name] = true
+        local e = scan and scan[r.name]
+        if (known[r.name] or (e and e.learned)) and matches(r) then
+          local count = NW.CanCraft(key, r) or 0
+          local cd = NW.RecipeOnCooldown and NW.RecipeOnCooldown(r)
+          if cd then count = math.min(count, 1) end
+          if not s.profitHaveMats or count > 0 then
+            local profit, cost, sale, unknown, de = NW.RecipeProfit(r)
+            cost = cost or 0
+            local x = { r = r, profit = profit, cost = cost, sale = sale, unknown = unknown, de = de, cd = cd, count = count,
+              roi = profit and cost > 0 and math.floor(profit / cost * 100 + 0.5) or nil, age = sale and NW.PriceAge and NW.PriceAge(r.item) or nil }
+            x.total = profit and profit * count or 0
+            local keep = true
+            if s.profitComplete and (not profit or unknown) then keep = false end
+            if s.profitMinRoi and not (x.roi and x.roi >= 10) then keep = false end
+            if s.profitFresh and (not x.age or x.age >= 3) then keep = false end
+            local floor = s.profitMin or 1000
+            if search == "" and floor > 0 and not (profit and not unknown and profit >= floor) then keep = false end
+            if keep then list[#list + 1] = x end
+          end
+        end
+      end
+    end
+  end
+  local by = s.profitSort or "profit"
+  local field = ({ roi = "roi", total = "total" })[by]
+  table.sort(list, function(a, b)
+    if (a.profit ~= nil) ~= (b.profit ~= nil) then return a.profit ~= nil end
+    if (a.unknown and true or false) ~= (b.unknown and true or false) then return not a.unknown end
+    if by == "cheap" and a.cost ~= b.cost then return a.cost < b.cost end
+    if field then
+      local x, y = a[field] or -math.huge, b[field] or -math.huge
+      if x ~= y then return x > y end
+    end
+    if a.profit and a.profit ~= b.profit then return a.profit > b.profit end
+    return a.r.name < b.r.name
+  end)
+  for _, x in ipairs(list) do
+    local good = x.profit and x.profit > 0
+    out[#out + 1] = { id = "p:" .. x.r.name, profit = x, range = x.count > 0 and ("|cffffffff%d|r"):format(x.count) or "",
+      label = x.r.name, color = good and S.text or S.dim,
+      right = x.profit and ((x.unknown and "~" or "") .. signed(x.profit)) or "|cff808080?|r" }
+  end
+  local empty
+  if #out == 0 then
+    empty = search ~= "" and "No recipe matches your search." or s.profitHaveMats and "Nothing your bags can make"
+      or "Nothing earns that much"
+  end
+  return out, empty
+end
+
+------------------------------------------------------------------------
+-- Right side
 ------------------------------------------------------------------------
 local function setDetailShown(on)
   for _, k in ipairs({ "icon", "name", "sub", "reagentsLabel", "rscroll", "stats", "note", "create", "map", "search" }) do
@@ -119,19 +271,18 @@ local function getItemRow(i)
   return r
 end
 
--- items = { { id, have, need, cost }, ... }; what's short goes to W.short for Search
+-- items = { { id, have, need, cost }, ... }; what's short goes to W.short for Search AH
 local function fillItems(items)
   W.short = {}
   for i, it in ipairs(items) do
     local r = getItemRow(i)
     local id, have, need = it[1], it[2], it[3]
     r.id = id
-    r.tex:SetTexture(NW.ItemIcon(id) or "Interface\Icons\INV_Misc_QuestionMark")
+    r.tex:SetTexture(NW.ItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
     local name = NW.ItemName(id)
     local count = ("%d/%d"):format(have, need)
     if have < need then count = "|cffff2020" .. count .. "|r" end
     r.text:SetText(count .. " " .. (name or "..."))
-    r.text:SetTextColor(S.text[1], S.text[2], S.text[3])
     local buy = math.max(0, need - have)
     r.price:SetText(buy > 0 and it[4] and NW.Money(it[4]) or "")
     if buy > 0 and name then W.short[#W.short + 1] = { name, buy } end
@@ -141,7 +292,19 @@ local function fillItems(items)
   W.rchild:SetHeight(math.max(1, #items * 38))
   W.rscroll:SetVerticalScroll(0)
   W.reagentsLabel:SetShown(#items > 0)
+  W.search:SetShown(#items > 0)
   W.search:SetEnabled(#W.short > 0)
+end
+
+local function reagentItems(r, times)
+  local items = {}
+  for _, re in ipairs(r.reagents or {}) do
+    local id, need = re[1], re[2] * (times or 1)
+    local have = NW.ItemCount(id)
+    local price = NW.Price(id)
+    items[#items + 1] = { id, have, need, price and price * math.max(0, need - have) }
+  end
+  return items
 end
 
 local function profTexture()
@@ -150,85 +313,16 @@ local function profTexture()
   return info and info.professionID and T.GetTradeSkillTexture and T.GetTradeSkillTexture(info.professionID)
 end
 
-local function showShop(key, plan, to)
-  setDetailShown(true)
-  W.map:Hide()
-  W.create:Hide()
-  W.icon.tex:SetTexture("Interface\Icons\INV_Misc_Bag_08")
-  W.icon.item, W.icon.spell = nil, nil
-  W.name:SetText("Shopping list")
-  W.name:SetTextColor(S.gold[1], S.gold[2], S.gold[3])
-  W.sub:SetText(("Whole plan to %d"):format(to))
-  local list, total = NW.ShoppingList(key, plan)
-  local items = {}
-  for _, e in ipairs(list) do items[#items + 1] = { e.id, e.have or 0, e.need, e.cost } end
-  W.reagentsLabel:SetText("Materials:")
-  fillItems(items)
-  W.stats:SetText(("|cffffd100To buy:|r  %s"):format(NW.Money(total)))
-  W.note:SetText("")
+local function setHead(icon, name, color, sub, item, spell)
+  W.icon.tex:SetTexture(icon)
+  W.icon.item, W.icon.spell = item, spell
+  W.name:SetText(name)
+  local c = color or S.text
+  W.name:SetTextColor(c[1], c[2], c[3])
+  W.sub:SetText(sub or "")
 end
 
-local function showStep(key, rank, row)
-  local st = row.step
-  setDetailShown(true)
-  W.map:Hide()
-  W.reagentsLabel:SetText((PROFESSIONS_COLUMN_HEADER_REAGENTS or "Reagents") .. ":")
-  if row.train then
-    local who, where, mapID, x, y = NW.RankWhere(key, st.rankUp.name)
-    W.icon.tex:SetTexture(profTexture() or "Interface\Icons\Trade_Engraving")
-    W.icon.item, W.icon.spell = nil, nil
-    W.name:SetText(("Train %s"):format(st.rankUp.name))
-    W.name:SetTextColor(S.gold[1], S.gold[2], S.gold[3])
-    W.sub:SetText(who and (where and (who .. "\n" .. where) or who) or "Any trainer")
-    fillItems({})
-    W.stats:SetText(st.rankFee and ("|cffffd100Cost:|r  %s"):format(NW.Money(st.rankFee)) or "")
-    W.note:SetText("")
-    W.create:Hide()
-    W.search:Hide()
-    if mapID and x and y then
-      W.map:Show()
-      W.map.go = function() NW.PinMap(mapID, x, y, who) end
-    end
-    return
-  end
-  local r = st.recipe
-  if not r then
-    W.icon.tex:SetTexture("Interface\Icons\INV_Misc_QuestionMark")
-    W.icon.item, W.icon.spell = nil, nil
-    W.name:SetText("No recipe")
-    W.name:SetTextColor(S.dim[1], S.dim[2], S.dim[3])
-    W.sub:SetText(("Skill %d - %d"):format(st.from, st.to))
-    fillItems({})
-    W.stats:SetText("")
-    W.note:SetText("")
-    W.create:Hide()
-    W.search:Hide()
-    return
-  end
-  W.icon.tex:SetTexture(recipeIcon(r))
-  W.icon.item, W.icon.spell = r.item, r.spell
-  W.name:SetText(r.name)
-  local c = difficulty(r, math.max(rank or 0, st.from))
-  W.name:SetTextColor(c[1], c[2], c[3])
-  W.sub:SetText(("Skill %d - %d"):format(st.shownFrom or st.from, st.to))
-  local items = {}
-  for _, re in ipairs(r.reagents or {}) do
-    local id, need = re[1], re[2] * (st.crafts or 1)
-    local have = NW.ItemCount(id)
-    local price = NW.Price(id)
-    items[#items + 1] = { id, have, need, price and price * math.max(0, need - have) }
-  end
-  fillItems(items)
-  local lines = {}
-  local spare = st.spare and st.spare > 0 and ("  |cff808080(%d spare)|r"):format(st.spare) or ""
-  lines[#lines + 1] = ("|cffffd100Crafts:|r  %d%s"):format(st.crafts or 0, spare)
-  if st.spend or st.cost then lines[#lines + 1] = ("|cffffd100Cost:|r  %s"):format(NW.Money(st.spend or st.cost)) end
-  if st.fee then lines[#lines + 1] = ("|cffffd100Trainer:|r  %s"):format(NW.Money(st.fee)) end
-  W.stats:SetText(table.concat(lines, "\n"))
-  W.note:SetText(st.needsRecipe and "|cffff8040Needs recipe|r" or (st.fee and "|cffff8040Learn at trainer|r" or ""))
-  -- Create: as many as your bags allow, up to what the step needs
-  local can = NW.CanCraft(key, r)
-  local n = can and math.min(can, st.crafts or can) or 0
+local function setCreate(key, r, n)
   W.create:Show()
   W.create:SetText(("%s [%d]"):format(CREATE_PROFESSION or "Create", n))
   W.create:SetEnabled(n > 0)
@@ -238,8 +332,98 @@ local function showStep(key, rank, row)
   end
 end
 
+local REAGENTS = (PROFESSIONS_COLUMN_HEADER_REAGENTS or "Reagents") .. ":"
+local detail = {}
+
+function detail.leveling(key, rank, row)
+  W.reagentsLabel:SetText(REAGENTS)
+  if row.shop then
+    setHead("Interface\\Icons\\INV_Misc_Bag_08", "Shopping list", S.gold, ("Whole plan to %d"):format(rows.to or 300))
+    local list, total = NW.ShoppingList(key, rows.plan)
+    local items = {}
+    for _, e in ipairs(list) do items[#items + 1] = { e.id, e.have or 0, e.need, e.cost } end
+    W.reagentsLabel:SetText("Materials:")
+    fillItems(items)
+    W.stats:SetText(("|cffffd100To buy:|r  %s"):format(NW.Money(total)))
+    return
+  end
+  local stp = row.step
+  if row.train then
+    local who, where, mapID, x, y = NW.RankWhere(key, stp.rankUp.name)
+    setHead(profTexture() or "Interface\\Icons\\Trade_Engraving", ("Train %s"):format(stp.rankUp.name), S.gold,
+      who and (where and (who .. "\n" .. where) or who) or "Any trainer")
+    fillItems({})
+    W.stats:SetText(stp.rankFee and ("|cffffd100Cost:|r  %s"):format(NW.Money(stp.rankFee)) or "")
+    if mapID and x and y then
+      W.map:Show()
+      W.map.go = function() NW.PinMap(mapID, x, y, who) end
+    end
+    return
+  end
+  local r = stp.recipe
+  if not r then
+    setHead("Interface\\Icons\\INV_Misc_QuestionMark", "No recipe", S.dim, ("Skill %d - %d"):format(stp.from, stp.to))
+    fillItems({})
+    return
+  end
+  setHead(recipeIcon(r), r.name, difficulty(r, math.max(rank or 0, stp.from)), ("Skill %d - %d"):format(stp.shownFrom or stp.from, stp.to), r.item, r.spell)
+  fillItems(reagentItems(r, stp.crafts))
+  local l = {}
+  local spare = stp.spare and stp.spare > 0 and ("  |cff808080(%d spare)|r"):format(stp.spare) or ""
+  l[#l + 1] = ("|cffffd100Crafts:|r  %d%s"):format(stp.crafts or 0, spare)
+  if stp.spend or stp.cost then l[#l + 1] = ("|cffffd100Cost:|r  %s"):format(NW.Money(stp.spend or stp.cost)) end
+  if stp.fee then l[#l + 1] = ("|cffffd100Trainer:|r  %s"):format(NW.Money(stp.fee)) end
+  W.stats:SetText(table.concat(l, "\n"))
+  W.note:SetText(stp.needsRecipe and "|cffff8040Needs recipe|r" or (stp.fee and "|cffff8040Learn at trainer|r" or ""))
+  local can = NW.CanCraft(key, r)
+  setCreate(key, r, can and math.min(can, stp.crafts or can) or 0)
+end
+
+function detail.missing(key, rank, row)
+  local r = row.recipe
+  local req = r.orange or r.yellow
+  local color = (not rank or not req or rank >= req) and S.text or RED
+  setHead(recipeIcon(r), r.name, color, req and req > 0 and ("Requires skill %d"):format(req) or nil, r.item, r.spell)
+  W.reagentsLabel:SetText(REAGENTS)
+  fillItems(reagentItems(r, 1))
+  local l = { ("|cffffd100Source:|r  %s"):format(row.source or "Unknown") }
+  if r.recipeItem then
+    local p = NW.Price(r.recipeItem)
+    if p then l[#l + 1] = ("|cffffd100Recipe:|r  %s"):format(NW.Money(p)) end
+    local n = NW.ItemName(r.recipeItem)
+    -- Search AH looks for the recipe itself
+    if n then
+      W.search:Show()
+      W.search:SetEnabled(true)
+      W.short = { { n, 1 } }
+    end
+  end
+  W.stats:SetText(table.concat(l, "\n"))
+end
+
+function detail.profit(key, rank, row)
+  local x = row.profit
+  local r = x.r
+  local parts = {}
+  if (r.yield or 1) > 1 then parts[#parts + 1] = ("Makes %d"):format(r.yield) end
+  if x.de then parts[#parts + 1] = "Disenchant value" end
+  if x.cd then parts[#parts + 1] = "Cooldown" end
+  setHead(recipeIcon(r), r.name, S.text, table.concat(parts, "  ·  "), r.item, r.spell)
+  W.reagentsLabel:SetText(REAGENTS)
+  fillItems(reagentItems(r, 1))
+  local l = { ("|cffffd100Materials:|r  %s%s"):format(money(x.cost), x.unknown and "  |cffff2020+?|r" or "") }
+  l[#l + 1] = ("|cffffd100Sells for:|r  %s"):format(x.sale and money(x.sale) or "|cff808080?|r")
+  if x.profit then
+    local roi = x.roi and not x.unknown and ("  |cff808080(%s%d%%)|r"):format(x.roi > 0 and "+" or "", x.roi) or ""
+    l[#l + 1] = ("|cffffd100Profit:|r  %s%s"):format(signed(x.profit), roi)
+  end
+  W.stats:SetText(table.concat(l, "\n"))
+  if x.age and x.age >= 3 then W.note:SetText(("|cffff8040Price %d days old|r"):format(x.age)) end
+  setCreate(key, r, x.count)
+end
+
 ------------------------------------------------------------------------
--- Left side: the list
+-- The list
 ------------------------------------------------------------------------
 local headers, lines = {}, {}
 
@@ -247,11 +431,11 @@ local function getHeader(i)
   local h = headers[i]
   if not h then
     h = UI.ListHeader(W.child, "", function(self)
-      collapsed[self.rankName] = not collapsed[self.rankName] or nil
+      collapsed[self.foldKey] = not collapsed[self.foldKey] or nil
       N.Refresh()
     end)
-    h.range = fs(h, "GameFontHighlightSmall", "RIGHT")
-    h.range:SetPoint("RIGHT", -30, 0)
+    h.right = fs(h, "GameFontHighlightSmall", "RIGHT")
+    h.right:SetPoint("RIGHT", -30, 0)
     headers[i] = h
   end
   return h
@@ -272,8 +456,7 @@ local function getLine(i)
     b.label:SetPoint("RIGHT", b.count, "LEFT", -4, 0)
     UI.RowHighlight(b)
     b:SetScript("OnClick", function(self)
-      selIndex = self.index
-      if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.UI_90_BLACKSMITHING_TREEITEMCLICK or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
+      sel[view] = self.id
       N.Refresh()
     end)
     lines[i] = b
@@ -281,37 +464,53 @@ local function getLine(i)
   return b
 end
 
+local controls = {} -- [view] = { frames shown in the list's top row }
+local searchBox
+
 function N.Refresh()
   if not (page and page:IsShown()) then return end
-  local key, prof = tradeKey()
+  local key = tradeKey()
   if not key then return end
-  local plan, rank
-  rows, plan, rank = buildRows(key)
+  local rank = NW.ProfSkill(key)
 
-  -- rank bar and background follow the open profession
   local info = Professions and Professions.GetProfessionInfo and Professions.GetProfessionInfo()
   if W.bar and W.bar.Update and info then pcall(W.bar.Update, W.bar, info) end
   local bgAtlas = info and Professions.GetProfessionBackgroundAtlas and Professions.GetProfessionBackgroundAtlas(info)
   if not (bgAtlas and UI.SetAtlas(W.detBg, bgAtlas)) then UI.ProfessionBackground(W.detBg) end
 
-  local to = target(key, rank)
-  W.title:SetText(("%s %d"):format("Leveling to", to))
-  W.total:SetText("")
+  for v, list in pairs(controls) do
+    if v ~= view then for _, c in ipairs(list) do c:Hide() end end
+  end
+  for _, c in ipairs(controls[view] or {}) do
+    c:Show()
+    if c.Refresh then c:Refresh() end
+  end
+  if searchBox then searchBox:SetShown(view == "missing" or view == "profit") end
+
+  local empty
+  rows, empty = build[view](key, rank)
+
+  -- keep the selection where it was, else the first entry that isn't a header
+  -- (on Leveling, the first step rather than the shopping list)
+  local selIndex
+  for i, row in ipairs(rows) do if row.id == sel[view] and not row.header then selIndex = i end end
+  if not selIndex then
+    for i, row in ipairs(rows) do
+      if not row.header and not row.shop then selIndex = i break end
+    end
+    sel[view] = selIndex and rows[selIndex].id
+  end
 
   local y, nh, nl = 0, 0, 0
   local width = W.child:GetWidth()
-  -- keep the selection on a step
-  if not (rows[selIndex] and not rows[selIndex].header) then
-    selIndex = nil
-    for i, row in ipairs(rows) do if row.step then selIndex = i break end end
-  end
   for i, row in ipairs(rows) do
     if row.header then
       nh = nh + 1
       local h = getHeader(nh)
-      h.rankName = row.rank.name
-      h:SetText(row.rank.name)
-      h:SetCollapsed(collapsed[row.rank.name] and true or false)
+      h.foldKey = row.header
+      h:SetText(row.header)
+      h.right:SetText(row.right or "")
+      h:SetCollapsed(collapsed[row.header] and true or false)
       h:ClearAllPoints()
       h:SetPoint("TOPLEFT", 0, -y)
       h:SetWidth(width)
@@ -320,53 +519,148 @@ function N.Refresh()
     else
       nl = nl + 1
       local b = getLine(nl)
-      local st = row.step
-      b.index = i
-      if row.shop then
-        b.range:SetText("|TInterface\\Icons\\INV_Misc_Bag_08:16:16:0:0:64:64:5:59:5:59|t")
-        b.label:SetText("Shopping list")
-        b.label:SetTextColor(S.gold[1], S.gold[2], S.gold[3])
-        b.count:SetText(plan and NW.Money(plan.spend or plan.total, "gs") or "")
-      elseif row.train then
-        b.range:SetText(tostring(st.from))
-        b.label:SetText(("Train %s"):format(st.rankUp.name))
-        b.label:SetTextColor(S.gold[1], S.gold[2], S.gold[3])
-        b.count:SetText("")
-      elseif st.recipe then
-        b.range:SetText(("%d-%d"):format(st.shownFrom or st.from, st.to))
-        b.label:SetText(st.recipe.name)
-        local c = difficulty(st.recipe, math.max(rank or 0, st.from))
-        b.label:SetTextColor(c[1], c[2], c[3])
-        b.count:SetText(("x%d"):format(st.crafts or 0))
-      else
-        b.range:SetText(("%d-%d"):format(st.from, st.to))
-        b.label:SetText("No recipe")
-        b.label:SetTextColor(S.dim[1], S.dim[2], S.dim[3])
-        b.count:SetText("")
-      end
+      b.id = row.id
+      b.range:SetText(row.range or "")
+      b.label:SetText(row.label or "")
+      local c = row.color or S.text
+      b.label:SetTextColor(c[1], c[2], c[3])
+      b.count:SetText(row.right or "")
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", 0, -y)
       b:SetWidth(width)
       b:SetSelected(i == selIndex)
       b:Show()
-      y = y + (row.shop and 26 or 20)
+      y = y + 20 + (row.gap or 0)
     end
   end
   for i = nh + 1, #headers do headers[i]:Hide() end
   for i = nl + 1, #lines do lines[i]:Hide() end
   W.child:SetHeight(math.max(1, y))
 
-  if #rows == 0 then
-    W.empty:SetText(rank and rank >= to and ("%s %d"):format(prof.name, rank) or "Open the profession once")
-    W.empty:Show()
-    setDetailShown(false)
+  W.empty:SetText(empty or "")
+  W.empty:SetShown(#rows == 0)
+  if selIndex then
+    setDetailShown(true)
+    W.note:SetText("")
+    W.map:Hide()
+    W.create:Hide()
+    W.stats:SetText("")
+    detail[view](key, rank, rows[selIndex])
   else
-    W.empty:Hide()
-    local row = selIndex and rows[selIndex]
-    if row and row.shop then showShop(key, plan, to)
-    elseif row then showStep(key, rank, row)
-    else setDetailShown(false) end
+    setDetailShown(false)
   end
+end
+
+------------------------------------------------------------------------
+-- Controls on top of the list
+------------------------------------------------------------------------
+-- A game dropdown button whose menu is built by gen(root); text() is its label.
+local function menuButton(parent, w, filterStyle, text, gen)
+  local b = UI.TryTemplate("DropdownButton", nil, parent, filterStyle and "WowStyle1FilterDropdownTemplate" or "WowStyle1DropdownTemplate")
+  if not (b and b.SetupMenu) then
+    if b then b:Hide() end
+    b = UI.Button(parent, text(), w, nil, 22)
+    function b:Refresh() self:SetText(text()) end
+    return b
+  end
+  if filterStyle then b.resizeToText = false end
+  b:SetSize(w, filterStyle and 22 or 25)
+  local built
+  function b:Refresh()
+    if not built then
+      built = true
+      self:SetupMenu(function(_, root) pcall(gen, root) end)
+    end
+    if self.OverrideText then pcall(self.OverrideText, self, text())
+    elseif self.Text then self.Text:SetText(text()) end
+  end
+  return b
+end
+
+local function changed() NW.InvalidatePlans(); N.Refresh() end
+
+local function buildControls(list)
+  -- Leveling: Level to, and the plan's options
+  local levelTo = menuButton(list, 150, false, function()
+    local key = tradeKey()
+    return ("Level to %d"):format(key and target(key, NW.ProfSkill(key)) or 300)
+  end, function(root)
+    local key = tradeKey()
+    if not key then return end
+    local rank = NW.ProfSkill(key) or 0
+    for _, rk in ipairs(NW.RANKS) do
+      if rk.cap > rank then
+        root:CreateRadio(tostring(rk.cap), function() return target(key, rank) == rk.cap end, function()
+          st().planTarget = st().planTarget or {}
+          st().planTarget[key] = rk.cap < 300 and rk.cap or nil
+          N.Refresh()
+        end)
+      end
+    end
+  end)
+  levelTo:SetPoint("TOPLEFT", 21, -12)
+  local planOpts = menuButton(list, 100, true, function() return "Options" end, function(root)
+    local key = tradeKey()
+    root:CreateTitle("Strategy")
+    for _, o in ipairs({ { false, "Cheapest" }, { "crafts", "Fewest crafts" }, { "known", "Known recipes" } }) do
+      root:CreateRadio(o[2], function() return (st().planStrategy or false) == o[1] end, function() st().planStrategy = o[1] or nil; changed() end)
+    end
+    if key == "cooking" then
+      root:CreateTitle("Ingredients")
+      for _, o in ipairs({ { false, "All ingredients" }, { "fish", "Fish recipes" }, { "nofish", "No fish" } }) do
+        root:CreateRadio(o[2], function() return (st().cookSource or false) == o[1] end, function() st().cookSource = o[1] or nil; changed() end)
+      end
+    else
+      root:CreateTitle("Crafted items")
+      for _, o in ipairs({ { false, "Keep crafted items" }, { true, "Resell crafted items" }, { "de", "Disenchant them" } }) do
+        root:CreateRadio(o[2], function() return (st().planSellBack or false) == o[1] end, function() st().planSellBack = o[1]; changed() end)
+      end
+    end
+    root:CreateDivider()
+    root:CreateCheckbox("Include purchasable recipes", function() return st().planRecipeItems end, function() st().planRecipeItems = not st().planRecipeItems; changed() end)
+    root:CreateCheckbox("Merchant's Favor recipes", function() return st().planFavor end, function() st().planFavor = not st().planFavor; changed() end)
+    root:CreateCheckbox("Use what's in my bags", function() return st().planUseBags ~= false end, function() st().planUseBags = st().planUseBags == false; changed() end)
+    root:CreateDivider()
+    root:CreateButton("Re-plan at today's prices", function() if key then NW.RebuildKit(key) end; changed() end)
+  end)
+  planOpts:SetPoint("TOPRIGHT", -12, -14)
+  controls.leveling = { levelTo, planOpts }
+
+  -- Missing and Profit: the recipe list's search box and Filter button
+  local missingFilter = menuButton(list, 90, true, function() return FILTER or "Filter" end, function(root)
+    root:CreateTitle("Source")
+    for _, o in ipairs(MISSING_FILTER) do
+      root:CreateRadio(o[2], function() return (st().missingSource or "all") == o[1] end, function() st().missingSource = o[1] ~= "all" and o[1] or nil; N.Refresh() end)
+    end
+  end)
+  missingFilter:SetPoint("TOPRIGHT", -12, -9)
+  local profitFilter = menuButton(list, 90, true, function() return FILTER or "Filter" end, function(root)
+    root:CreateTitle("Sort by")
+    for _, o in ipairs(SORTS) do
+      root:CreateRadio(o[2], function() return (st().profitSort or "profit") == o[1] end, function() st().profitSort = o[1]; N.Refresh() end)
+    end
+    root:CreateTitle("Profit at least")
+    for _, o in ipairs(MINS) do
+      root:CreateRadio(o[2], function() return (st().profitMin or 1000) == o[1] end, function() st().profitMin = o[1]; N.Refresh() end)
+    end
+    root:CreateDivider()
+    root:CreateCheckbox("Have materials", function() return st().profitHaveMats end, function() st().profitHaveMats = not st().profitHaveMats or nil; N.Refresh() end)
+    root:CreateCheckbox("Complete prices only", function() return st().profitComplete end, function() st().profitComplete = not st().profitComplete or nil; N.Refresh() end)
+    root:CreateCheckbox("10% return or more", function() return st().profitMinRoi end, function() st().profitMinRoi = not st().profitMinRoi or nil; N.Refresh() end)
+    root:CreateCheckbox("Recent prices only", function() return st().profitFresh end, function() st().profitFresh = not st().profitFresh or nil; N.Refresh() end)
+  end)
+  profitFilter:SetPoint("TOPRIGHT", -12, -9)
+  controls.missing = { missingFilter }
+  controls.profit = { profitFilter }
+
+  searchBox = UI.EditBox(list, 10, 20, true)
+  searchBox:SetPoint("TOPLEFT", 13, -8)
+  searchBox:SetPoint("RIGHT", missingFilter, "LEFT", -6, 0)
+  searchBox:HookScript("OnTextChanged", function(self)
+    local t = strtrim(self:GetText() or "")
+    if t ~= search then search = t; N.Refresh() end
+  end)
+  searchBox:Hide()
 end
 
 ------------------------------------------------------------------------
@@ -385,7 +679,6 @@ local function buildPage()
     bar:SetFrameStrata("HIGH")
     bar:SetPoint("TOPLEFT", 110, -40)
     if bar.ExpansionDropdownButton then bar.ExpansionDropdownButton:Hide() end
-    -- its text sits on a fixed low level: lift it above the bar's art
     if bar.Rank then bar.Rank:SetFrameLevel(bar:GetFrameLevel() + 5) end
     W.bar = bar
   elseif bar then
@@ -400,17 +693,14 @@ local function buildPage()
   local lbg = list:CreateTexture(nil, "BACKGROUND")
   lbg:SetAllPoints()
   if not UI.SetAtlas(lbg, "Professions-background-summarylist") then lbg:SetColorTexture(unpack(S.sunk)) end
-  W.title = fs(list, "GameFontNormal")
-  W.title:SetPoint("TOPLEFT", 13, -13)
-  W.total = fs(list, "GameFontHighlight", "RIGHT")
-  W.total:SetPoint("TOPRIGHT", -24, -13)
   W.empty = fs(list, "GameFontNormal", "CENTER")
   W.empty:SetPoint("TOP", 0, -60)
-  W.empty:SetWidth(200)
+  W.empty:SetWidth(240)
+  W.empty:SetWordWrap(true)
   W.empty:Hide()
 
   local scroll = CreateFrame("ScrollFrame", nil, list)
-  scroll:SetPoint("TOPLEFT", 8, -35)
+  scroll:SetPoint("TOPLEFT", 8, -38)
   scroll:SetPoint("BOTTOMRIGHT", -20, 5)
   local child = CreateFrame("Frame", nil, scroll)
   child:SetSize(276, 1)
@@ -423,6 +713,7 @@ local function buildPage()
       self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - d * 40)))
     end)
   end
+  buildControls(list)
 
   -- the details, where the recipe page has the recipe
   local det = CreateFrame("Frame", nil, page)
@@ -457,11 +748,10 @@ local function buildPage()
   W.sub:SetWordWrap(true)
   W.sub:SetJustifyV("TOP")
   W.note = fs(det, "GameFontNormal", "RIGHT")
-  W.note:SetPoint("BOTTOMRIGHT", det, "BOTTOMRIGHT", -20, 14)
+  W.note:SetPoint("BOTTOMRIGHT", det, "BOTTOMRIGHT", -20, 16)
 
   W.reagentsLabel = fs(det, "GameFontNormal")
   W.reagentsLabel:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -24)
-  W.reagentsLabel:SetText((PROFESSIONS_COLUMN_HEADER_REAGENTS or "Reagents") .. ":")
   -- the materials scroll between the label and the totals
   W.reagents = {}
   local rscroll = CreateFrame("ScrollFrame", nil, det)
@@ -490,9 +780,9 @@ local function buildPage()
   end
   W.stats = { lines = statLines }
   function W.stats:SetText(text)
-    local list = {}
-    for l in (text or ""):gmatch("[^\n]+") do list[#list + 1] = l end
-    for i, t in ipairs(self.lines) do t:SetText(list[#list - i + 1] or "") end
+    local l = {}
+    for x in (text or ""):gmatch("[^\n]+") do l[#l + 1] = x end
+    for i, t in ipairs(self.lines) do t:SetText(l[#l - i + 1] or "") end
   end
   function W.stats:SetShown(on) for _, t in ipairs(self.lines) do t:SetShown(on) end end
 
@@ -535,19 +825,21 @@ local function sync()
   if book or not key then
     holder:Hide()
     page:Hide()
-    -- a profession with no plan: back to the game's own page
     if not book and not frame.CraftingPage:IsShown() then frame.CraftingPage:Show() end
     return
   end
+  if wantView then view, wantView = wantView, nil end
   holder:Show()
-  if view == "leveling" then
+  if view ~= "recipes" then
     if frame.CraftingPage:IsShown() then frame.CraftingPage:Hide() end
     if page:IsShown() then N.Refresh() else page:Show() end
   else
     page:Hide()
     if not frame.CraftingPage:IsShown() then frame.CraftingPage:Show() end
   end
-  if PanelTemplates_SetTab and holder.numTabs then PanelTemplates_SetTab(holder, view == "leveling" and 2 or 1) end
+  if PanelTemplates_SetTab and holder.numTabs then
+    for i, v in ipairs(VIEWS) do if v == view then PanelTemplates_SetTab(holder, i) end end
+  end
 end
 local function queueSync()
   if queued then return end
@@ -557,7 +849,7 @@ end
 
 function N.SetView(v)
   view = v
-  if NW.db then NW.db.settings.nativeView = v end
+  if NW.db then st().nativeView = v end
   sync()
 end
 
@@ -565,15 +857,15 @@ local function buildTabs()
   holder = CreateFrame("Frame", nil, frame)
   holder:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 22, 2)
   holder:SetSize(10, 32)
-  local labels = { PROFESSIONS_RECIPES_TAB_NAME or "Recipes", "Leveling" }
-  local views = { "recipes", "leveling" }
   local prev
-  for i, label in ipairs(labels) do
+  for i, v in ipairs(VIEWS) do
+    local label = v == "recipes" and (PROFESSIONS_RECIPES_TAB_NAME or "Recipes") or LABELS[v]
     local t = UI.TryTemplate("Button", nil, holder, "PanelTabButtonTemplate")
     local game = t and t.Text and t.LeftActive and PanelTemplates_TabResize
     if not game then
       if t then t:Hide() end
       t = UI.Button(holder, label, 90, nil, 24)
+      holder.flat = true
     end
     t:SetID(i)
     t:SetText(label)
@@ -581,24 +873,26 @@ local function buildTabs()
     if prev then t:SetPoint("TOPLEFT", prev, "TOPRIGHT", 1, 0) else t:SetPoint("TOPLEFT") end
     t:SetScript("OnClick", function()
       if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) end
-      N.SetView(views[i])
+      N.SetView(v)
     end)
     prev = t
-    if not game then holder.flat = true end
   end
   if not holder.flat then
-    holder.numTabs = #labels
+    holder.numTabs = #VIEWS
     PanelTemplates_SetTab(holder, 1)
   end
   holder:Hide()
 end
 
-local function build()
+local function buildAll()
   if frame then return true end
   local f = _G.ProfessionsFrame
   if not (f and f.CraftingPage and f.CraftingPage.Hide) then return false end
   frame = f
-  view = NW.db and NW.db.settings.nativeView or "recipes"
+  view = NW.db and st().nativeView or "recipes"
+  local ok = false
+  for _, v in ipairs(VIEWS) do if v == view then ok = true end end
+  if not ok then view = "recipes" end
   buildTabs()
   buildPage()
   f:HookScript("OnShow", queueSync)
@@ -611,13 +905,54 @@ local function build()
   return true
 end
 
+------------------------------------------------------------------------
+-- Opening it from elsewhere in Nodewalker
+------------------------------------------------------------------------
+function N.IsHost(f) return f ~= nil and f == _G.ProfessionsFrame end
+
+-- Open a crafting profession you know in the game's window, on a view (default Leveling).
+-- Returns false when it can't (gathering, not learned): the caller falls back.
+function N.Open(key, v)
+  key = key or NW.currentTradeKey
+  local p = key and NW.PROF_BY_KEY[key]
+  if not (p and p.kind == "craft" and NW.ProfSkill(key)) then return false end
+  wantView = (v == "recipes" or LABELS[v]) and v or "leveling"
+  local f = _G.ProfessionsFrame
+  if f and f:IsShown() and NW.currentTradeKey == key and not (f.BookPage and f.BookPage:IsShown()) then
+    if buildAll() then local w = wantView; wantView = nil; N.SetView(w) end
+    return true
+  end
+  local T = C_TradeSkillUI
+  local line = NW.SKILL_LINE and NW.SKILL_LINE[key]
+  if not (T and T.OpenTradeSkill and line) then wantView = nil return false end
+  if InCombatLockdown and InCombatLockdown() then
+    wantView = nil
+    if UIErrorsFrame then UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT or "Not in combat", 1, 0.1, 0.1) end
+    return true
+  end
+  local ok, res = pcall(T.OpenTradeSkill, line)
+  if not ok or res == false then wantView = nil return false end
+  return true
+end
+
+-- Open or close the Professions window (/nw profs)
+function N.Toggle()
+  local f = _G.ProfessionsFrame
+  if f and f:IsShown() then HideUIPanel(f) return true end
+  local key = NW.currentTradeKey or (NW.db and st().profSelected)
+  if N.Open(key, "leveling") then return true end
+  for _, p in ipairs(NW.PROFS) do
+    if p.kind == "craft" and NW.ProfSkill(p.key) and N.Open(p.key, "leveling") then return true end
+  end
+  return false
+end
+
 local function onTrade()
-  if build() then queueSync() end
+  if buildAll() then queueSync() end
 end
 NW.On("TRADE_SKILL_SHOW", function() C_Timer.After(0.1, onTrade) end)
 NW.On("TRADE_SKILL_DATA_SOURCE_CHANGED", function() C_Timer.After(0.1, onTrade) end)
-NW.On("ADDON_LOADED", function(name) if name == "Blizzard_Professions" then C_Timer.After(0, build) end end)
--- skill-ups and bag changes: one look a moment later
+NW.On("ADDON_LOADED", function(name) if name == "Blizzard_Professions" then C_Timer.After(0, buildAll) end end)
 local pending
 local function later()
   if pending or not (page and page:IsShown()) then return end
@@ -627,3 +962,4 @@ end
 NW.On("TRADE_SKILL_LIST_UPDATE", later)
 NW.On("BAG_UPDATE_DELAYED", later)
 NW.On("SKILL_LINES_CHANGED", later)
+NW.On("GET_ITEM_INFO_RECEIVED", later)

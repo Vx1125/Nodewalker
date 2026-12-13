@@ -7,9 +7,12 @@ local C, S, UI = NW.COLORS, NW.STYLE, NW.UI
 ------------------------------------------------------------------------
 local refresh
 local page
+-- No tab of its own: crafting professions live in the game's Professions window
+-- (Professions/Native.lua). This page stays for gathering, Fishing and Characters
+-- until they move there too, and opens only through NW.OpenProfession.
 page = UI.AddTab("profs", "Professions", function() refresh() end, nil, function()
   if page.dirty then page.dirty = false; refresh() end
-end)
+end, nil, true)
 local selected
 
 local function st() return NW.db.settings end
@@ -5046,17 +5049,22 @@ NW.RefreshProfessions = function()
   C_Timer.After(0.25, function() MS.refreshQueued = nil if page:IsVisible() then refresh() end end)
 end
 
-function NW.ToggleProfessions() NW.ToggleWindow("profs") end
+function NW.ToggleProfessions()
+  if NW.Native and NW.Native.Toggle and NW.Native.Toggle() then return end
+  NW.OpenProfession(NW.currentTradeKey or st().profSelected)
+end
 
 ------------------------------------------------------------------------
 -- A Nodewalker tab under the game's profession window, with your next step
 ------------------------------------------------------------------------
-function NW.OpenProfession(key)
+function NW.OpenProfession(key, view)
+  -- a crafting profession you know opens in the game's own window
+  if NW.Native and NW.Native.Open and NW.Native.Open(key, view) then return end
   if key then selected = key; st().profSelected = key end
   local back = MS.charsReturn and MS.charsReturn == selected
   MS.charsReturn = nil
   mode = back and "alts" or openMode(selected or key or "alchemy")
-  if NW.window:IsShown() then NW.ShowTab("profs") else st().lastTab = "profs"; NW.window:Show() end
+  if NW.window:IsShown() then NW.ShowTab("profs") else NW.window.wantHidden = "profs"; NW.window:Show() end
 end
 
 local ICON = "Interface\\AddOns\\Nodewalker\\Media\\Icon"
@@ -5151,7 +5159,7 @@ nextIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 local nextText = UI.Text(nextBox, 12, S.text)
 nextText:SetPoint("LEFT", nextIcon, "RIGHT", 7, 0)
 nextBox:EnableMouse(true)
-nextBox:SetScript("OnMouseUp", function() NW.OpenProfession(NW.currentTradeKey) end)
+nextBox:SetScript("OnMouseUp", function() NW.OpenProfession(NW.currentTradeKey, "leveling") end)
 tradeTab:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 tradeTab:RegisterForDrag("LeftButton")
 tradeTab:SetMovable(true)
@@ -5159,6 +5167,11 @@ tradeTab:SetScript("OnClick", function(_, button)
   if IsShiftKeyDown() and button == "RightButton" then
     st().tradeTabPos, st().tradeTabCenter = nil, nil
     if tradeTab.placeOn then tradeTab.placeOn() end
+    return
+  end
+  -- inside the Professions window the leaf opens Nodewalker's other tools
+  if NW.Native and NW.Native.IsHost(tradeTab:GetParent()) then
+    if NW.window:IsShown() then NW.window:Hide() else NW.window:Show() end
     return
   end
   NW.OpenProfession(NW.currentTradeKey)
@@ -5182,7 +5195,7 @@ end)
 tradeTab:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
   GameTooltip:SetText("Nodewalker")
-  GameTooltip:AddLine("Leveling plan, shopping list, missing recipes", 1, 1, 1, true)
+  GameTooltip:AddLine((NW.Native and NW.Native.IsHost(self:GetParent())) and "Item Finder, Consumes, Settings" or "Leveling plan, shopping list, missing recipes", 1, 1, 1, true)
   GameTooltip:AddLine("Shift-drag: move. Shift-right-click: reset.", 0.6, 0.6, 0.6, true)
   GameTooltip:Show()
 end)
@@ -6751,3 +6764,7 @@ function MS.cdDraw()
     end
   end
 end
+
+-- for the game-window pages (Professions/Native.lua)
+NW.MissingList = function(key) return buildMissing(key) end
+NW.RecipeSource = function(key, r, rank) return MS.shortSource(key, r, rank) end

@@ -99,6 +99,7 @@ end
 -- under this profession's skill line? nil when the game can't say.
 local SKILL_LINE = { alchemy = 171, blacksmithing = 164, enchanting = 333, engineering = 202, leatherworking = 165,
   tailoring = 197, cooking = 185, firstaid = 129, mining = 186, herbalism = 182, skinning = 393, fishing = 356 }
+NW.SKILL_LINE = SKILL_LINE
 local lineMemo = {}
 function NW.RecipeLineIs(id, key, baseID, baseName)
   local T = C_TradeSkillUI
