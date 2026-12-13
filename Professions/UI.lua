@@ -5388,7 +5388,8 @@ local function place(f)
     tradeTab:SetPoint("CENTER", f, "TOPRIGHT", 30, -(f:GetHeight() * 0.62))
   end
   nextBox:ClearAllPoints()
-  nextBox:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2)
+  -- under the window; under its bottom tabs where Nodewalker adds them
+  nextBox:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, (NW.Native and f == _G.ProfessionsFrame) and -30 or 2)
 end
 
 local function attach()

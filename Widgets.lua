@@ -640,6 +640,13 @@ function UI.ListHeader(parent, text, onClick)
       if icon then atlas(icon, a, true) end
     end
     h:SetCollapsed(false)
+    -- gold title, white under the mouse, as the recipe list's categories
+    if h.SetTitleColor and h.CheckHighlightTitle and NORMAL_FONT_COLOR then
+      h:SetTitleColor(false, NORMAL_FONT_COLOR)
+      h:SetTitleColor(true, HIGHLIGHT_FONT_COLOR)
+      h:HookScript("OnEnter", function(self) self:CheckHighlightTitle(true) end)
+      h:HookScript("OnLeave", function(self) self:CheckHighlightTitle(false) end)
+    end
   end
   h:SetHeight(25)
   h:SetText(text or "")
