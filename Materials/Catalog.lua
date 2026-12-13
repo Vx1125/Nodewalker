@@ -188,7 +188,8 @@ function M.Build()
   -- (only searches find them: the Recipes list stays the ones with a known source)
   for id in pairs(recipeOf) do
     local e = not byID[id] and addRecipe(id)
-    if e then e.searchOnly = true end
+    -- (a WoW Forever source from the recipe list counts: those join the Recipes list)
+    if e and not (e.recipe.where and e.recipe.where ~= "") then e.searchOnly = true end
   end
   -- every finished item a recipe makes (Item Finder: buy it, craft it, have it crafted)
   for id, r in pairs(made) do

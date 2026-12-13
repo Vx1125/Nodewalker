@@ -2566,6 +2566,38 @@ W.viewRecipe = function(e)
       price = not v.cost and vendorP or nil, label = v.cost and "" or nil, tip = table.concat(tip, "\n"), off = not v.ok,
       text = mapID and "Show vendor" or nil, fn = mapID and function() NW.PinMap(mapID, v.x, v.y, v.name) end or nil }
   end
+  -- WoW Forever's own sources from the recipe list (One For All), where Classic data has no row
+  if rr and rr.where and rr.where ~= "" then
+    local FV = "WoW Forever data (One For All)"
+    local dn, dfirst, dmore, vmine, vother, hadDrop, hadVendor = 0, nil, nil, {}, {}, drops[1] or drops.world > 0, vlist[1] ~= nil
+    for tok in rr.where:gmatch("[^;]+") do
+      local c, rest = tok:sub(1, 1), tok:sub(2)
+      if c == "D" then dn = dn + 1; dfirst = dfirst or rest
+      elseif c == "+" then dmore = tonumber(rest)
+      elseif c == "V" then
+        local f = rest:sub(1, 1)
+        local t = (f == "*" or myF == "" or f == myF) and vmine or vother
+        t[#t + 1] = (rest:sub(2):gsub(", %?$", ""):gsub(", ", "  ·  "))
+      elseif tok == "F" then if not hadVendor then ways[#ways + 1] = { "Merchant's Favor", "Your faction's Favor vendor", free = true, label = "", tip = FV } end
+      elseif c == "Q" then ways[#ways + 1] = { "Quest", rest, free = true, tip = FV }
+      elseif c == "N" then ways[#ways + 1] = { "Taught by", (rest:gsub(", ", "  ·  ")), free = true, label = "", tip = FV }
+      elseif c == "O" then ways[#ways + 1] = { "Object", (rest:gsub(", ", "  ·  ")), free = true, tip = FV }
+      elseif c == "I" then ways[#ways + 1] = { "Found in", rest, free = true, tip = FV }
+      elseif c == "M" then ways[#ways + 1] = { "Made with", rest, free = true, label = "", tip = FV }
+      elseif tok == "Z" then ways[#ways + 1] = { "Fished up", "", free = true, tip = FV }
+      end
+    end
+    if dfirst and not hadDrop then
+      local more = (dn - 1) + (dmore or 0)
+      ways[#ways + 1] = { "Drop", (dfirst:gsub(", ", "  ·  ")) .. " (WoW Forever)" .. (more > 0 and ("  " .. DIM .. "+" .. more .. "|r") or ""), free = true, tip = FV }
+    end
+    if not hadVendor and (vmine[1] or vother[1]) then
+      local mine = vmine[1] ~= nil
+      local list = mine and vmine or vother
+      ways[#ways + 1] = { "Vendor", list[1] .. (mine and "" or "  (other faction)") .. (#list > 1 and ("  " .. DIM .. "+" .. (#list - 1) .. "|r") or ""),
+        price = mine and vendorP or nil, label = (not mine or not vendorP) and "" or nil, off = not mine, tip = table.concat(list, "\n") .. "\n" .. FV }
+    end
+  end
   -- the auction house
   if hasAH or ahP then
     -- no auction price: the list's dim "~" is 4x the vendor sell price; say so here too

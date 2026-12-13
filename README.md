@@ -87,7 +87,7 @@ Nodewalker ships reference data from these sources; each has a notice in `LICENS
 | Data | Source | Licence | Files |
 |---|---|---|---|
 | Minimap tile tables and map reveal | [OpenMap](https://github.com/openmap-world/openmap) | MIT | `OpenMapData/` |
-| Recipes, reagents, skill colours, recipe items, trainer fees, smelting | [OneForAll – Forever](https://www.curseforge.com/wow/addons/oneforall-forever) 6.3.0 by Smoergi, from the WoW Forever client database, QuestieDB/Questie (GPL-3.0) and ProfessionDB (MIT) | GPL-3.0-or-later | `Professions/Catalog.lua`, the profession lists, `Mining.lua` |
+| Recipes, reagents, skill colours, recipe items, trainer fees, smelting | [OneForAll – Forever](https://www.curseforge.com/wow/addons/oneforall-forever) 6.15.0 by Smoergi, from the WoW Forever client database, QuestieDB/Questie (GPL-3.0) and ProfessionDB (MIT) | GPL-3.0-or-later | `Professions/Catalog.lua`, the profession lists, `Mining.lua` |
 | Creature levels and types, skinning and reference loot, Classic recipe sources, smelting trainers | [cMaNGOS classic-db](https://github.com/cmangos/classic-db) @ 13e9337 | GPL-3.0 | `Materials/SourceData.lua`, profession lists |
 | Creature and object spawns, loot chances, vendors | [pfQuest](https://github.com/shagu/pfQuest) by Shagu @ 104f356 | MIT | `Materials/SourceData.lua` |
 | Smelting skill-up colours | [Warcraft Wiki](https://warcraft.wiki.gg/wiki/Forever_mining_techniques) contributors | CC BY-SA 4.0 (separate file) | `Professions/SmeltingColours.lua` |

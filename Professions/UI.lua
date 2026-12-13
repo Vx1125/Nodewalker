@@ -3732,6 +3732,11 @@ local function whereText(r)
     elseif c == "+" then
       if not many then parts[#parts + 1] = "+" .. rest .. " more" end
     elseif c == "Q" then parts[#parts + 1] = "Quest: " .. rest
+    elseif c == "N" then parts[#parts + 1] = "Taught by " .. rest
+    elseif c == "O" then parts[#parts + 1] = "Object: " .. rest
+    elseif c == "I" then parts[#parts + 1] = "Found in " .. rest
+    elseif c == "M" then parts[#parts + 1] = "Made with " .. rest
+    elseif tok == "Z" then parts[#parts + 1] = "Fished up"
     end
   end
   -- a WoW Forever vendor the recipe list doesn't have (Pix Xizzix's flasks)

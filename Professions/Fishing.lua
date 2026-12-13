@@ -101,11 +101,13 @@ F.FISH = {
   -- gameobjects 180656 and 180663, loot 17494 and 17502). Zones: Warcraft Wiki's Lesser Sagefish
   -- School page (inland waters of Loch Modan and Silverpine Forest), read 2026-12-07. No skill
   -- cited. outof.games' Forever page lists no source yet (2026-12-07): not verified in Forever.
-  [21071] = { zones = { "Loch Modan", "Silverpine Forest" }, note = "Inland water; Sagefish School pools (Classic)", src = "classic" },
+  -- One For All 6.15.0's ReagentSources (Wowhead's WoW Forever item page, read 2026-12-13) lists it as
+  -- fished in Hillsbrad Foothills, Loch Modan and Stonetalon Mountains: those replace the Classic guess.
+  [21071] = { zones = { "Hillsbrad Foothills", "Loch Modan", "Stonetalon Mountains" }, src = "wowhead" },
   -- Raw Greater Sagefish: Warcraft Wiki's Greater Sagefish page (southern shore of Lordamere Lake in
   -- Alterac Mountains, the river in Stranglethorn Vale; added in 1.9.0), read 2026-12-07; classic-db
   -- has the Greater Sagefish School pool (gameobject 180684, loot 17519). Not verified in Forever.
-  [21153] = { zones = { "Alterac Mountains", "Stranglethorn Vale" }, note = "Lordamere Lake's south shore; Stranglethorn's river (Classic)", src = "classic" },
+  [21153] = { zones = { "Alterac Mountains", "Stranglethorn Vale" }, note = "Lordamere Lake's south shore; Stranglethorn's river", src = "wowhead" }, -- zones confirmed by One For All 6.15.0 (Wowhead Forever)
   -- Raw Whimsyfin (Forever-only; Savory Whimsyfin Delight, Cooking 85): timesaver.gg's WoW Forever
   -- page, read 2026-12-07, citing Wowhead's catch log: Redridge Mountains, School of Whimsyfin pools
   -- in the river south and east of Lake Everstill and the east lake near Stonewatch Keep. Its ~150
