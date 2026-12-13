@@ -5202,15 +5202,22 @@ end)
 tradeTab:SetScript("OnLeave", function() GameTooltip:Hide() if skin then skin.glow:Hide() end end)
 tradeTab:HookScript("OnEnter", function() if skin and not skin.ownMouse then skin.glow:Show() end end)
 
+-- In the game's Professions window the next step is the Leveling tab's tooltip, not a box under it
+-- (functions on nextBox: this file is at Lua's 200-local limit)
+function nextBox.nativeHost() return NW.Native and NW.Native.IsHost(nextBox:GetParent()) end
+function nextBox.noNext()
+  nextBox:Hide()
+  if NW.Native and NW.Native.SetNext then NW.Native.SetNext(nil) end
+end
 local function updateNext()
   local key = NW.currentTradeKey
   local p = key and NW.PROF_BY_KEY[key]
-  if not (p and p.kind == "craft" and NW.RECIPES[key]) then nextBox:Hide() return end
+  if not (p and p.kind == "craft" and NW.RECIPES[key]) then nextBox.noNext() return end
   local rank = NW.ProfSkill(key)
-  if not rank or rank >= 300 then nextBox:Hide() return end
+  if not rank or rank >= 300 then nextBox.noNext() return end
   local plan = NW.BuildPlan(key, rank, 300)
   local stp = plan.steps[1]
-  if not (stp and stp.recipe) then nextBox:Hide() return end
+  if not (stp and stp.recipe) then nextBox.noNext() return end
   -- crafts left until the end of this step
   local left = 0
   for sk = rank, stp.to - 1 do
@@ -5220,6 +5227,8 @@ local function updateNext()
   nextIcon:SetTexture(recipeIcon(stp.recipe))
   local tag = stp.rankUp and ("  |cffd6b266(train %s)|r"):format(stp.rankUp.name) or (stp.needsRecipe and "  |cffff8040(needs recipe)|r" or "")
   nextText:SetText(("Next: |cffd6b266%s|r x%d  to %d%s"):format(stp.recipe.name, math.ceil(left - 0.05), stp.to, tag))
+  if NW.Native and NW.Native.SetNext then NW.Native.SetNext(stp.recipe, math.ceil(left - 0.05), stp.to, tag) end
+  if nextBox.nativeHost() then nextBox:Hide() return end
   nextBox:SetWidth(nextText:GetStringWidth() + 40)
   nextBox:Show()
   if NW.ProfCD and NW.ProfCD.DrawBookBox then NW.ProfCD.DrawBookBox() end

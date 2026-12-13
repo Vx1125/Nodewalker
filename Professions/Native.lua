@@ -10,8 +10,8 @@ local UI, S = NW.UI, NW.STYLE
 local N = {}
 NW.Native = N
 
-local VIEWS = { "recipes", "leveling", "missing", "profit" }
-local LABELS = { leveling = "Leveling", missing = "Missing", profit = "Profit" }
+local VIEWS = { "recipes", "leveling", "missing", "profit", "cooldowns" }
+local LABELS = { leveling = "Leveling", missing = "Missing", profit = "Profit", cooldowns = "Cooldowns" }
 
 local frame      -- ProfessionsFrame
 local holder     -- the bottom tabs
@@ -236,6 +236,44 @@ function build.profit(key)
   return out, empty
 end
 
+-- Cooldowns: every character's, grouped by character (you first), ready first
+local function classColor(class)
+  local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+  return c and { c.r, c.g, c.b } or S.gold
+end
+
+function build.cooldowns()
+  local out = {}
+  local CD = NW.ProfCD
+  if not CD then return out, "Not loaded" end
+  local me = CD.CharKey()
+  local by, order = {}, {}
+  for _, row in ipairs(CD.Rows()) do
+    if not by[row.ck] then by[row.ck] = {}; order[#order + 1] = row end
+    table.insert(by[row.ck], row)
+  end
+  table.sort(order, function(a, b)
+    if (a.ck == me) ~= (b.ck == me) then return a.ck == me end
+    return a.who < b.who
+  end)
+  for _, first in ipairs(order) do
+    local list = by[first.ck]
+    local ready = 0
+    for _, r in ipairs(list) do if r.left == 0 then ready = ready + 1 end end
+    out[#out + 1] = { header = first.who, id = "h:" .. first.ck, right = ready > 0 and ("|cff94ba78%d|r"):format(ready) or "" }
+    if not collapsed[first.who] then
+      for _, r in ipairs(list) do
+        local icon = r.icon or (NW.PROF_BY_KEY[r.key] and NW.PROF_BY_KEY[r.key].icon)
+        out[#out + 1] = { id = "c:" .. r.ck .. ":" .. r.name, cd = r, mine = r.ck == me,
+          range = icon and ("|T%s:16:16:0:0:64:64:5:59:5:59|t"):format(icon) or "",
+          label = r.name, color = S.text,
+          right = r.left == 0 and "|cff94ba78Ready|r" or CD.Text(r.left) }
+      end
+    end
+  end
+  return out, #out == 0 and "No cooldowns yet. Open each profession once on every character." or nil
+end
+
 ------------------------------------------------------------------------
 -- Right side
 ------------------------------------------------------------------------
@@ -438,6 +476,40 @@ function detail.profit(key, rank, row)
   W.stats:SetText(table.concat(l, "\n"))
   if x.age and x.age >= 3 then W.note:SetText(("|cffff8040Price %d days old|r"):format(x.age)) end
   setCreate(key, r, x.count)
+end
+
+function detail.cooldowns(key, rank, row)
+  local r = row.cd
+  local CD = NW.ProfCD
+  local p = NW.PROF_BY_KEY[r.key]
+  setHead(r.icon or (p and p.icon) or "Interface\\Icons\\INV_Misc_QuestionMark", r.name, S.text,
+    ("|cff%02x%02x%02x%s|r%s"):format(math.floor(classColor(r.class)[1] * 255), math.floor(classColor(r.class)[2] * 255),
+      math.floor(classColor(r.class)[3] * 255), r.who, p and ("  ·  " .. p.name) or ""))
+  -- the recipe, when it's this profession's: its reagents, and Create when it's yours and ready
+  local recipe
+  for _, x in ipairs(r.list or {}) do
+    for _, rc in ipairs(NW.RECIPES[r.key] or {}) do
+      if rc.name == (x.e and x.e.n) then recipe = rc break end
+    end
+    if recipe then break end
+  end
+  W.reagentsLabel:SetText(REAGENTS)
+  fillItems(recipe and reagentItems(recipe, 1) or {})
+  local l = {}
+  if #(r.list or {}) > 1 then
+    for _, x in ipairs(r.list) do
+      local left = CD.Left(x.e)
+      l[#l + 1] = ("|cffffd100%s:|r  %s"):format(x.e.n or "?", left == 0 and "|cff94ba78Ready|r" or CD.Text(left))
+      if #l == 3 then break end
+    end
+  else
+    l[1] = r.left == 0 and "|cff94ba78Ready|r" or ("|cffffd100Ready in:|r  %s"):format(CD.Text(r.left))
+  end
+  W.stats:SetText(table.concat(l, "\n"))
+  if recipe and row.mine and r.key == key then
+    local can = NW.CanCraft(key, recipe) or 0
+    setCreate(key, recipe, r.left == 0 and math.min(can, 1) or 0)
+  end
 end
 
 ------------------------------------------------------------------------
@@ -845,6 +917,13 @@ local function buildPage()
   setDetailShown(false)
 
   page:SetScript("OnShow", N.Refresh)
+  -- cooldown times count down while that tab is open
+  page.t = 0
+  page:SetScript("OnUpdate", function(self, el)
+    if view ~= "cooldowns" then return end
+    self.t = self.t + el
+    if self.t >= 15 then self.t = 0; N.Refresh() end
+  end)
 end
 
 local queued
@@ -906,6 +985,16 @@ local function buildTabs()
       if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) end
       N.SetView(v)
     end)
+    if v == "leveling" then
+      t:HookScript("OnEnter", function(self)
+        if not N.next then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Next", 1, 0.82, 0)
+        GameTooltip:AddLine(N.next, 1, 1, 1)
+        GameTooltip:Show()
+      end)
+      t:HookScript("OnLeave", GameTooltip_Hide)
+    end
     prev = t
   end
   if not holder.flat then
@@ -940,6 +1029,11 @@ end
 -- Opening it from elsewhere in Nodewalker
 ------------------------------------------------------------------------
 function N.IsHost(f) return f ~= nil and f == _G.ProfessionsFrame end
+
+-- the next leveling step, for the Leveling tab's tooltip (set by Professions/UI.lua)
+function N.SetNext(recipe, crafts, to, tag)
+  N.next = recipe and ("|T%s:16:16:0:0:64:64:5:59:5:59|t %s x%d  to %d%s"):format(recipeIcon(recipe), recipe.name, crafts, to, tag or "") or nil
+end
 
 -- Open a crafting profession you know in the game's window, on a view (default Leveling).
 -- Returns false when it can't (gathering, not learned): the caller falls back.

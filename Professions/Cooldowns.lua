@@ -295,6 +295,8 @@ end
 local function drawBox()
   if not box then return end
   local parent = bookFrame()
+  -- the game's Professions window has them on its own Cooldowns tab
+  if parent and NW.Native and NW.Native.IsHost(parent) then box:Hide() return end
   local rows = (parent and NW.db and NW.db.settings.profCDBook ~= false) and CD.Rows() or {}
   if not parent or #rows == 0 then box:Hide() return end
   local S, UI = NW.STYLE, NW.UI
