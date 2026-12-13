@@ -45,9 +45,12 @@ local function tradeKey()
   if p and p.kind == "craft" and NW.RECIPES[key] then return key, p end
 end
 
-local function target(key)
+-- the target you set in the plan, unless you're already past it
+local function target(key, rank)
   local t = NW.db and NW.db.settings.planTarget
-  return t and t[key] or 300
+  t = t and t[key] or 300
+  if rank and rank >= t then t = 300 end
+  return t
 end
 
 ------------------------------------------------------------------------
@@ -62,7 +65,7 @@ local function buildRows(key)
   local out = {}
   local rank = NW.ProfSkill(key)
   if not rank then return out, nil, rank end
-  local to = target(key)
+  local to = target(key, rank)
   if rank >= to then return out, nil, rank end
   local plan = NW.BuildPlan(key, rank, to)
   local cur
@@ -236,7 +239,7 @@ function N.Refresh()
   local bgAtlas = info and Professions.GetProfessionBackgroundAtlas and Professions.GetProfessionBackgroundAtlas(info)
   if not (bgAtlas and UI.SetAtlas(W.detBg, bgAtlas)) then UI.ProfessionBackground(W.detBg) end
 
-  local to = target(key)
+  local to = target(key, rank)
   W.title:SetText(("%s %d"):format("Leveling to", to))
   W.total:SetText(plan and NW.Money(plan.spend or plan.total, "gs") or "")
 
@@ -319,6 +322,8 @@ local function buildPage()
     bar:SetFrameStrata("HIGH")
     bar:SetPoint("TOPLEFT", 110, -40)
     if bar.ExpansionDropdownButton then bar.ExpansionDropdownButton:Hide() end
+    -- its text sits on a fixed low level: lift it above the bar's art
+    if bar.Rank then bar.Rank:SetFrameLevel(bar:GetFrameLevel() + 5) end
     W.bar = bar
   elseif bar then
     bar:Hide()
