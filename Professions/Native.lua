@@ -960,6 +960,132 @@ function N.Toggle()
   return false
 end
 
+------------------------------------------------------------------------
+-- /nw check: every crafting profession's recipes, reagents, sources and
+-- trainers laid into test text with the pages' own fonts and widths. Lists
+-- what would be cut short or run into its neighbour.
+------------------------------------------------------------------------
+local probe
+local function testString(obj, width, text, maxLines)
+  if not probe then
+    probe = CreateFrame("Frame", nil, UIParent)
+    probe:SetSize(1, 1)
+    probe:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -4000, 4000)
+    probe:SetAlpha(0)
+    probe.fs = probe:CreateFontString(nil, "OVERLAY")
+  end
+  local t = probe.fs
+  t:SetFontObject(obj)
+  t:SetWidth(0)
+  t:SetWordWrap(false)
+  t:SetText(text)
+  local natural = t:GetStringWidth() or 0
+  if not maxLines then return natural <= width + 0.5, natural, 1 end
+  t:SetWidth(width)
+  t:SetWordWrap(true)
+  if t.SetMaxLines then t:SetMaxLines(0) end
+  t:SetText(text)
+  local lines = t.GetNumLines and t:GetNumLines() or math.ceil((t:GetStringHeight() or 0) / math.max(1, select(2, t:GetFont()) or 12))
+  return lines <= maxLines, natural, lines
+end
+local function natural(obj, text) local _, w = testString(obj, 9999, text) return w end
+
+function N.Check()
+  if not page then
+    NW.Print("Open a crafting profession once, then /nw check.")
+    return
+  end
+  local report, problems, tested, uncached = {}, 0, 0, 0
+  local function w(region, fallback)
+    local v = region and region.GetWidth and region:GetWidth() or 0
+    return v > 1 and v or fallback
+  end
+  local LABEL = font("GameFontHighlight_NoShadow", "GameFontHighlight")
+  local listW = w(W.child, 276)
+  local titleW = w(W.name, 360)
+  local subW = w(W.sub, 360)
+  local statW = w(W.stats.lines[1], 380)
+  local itemW = w(W.rchild, 380)
+  local headFont = (headers[1] and headers[1].GetFontString and headers[1]:GetFontString() and headers[1]:GetFontString():GetFontObject()) or "Game15Font_Shadow"
+  if type(headFont) ~= "string" and not (headFont and headFont.GetFont) then headFont = "GameFontNormal" end
+  local labelRoom = function(countText) return listW - 6 - 50 - 4 - 8 - 6 - (countText ~= "" and natural("GameFontHighlightSmall", countText) or 0) end
+  local priceText = NW.Money(999999)
+  local itemRoom = itemW - 42 - natural("GameFontHighlight", priceText) - 8 - 4
+
+  local section
+  local function note(kind, what, text, need, have)
+    problems = problems + 1
+    if section then report[#report + 1] = section; section = nil end
+    report[#report + 1] = ("  %s  %s: %s%s"):format(kind, what, (text:gsub("\n", " / ")), need and ("  (%d wide, room %d)"):format(need, have) or "")
+  end
+  local function line(obj, room, text, what)
+    tested = tested + 1
+    local ok, need = testString(obj, room, text)
+    if not ok then note("cut", what, text, math.floor(need + 0.5), math.floor(room)) end
+  end
+  local function wrapped(obj, room, text, maxLines, what)
+    tested = tested + 1
+    local ok, _, lines = testString(obj, room, text, maxLines)
+    if not ok then note(("%d lines"):format(lines), what, text) end
+  end
+
+  -- headings: the text runs from the left to the count, which sits 30 from the right
+  section = "Headings"
+  local heads = {}
+  for _, rk in ipairs(NW.RANKS) do heads[#heads + 1] = rk.name end
+  for _, g in ipairs(GROUPS) do heads[#heads + 1] = g[2] end
+  for _, h in ipairs(heads) do line(headFont, listW - 8 - 30 - natural("GameFontHighlightSmall", "999") - 6, h, "heading") end
+  line("GameFontDisableSmall", 50, "300-300", "skill range")
+  section = nil
+
+  for _, p in ipairs(NW.PROFS) do
+    if p.kind == "craft" and NW.RECIPES[p.key] then
+      section = p.name
+      local seen = {}
+      for _, src in ipairs({ NW.RECIPES[p.key] or {}, NW.CATALOG[p.key] or {} }) do
+        for _, r in ipairs(src) do
+          if r.name and not seen[r.name] then
+            seen[r.name] = true
+            -- list rows: Leveling (a craft count), Missing (none), Profit (its profit)
+            line(LABEL, labelRoom("x999"), r.name, "Leveling row")
+            line(LABEL, labelRoom(""), r.name, "Missing row")
+            if r.item then
+              local profit = NW.RecipeProfit(r)
+              line(LABEL, labelRoom(profit and ("~" .. signed(profit)) or "?"), r.name, "Profit row")
+            end
+            wrapped(font("GameFontHighlightLarge2", "GameFontHighlightLarge"), titleW, r.name, 2, "title")
+            for _, re in ipairs(r.reagents or {}) do
+              local n = NW.ItemName(re[1])
+              if n then
+                line("GameFontHighlight", itemRoom, ("%d/%d %s"):format(999, 999, n), "reagent")
+              else
+                uncached = uncached + 1
+                if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(re[1]) end
+              end
+            end
+            if NW.RecipeSource then
+              local ok, text = pcall(NW.RecipeSource, p.key, r, NW.ProfSkill(p.key))
+              if ok and text then wrapped("GameFontHighlight", statW, "Source:  " .. text, 2, "source") end
+            end
+          end
+        end
+      end
+      for _, rk in ipairs(NW.RANKS) do
+        local who, where = NW.RankWhere(p.key, rk.name)
+        if who then wrapped("GameFontHighlight", subW, where and (who .. "\n" .. where) or who, 3, "trainer") end
+      end
+      section = nil
+    end
+  end
+
+  local head = ("Nodewalker text check: %d strings, %d problems%s"):format(tested, problems,
+    uncached > 0 and ("; %d reagent names not loaded yet, run /nw check again in a moment"):format(uncached) or "")
+  table.insert(report, 1, head)
+  if problems == 0 then report[#report + 1] = "Nothing cut or overlapping." end
+  if NW.ShowCopyText then NW.ShowCopyText(table.concat(report, "\n"), "Nodewalker text check  ·  Ctrl+A, Ctrl+C to copy")
+  else NW.Print(head) end
+end
+
 local function onTrade()
   if buildAll() then queueSync() end
 end

@@ -514,6 +514,8 @@ SlashCmdList.NODEWALKER = function(msg)
     end
   elseif msg == "art" or msg:find("^art ") then
     if NW.ArtProbe then NW.ArtProbe(raw:match("^%S+%s+(.+)$")) end
+  elseif msg == "check" then
+    if NW.Native and NW.Native.Check then NW.Native.Check() end
   elseif msg == "frame" then
     if NW.FrameUnderMouse then NW.FrameUnderMouse() end
   elseif msg == "cut all" then

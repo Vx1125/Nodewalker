@@ -122,6 +122,7 @@ local function showText(text)
     local title = UI.Text(box, 13, S.gold)
     title:SetPoint("TOPLEFT", 12, -10)
     title:SetText("Nodewalker art  ·  Ctrl+A, Ctrl+C to copy")
+    box.titleText = title
     local close = UI.Close(box, function() box:Hide() end, 24)
     close:SetPoint("TOPRIGHT", -4, -4)
     local sf = CreateFrame("ScrollFrame", nil, box)
@@ -146,6 +147,12 @@ local function showText(text)
   box:Show()
   box.eb:SetFocus()
   box.eb:HighlightText()
+end
+
+-- (also used by /nw check)
+function NW.ShowCopyText(text, title)
+  showText(text)
+  if title and box and box.titleText then box.titleText:SetText(title) end
 end
 
 function NW.ArtProbe(path)
