@@ -352,7 +352,7 @@ local presetMark = { Refresh = function()
   for _, b in ipairs(presetBtns) do
     local on = presetMatches(presetValues(b.name))
     b.label:SetTextColor(unpack(on and S.gold or S.text))
-    b:SetBackdropBorderColor(unpack(on and S.gold or S.edge))
+    UI.Edge(b, on and S.gold or S.edge)
     -- a preset you've changed says so
     b:SetText(b.name .. (#presetChanges(b.name) > 0 and "*" or ""))
   end

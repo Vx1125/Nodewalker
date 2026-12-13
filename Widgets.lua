@@ -76,6 +76,17 @@ local function backdropShim(f)
   end
 end
 
+-- Tint a piece's edge where it has one; on game art a gold edge lights the
+-- button instead. Never errors, whatever the piece is.
+function UI.Edge(f, r, g, b, a)
+  if type(r) == "table" then r, g, b, a = r[1], r[2], r[3], r[4] end
+  if f.LockHighlight and not f.backdropInfo then
+    if isGold(r, g, b) then f:LockHighlight() else f:UnlockHighlight() end
+    return
+  end
+  if f.SetBackdropBorderColor then pcall(f.SetBackdropBorderColor, f, r, g, b, a) end
+end
+
 local FLAT = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
 function UI.Flat(f, bg, edge)
   if not f.SetBackdrop then Mixin(f, BackdropTemplateMixin) end

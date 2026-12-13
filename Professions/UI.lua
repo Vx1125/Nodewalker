@@ -18,9 +18,9 @@ MS.rh = {} -- reagent icons' tooltip and click (filled in by the shopping list c
 -- Secondary controls (Leveling): a fainter outline, gold only while hovered
 MS.SOFT_EDGE = { S.edge[1], S.edge[2], S.edge[3], 0.45 }
 function MS.soft(b)
-  b:SetBackdropBorderColor(unpack(MS.SOFT_EDGE))
-  b:HookScript("OnLeave", function(self) self:SetBackdropBorderColor(unpack(MS.SOFT_EDGE)) end)
-  b:HookScript("OnEnable", function(self) self:SetBackdropBorderColor(unpack(MS.SOFT_EDGE)) end)
+  UI.Edge(b, MS.SOFT_EDGE)
+  b:HookScript("OnLeave", function(self) UI.Edge(self, MS.SOFT_EDGE) end)
+  b:HookScript("OnEnable", function(self) UI.Edge(self, MS.SOFT_EDGE) end)
 end
 
 -- Item names arrive from the server a moment after we ask
