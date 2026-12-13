@@ -200,183 +200,1520 @@
  {
   "recipe": "alchemy/Distilled Firewater",
   "reagents": "3819:4,8846:1,3372:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 3819:4,8846:2,3372:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 3819:4,8846:2,3372:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Elixir of Cunning",
   "reagents": "13463:3,8846:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:3,8846:2,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13463:3,8846:2,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Elixir of Ferocity",
   "reagents": "8846:2,8845:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8846:3,8845:1,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 8846:3,8845:1,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Elixir of Greater Fortitude",
   "reagents": "8838:3,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8838:4,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 8838:4,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Elixir of Greater Spirit",
   "reagents": "8836:2,8831:2,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8836:3,8831:2,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 8836:3,8831:2,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Elixir of Nature Power",
   "reagents": "13464:3,8838:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13464:4,8838:2,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13464:4,8838:2,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Elixir of Sages",
   "reagents": "13463:3,13464:2,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:4,13464:2,18256:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13463:4,13464:2,18256:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Elixir of Shadow Power",
   "reagents": "8845:2,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8845:3,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 8845:3,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Elixir of Wicked Regeneration",
   "reagents": "13464:3,13463:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13464:3,13463:2,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13464:3,13463:2,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Elixir of the Grizzly",
   "reagents": "8846:2,8839:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8846:3,8839:1,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 8846:3,8839:1,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Elixir of the Owl",
   "reagents": "13463:3,13465:2,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:4,13465:2,18256:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13463:4,13465:2,18256:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Elixir of the Phalanx",
   "reagents": "13464:2,8838:2,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13464:2,8838:4,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13464:2,8838:4,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Elixir of the Whale",
   "reagents": "13463:2,8846:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:3,8846:1,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13463:3,8846:1,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Flask of Chromatic Resistance",
   "reagents": "13467:20,13465:6,13468:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13467:30,13465:10,13468:1,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13467:30,13465:10,13468:1,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Flask of Distilled Wisdom",
   "reagents": "13463:20,13467:6,13468:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:30,13467:10,13468:1,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13463:30,13467:10,13468:1,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Flask of Supreme Power",
   "reagents": "13463:20,13465:6,13468:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:30,13465:10,13468:1,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13463:30,13465:10,13468:1,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Flask of the Titans",
   "reagents": "8846:20,13423:6,13468:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8846:30,13423:10,13468:1,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 8846:30,13423:10,13468:1,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Greater Arcane Elixir",
   "reagents": "13463:2,13465:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:3,13465:1,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13463:3,13465:1,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Greater Cleric's Elixir",
   "reagents": "8836:2,8831:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8836:3,8831:1,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 8836:3,8831:1,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Greater Mageblood Elixir",
   "reagents": "8839:2,8836:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8839:3,8836:2,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 8839:3,8836:2,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Major Frenzy Potion",
   "reagents": "13466:2,8839:2,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13466:3,8839:2,18256:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13466:3,8839:2,18256:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Major Mana Potion",
   "reagents": "13463:2,13467:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:3,13467:2,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13463:3,13467:2,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Major Mender's Potion",
   "reagents": "13463:2,8838:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:3,8838:1,18256:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13463:3,8838:1,18256:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Major Spellblasting Potion",
   "reagents": "13463:2,13465:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:2,13465:1,18256:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 13463:2,13465:1,18256:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Mighty Rage Potion",
   "reagents": "8846:2,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8846:3,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 8846:3,8925:1.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  },
  {
   "recipe": "alchemy/Superior Mana Potion",
   "reagents": "8838:1,8839:1,8925:1",
-  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8838:2,8839:2,8925:1.",
-  "kind": "game facts (hotfix)",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 11, 2026 hotfix (Flask and Elixir recipes need fewer reagents; Crystal Vial instead of Imbued Vial). One For All 6.15.0 still has 8838:2,8839:2,8925:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Enriched Thorium Breastplate",
+  "reagents": "251290:8,251291:16,7082:4,7078:4,249726:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 251290:8,251291:24,7082:4,7078:4,249726:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Enriched Thorium Helm",
+  "reagents": "251290:6,251291:10,7078:6,249726:3",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 251290:6,251291:16,7078:6,249726:3.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Enriched Thorium Leggings",
+  "reagents": "251290:10,251291:12,7082:6,249726:3",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 251290:10,251291:20,7082:6,249726:3.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Justicar's Gauntlet",
+  "reagents": "3859:10,3486:4,249432:4,249410:2,7079:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 3859:10,3486:4,249432:4,249410:2,7079:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Justicar's Pauldrons",
+  "reagents": "3860:12,7966:2,249432:6,249410:4,7079:4,11139:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 3860:20,7966:2,249432:6,249410:4,7079:8,11139:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Justicar's Sabatons",
+  "reagents": "12359:12,7966:3,249432:4,249410:4,7079:3,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:20,7966:3,249432:4,249410:4,7079:6,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Justicar's Waistguard",
+  "reagents": "12359:16,7966:4,249432:6,249410:6,7079:5",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:24,7966:4,249432:6,249410:6,7079:10.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Justicar's Wristguards",
+  "reagents": "12359:10,7966:2,249432:6,249410:4,7079:3,11139:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:16,7966:2,249432:6,249410:4,7079:6,11139:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Legionite Glaive",
+  "reagents": "251290:15,251291:6,249726:10,248820:4,248822:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 251290:15,251291:8,249726:10,248820:4,248822:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Officer's Pauldrons",
+  "reagents": "3860:12,7966:2,249432:6,249410:4,1529:8,11139:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 3860:20,7966:2,249432:6,249410:4,1529:8,11139:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Officer's Sabatons",
+  "reagents": "12359:12,7966:3,249432:4,249410:4,1529:6,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:20,7966:3,249432:4,249410:4,1529:6,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Officer's Waistguard",
+  "reagents": "12359:16,7966:4,249432:6,249410:6,1529:10",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:24,7966:4,249432:6,249410:6,1529:10.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Officer's Wristguards",
+  "reagents": "12359:10,7966:2,249432:6,249410:4,1529:6,11139:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:16,7966:2,249432:6,249410:4,1529:6,11139:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Prefect's Belt",
+  "reagents": "3575:6,3486:2,13926:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 3575:6,3486:2,13926:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Prefect's Boots",
+  "reagents": "3859:4,3486:4,13926:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 3859:4,3486:4,13926:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Prefect's Gauntlet",
+  "reagents": "3859:10,3486:4,249432:4,249410:2,13926:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 3859:10,3486:4,249432:4,249410:2,13926:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Prefect's Gloves",
+  "reagents": "12359:8,7966:4,13926:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:8,7966:4,13926:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Prefect's Pauldrons",
+  "reagents": "3860:12,7966:2,249432:6,249410:4,13926:1,11139:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 3860:20,7966:2,249432:6,249410:4,13926:8,11139:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Prefect's Sabatons",
+  "reagents": "12359:12,7966:3,249432:4,249410:4,13926:1,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:20,7966:3,249432:4,249410:4,13926:6,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Prefect's Waistguard",
+  "reagents": "12359:16,7966:4,249432:6,249410:6,13926:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:24,7966:4,249432:6,249410:6,13926:10.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Prefect's Wristguards",
+  "reagents": "12359:10,7966:2,249432:6,249410:4,13926:1,11139:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:16,7966:2,249432:6,249410:4,13926:6,11139:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Sentinel's Pauldrons",
+  "reagents": "3860:12,7966:2,249432:6,249410:4,8831:8,11139:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 3860:20,7966:2,249432:6,249410:4,8831:8,11139:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Sentinel's Sabatons",
+  "reagents": "12359:12,7966:3,249432:4,249410:4,8831:6,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:20,7966:3,249432:4,249410:4,8831:6,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Sentinel's Waistguard",
+  "reagents": "12359:16,7966:4,249432:6,249410:6,8831:10",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:24,7966:4,249432:6,249410:6,8831:10.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Sentinel's Wristguards",
+  "reagents": "12359:10,7966:2,249432:6,249410:4,8831:6,11139:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:16,7966:2,249432:6,249410:4,8831:6,11139:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Thorium Cestus",
+  "reagents": "12359:12,251291:6,7082:4,249726:10,12644:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:20,251291:8,7082:4,249726:10,12644:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Thorium Greatmace",
+  "reagents": "12359:18,251291:4,7076:4,249726:10,12644:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:30,251291:4,7076:4,249726:10,12644:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Warder's Gauntlet",
+  "reagents": "3859:10,3486:4,249432:4,249410:2,7971:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 3859:10,3486:4,249432:4,249410:2,7971:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Warder's Pauldrons",
+  "reagents": "3860:12,7966:2,249432:6,249410:4,7971:4,11139:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 3860:20,7966:2,249432:6,249410:4,7971:8,11139:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Warder's Sabatons",
+  "reagents": "12359:12,7966:3,249432:4,249410:4,7971:3,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:20,7966:3,249432:4,249410:4,7971:6,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Warder's Waistguard",
+  "reagents": "12359:16,7966:4,249432:6,249410:6,7971:5",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:24,7966:4,249432:6,249410:6,7971:10.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "blacksmithing/Warder's Wristguards",
+  "reagents": "12359:10,7966:2,249432:6,249410:4,7971:3,11139:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 12359:16,7966:2,249432:6,249410:4,7971:6,11139:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Dreamstaff",
+  "reagents": "11178:4,11177:2,11291:4,11175:6,11176:8,249409:2,249430:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 11178:4,11177:4,11291:4,11175:6,11176:8,249409:2,249430:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Enchant 2H Weapon - Mighty Spell Power",
+  "reagents": "248819:2,16203:6,7076:4,12808:4,20725:2,248820:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 248819:4,16203:6,7076:4,12808:4,20725:4,248820:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Enchant Gloves - Arcane Power",
+  "reagents": "20725:2,14344:5,12753:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 20725:2,14344:5,12753:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Enchant Gloves - Holy Power",
+  "reagents": "20725:2,14344:5,13180:2,12735:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 20725:2,14344:5,13180:5,12735:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Enchant Gloves - Superior Strength",
+  "reagents": "20725:4,16203:8,7076:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 20725:4,16203:8,7076:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Enchant Necklace - Agility",
+  "reagents": "11175:2,11178:2,11176:6,249410:4,249430:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 11175:2,11178:8,11176:6,249410:4,249430:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Enchant Necklace - Deflection",
+  "reagents": "11175:8,11178:2,11176:2,249409:2,249430:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 11175:8,11178:2,11176:2,249409:4,249430:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Enchant Necklace - Healing Power",
+  "reagents": "11175:3,11178:2,11176:4,249391:4,249424:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 11175:3,11178:5,11176:4,249391:4,249424:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Enchant Necklace - Spell Power",
+  "reagents": "11175:5,11178:2,11176:8,249409:2,249430:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 11175:5,11178:3,11176:8,249409:4,249430:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Enchant Necklace - Strength",
+  "reagents": "11175:4,11178:2,11176:10,249410:4,249425:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 11175:4,11178:4,11176:10,249410:4,249425:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Enchant Weapon - Revelation",
+  "reagents": "11083:8,11084:6,11082:2,249409:2,249410:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 11083:8,11084:6,11082:2,249409:4,249410:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Idol of the Dream",
+  "reagents": "14344:2,16203:4,16204:6,249431:4,249430:2,249409:2,11291:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14344:2,16203:4,16204:6,249431:8,249430:4,249409:2,11291:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Libram of Holy Alacrity",
+  "reagents": "14344:4,16203:3,16204:4,249431:4,249430:2,249409:2,10308:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14344:4,16203:3,16204:4,249431:8,249430:4,249409:2,10308:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Libram of Invocation",
+  "reagents": "11178:2,11175:3,11176:4,249430:2,249409:1,2289:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 11178:3,11175:3,11176:4,249430:2,249409:1,2289:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Radiant Staff",
+  "reagents": "11178:4,11177:2,11291:4,11175:4,11176:6,249409:2,249430:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 11178:6,11177:2,11291:4,11175:4,11176:6,249409:2,249430:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Totem of Ancestral Protection",
+  "reagents": "11178:2,11175:2,11176:2,249432:4,249410:2,11291:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 11178:4,11175:2,11176:2,249432:4,249410:2,11291:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Totem of Thunder",
+  "reagents": "14344:1,16203:8,16204:10,249431:4,249430:2,249409:2,11291:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14344:1,16203:8,16204:10,249431:8,249430:4,249409:2,11291:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "enchanting/Truesilver Conduit",
+  "reagents": "11178:3,11177:2,11291:2,11175:2,11176:3,249409:1,249430:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 11178:3,11177:1,11291:2,11175:2,11176:3,249409:1,249430:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "engineering/Floppy Goggles",
+  "reagents": "5507:1,4389:1,4339:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 5507:1,4389:1,4339:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "engineering/Stealthman 52",
+  "reagents": "15994:2,16204:2,15992:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 7082:6,16204:6,248820:2,251290:2,248823:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "engineering/Ultralight Goblin Glider",
+  "reagents": "249431:2,249726:2,249429:8,12359:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 249431:2,249726:2,249429:8,12359:8.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "engineering/Ultrasafe Rechargeable Battery",
+  "reagents": "249410:2,249426:1,249431:1,12359:2,3860:1,248822:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 249410:2,249426:1,249431:1,12359:3,3860:1,248822:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "engineering/Unsanctified Grenade",
+  "reagents": "18631:1,12359:1,15992:3,14047:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 18631:1,12655:2,15992:3,14047:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Skycaller's Leather Boots",
+  "reagents": "4304:16,8172:2,249428:8,8343:2,7070:2,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:16,8172:2,249428:8,8343:2,7070:6,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Skycaller's Leather Bracers",
+  "reagents": "4304:12,4236:4,249428:6,8343:2,7070:2,249427:3",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:12,4236:4,249428:6,8343:2,7070:4,249427:3.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Skycaller's Leather Gauntlets",
+  "reagents": "4304:16,8172:2,7070:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:16,8172:2,7070:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Skycaller's Leather Gloves",
+  "reagents": "4234:16,4236:2,249428:2,4291:2,7070:1,249427:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4234:16,4236:2,249428:2,4291:2,7070:2,249427:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Skycaller's Leather Shoulder",
+  "reagents": "4304:10,4236:3,249428:4,4291:2,7070:1,249427:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:10,4236:3,249428:4,4291:2,7070:3,249427:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Skycaller's Leather Waistguard",
+  "reagents": "8170:12,8172:4,249428:10,8343:2,7070:3,249427:5",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 8170:12,8172:4,249428:10,8343:2,7070:8,249427:5.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Skycaller's Mail Belt",
+  "reagents": "8170:12,8172:4,249428:10,8343:2,7070:3,249427:5",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 8170:12,8172:4,249428:10,8343:2,7070:8,249427:5.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Skycaller's Mail Bracers",
+  "reagents": "4304:12,4236:4,249428:6,8343:2,7070:1,249427:3",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:12,4236:4,249428:6,8343:2,7070:4,249427:3.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Skycaller's Mail Gauntlets",
+  "reagents": "4304:16,8172:2,7070:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:16,8172:2,7070:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Skycaller's Mail Sabatons",
+  "reagents": "4304:16,8172:2,249428:8,8343:2,7070:2,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:16,8172:2,249428:8,8343:2,7070:6,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Skycaller's Mail Shoulder",
+  "reagents": "4304:10,4236:3,249428:4,4291:2,7070:1,249427:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:10,4236:3,249428:4,4291:2,7070:3,249427:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Stalker's Leather Gloves",
+  "reagents": "4234:16,4236:2,249428:2,4291:2,7069:1,249427:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4234:16,4236:2,249428:2,4291:2,7069:2,249427:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Stalker's Mail Belt",
+  "reagents": "8170:12,8172:4,249428:10,8343:2,7069:3,249427:5",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 8170:12,8172:4,249428:10,8343:2,7069:8,249427:5.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Stalker's Mail Bracers",
+  "reagents": "4304:12,4236:4,249428:6,8343:2,7069:1,249427:3",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:12,4236:4,249428:6,8343:2,7069:4,249427:3.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Stalker's Mail Gauntlets",
+  "reagents": "4304:16,8172:2,7069:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:16,8172:2,7069:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Stalker's Mail Sabatons",
+  "reagents": "4304:16,8172:2,249428:8,8343:2,7069:2,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:16,8172:2,249428:8,8343:2,7069:6,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Stalker's Mail Shoulder",
+  "reagents": "4304:10,4236:3,249428:4,4291:2,7069:1,249427:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:10,4236:3,249428:4,4291:2,7069:3,249427:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Stormrider's Leather Boots",
+  "reagents": "2318:14,4231:4,249427:3,2321:1,249409:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2318:14,4231:4,249427:3,2321:1,249409:3.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Stormrider's Leather Gloves",
+  "reagents": "2318:12,4231:3,249427:2,2321:1,249409:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2318:12,4231:3,249427:2,2321:1,249409:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Stormrider's Leather Helm",
+  "reagents": "2319:12,4233:2,249409:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2319:12,4233:2,249409:3.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Stormrider's Leather Hood",
+  "reagents": "2319:8,4233:2,249427:4,2321:2,249409:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2319:8,4233:2,249427:4,2321:2,249409:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Stormrider's Leather Kilt",
+  "reagents": "2319:12,4233:4,249427:8,2321:3,249409:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2319:12,4233:4,249427:8,2321:3,249409:8.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Stormrider's Leather Pants",
+  "reagents": "2319:8,4231:4,249409:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2319:8,4231:4,249409:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Stormrider's Leather Tunic",
+  "reagents": "2319:10,4233:3,249427:6,2321:3,249409:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2319:10,4233:3,249427:6,2321:3,249409:6.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Totemic Leather Boots",
+  "reagents": "2318:14,4231:4,249427:3,2321:1,249410:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2318:14,4231:4,249427:3,2321:1,249410:3.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Totemic Leather Gloves",
+  "reagents": "2318:12,4231:3,249427:2,2321:1,249410:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2318:12,4231:3,249427:2,2321:1,249410:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Totemic Leather Hood",
+  "reagents": "2319:8,4233:2,249427:4,2321:2,249410:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2319:8,4233:2,249427:4,2321:2,249410:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Totemic Leather Leggings",
+  "reagents": "2319:12,4233:4,249427:8,2321:3,249410:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2319:12,4233:4,249427:8,2321:3,249410:8.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Totemic Leather Tunic",
+  "reagents": "2319:10,4233:3,249427:6,2321:3,249410:3",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2319:10,4233:3,249427:6,2321:3,249410:6.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Warden's Leather Boots",
+  "reagents": "4304:16,8172:2,249428:8,8343:2,7067:2,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:16,8172:2,249428:8,8343:2,7067:6,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Warden's Leather Bracers",
+  "reagents": "4304:12,4236:4,249428:6,8343:2,7067:2,249427:3",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:12,4236:4,249428:6,8343:2,7067:4,249427:3.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Warden's Leather Gauntlets",
+  "reagents": "4304:16,8172:2,7067:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:16,8172:2,7067:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Warden's Leather Gloves",
+  "reagents": "4234:16,4236:2,249428:2,4291:2,7067:1,249427:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4234:16,4236:2,249428:2,4291:2,7067:2,249427:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Warden's Leather Shoulder",
+  "reagents": "4304:10,4236:3,249428:4,4291:2,7067:1,249427:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4304:10,4236:3,249428:4,4291:2,7067:3,249427:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "leatherworking/Warden's Leather Waistguard",
+  "reagents": "8170:12,8172:4,249428:10,8343:2,7067:3,249427:5",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 8170:12,8172:4,249428:10,8343:2,7067:8,249427:5.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Black Cord",
+  "reagents": "4339:8,8343:4,249430:3,249409:2,7971:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:28,8343:4,249430:6,249409:4,7971:12.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Black Gloves",
+  "reagents": "14048:8,8343:4,249430:2,249409:2,7971:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:8,8343:4,249430:4,249409:4,7971:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Black Handwraps",
+  "reagents": "4339:6,8343:4,249430:2,249409:1,7971:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:12,8343:4,249430:2,249409:1,7971:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Black Sandals",
+  "reagents": "14048:6,8343:4,249430:6,249409:4,7971:6,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:10,8343:4,249430:10,249409:6,7971:14,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Black Slippers",
+  "reagents": "4339:8,8343:4,249430:1,249409:1,7971:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:8,8343:4,249430:2,249409:2,7971:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Black Waistcord",
+  "reagents": "14048:4,8343:4,249430:4,249409:4,7971:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:8,8343:4,249430:8,249409:5,7971:12.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Bottomless Reagent Bag",
+  "reagents": "14048:8,14342:4,14344:2,249427:5,14341:2,249428:5,249429:5",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:8,14342:12,14344:2,249427:5,14341:2,249428:5,249429:5.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Fiery Cord",
+  "reagents": "4339:8,8343:4,249430:3,249409:2,7077:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:28,8343:4,249430:6,249409:4,7077:12.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Fiery Gloves",
+  "reagents": "14048:8,8343:4,249430:2,249409:2,7077:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:8,8343:4,249430:4,249409:4,7077:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Fiery Handwraps",
+  "reagents": "4339:6,8343:4,249430:2,249409:1,7077:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:12,8343:4,249430:2,249409:1,7077:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Fiery Sandals",
+  "reagents": "14048:6,8343:4,249430:6,249409:4,7077:6,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:10,8343:4,249430:10,249409:6,7077:14,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Fiery Slippers",
+  "reagents": "4339:8,8343:4,249430:2,249409:1,7077:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:8,8343:4,249430:2,249409:2,7077:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Fiery Waistcord",
+  "reagents": "14048:4,8343:4,249430:4,249409:4,7077:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:8,8343:4,249430:8,249409:5,7077:12.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Flame Circlet",
+  "reagents": "4305:8,2321:4,249409:1,6371:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:2,6371:6.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Flame Gown",
+  "reagents": "2997:8,2321:4,249409:1,6371:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2997:8,2321:4,249409:2,6371:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Flame Leggings",
+  "reagents": "4305:8,2321:4,249409:1,6371:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:2,6371:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Pearly Circlet",
+  "reagents": "4305:8,2321:4,249409:1,5498:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:2,5498:6.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Pearly Gown",
+  "reagents": "2997:8,2321:4,249409:1,5498:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2997:8,2321:4,249409:2,5498:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Pearly Leggings",
+  "reagents": "4305:8,2321:4,249409:1,5498:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:2,5498:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Pristine Circlet",
+  "reagents": "4305:8,2321:4,249409:1,249427:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:2,249427:6.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Pristine Gown",
+  "reagents": "2997:8,2321:4,249409:1,249427:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2997:8,2321:4,249409:2,249427:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Pristine Leggings",
+  "reagents": "4305:8,2321:4,249409:1,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:2,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Shadow Circlet",
+  "reagents": "4305:8,2321:4,249409:1,1210:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:2,1210:6.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Shadow Gown",
+  "reagents": "2997:8,2321:4,249409:1,1210:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2997:8,2321:4,249409:2,1210:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Shadow Leggings",
+  "reagents": "4305:8,2321:4,249409:1,1210:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:2,1210:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Shining Circlet",
+  "reagents": "4305:8,2321:4,249409:1,249391:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:2,249391:6.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Shining Gown",
+  "reagents": "2997:8,2321:4,249409:1,249391:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2997:8,2321:4,249409:2,249391:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Shining Leggings",
+  "reagents": "4305:8,2321:4,249409:1,249391:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:2,249391:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Silky Circlet",
+  "reagents": "4305:8,2321:4,249409:1,3182:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:2,3182:6.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Silky Gown",
+  "reagents": "2997:8,2321:4,249409:1,3182:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2997:8,2321:4,249409:2,3182:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Filigreed Silky Leggings",
+  "reagents": "4305:8,2321:4,249409:1,3182:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:2,3182:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Flame Circlet",
+  "reagents": "4305:6,4291:2,249409:2,6371:4,2842:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:10,4291:2,249409:4,6371:4,2842:1,11082:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Flame Gloves",
+  "reagents": "2997:6,2321:4,249409:2,6371:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2997:6,2321:4,249409:3,6371:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Flame Gown",
+  "reagents": "4305:6,4291:2,249409:4,6371:6,2842:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:12,4291:2,249409:6,6371:6,2842:2,11082:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Flame Leggings",
+  "reagents": "4305:8,2321:3,249409:4,6371:8,2842:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:14,2321:3,249409:8,6371:8,2842:2,11082:3. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Flame Sash",
+  "reagents": "4305:4,2321:4,249409:2,6371:3",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:3,6371:3.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Frothing Cord",
+  "reagents": "4339:8,8343:4,249430:3,249409:2,7079:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:28,8343:4,249430:6,249409:4,7079:12.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Frothing Gloves",
+  "reagents": "14048:8,8343:4,249430:2,249409:2,7079:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:8,8343:4,249430:4,249409:4,7079:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Frothing Handwraps",
+  "reagents": "4339:6,8343:4,249430:2,249409:1,7079:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:12,8343:4,249430:2,249409:1,7079:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Frothing Sandals",
+  "reagents": "14048:6,8343:4,249430:6,249409:4,7079:6,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:10,8343:4,249430:10,249409:6,7079:14,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Frothing Slippers",
+  "reagents": "4339:8,8343:4,249430:1,249409:1,7079:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:8,8343:4,249430:2,249409:2,7079:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Frothing Waistcord",
+  "reagents": "14048:4,8343:4,249430:4,249409:4,7079:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:8,8343:4,249430:8,249409:5,7079:12.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Gilded Cord",
+  "reagents": "4339:8,8343:4,249430:3,249409:2,3577:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:28,8343:4,249430:6,249409:4,3577:12.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Gilded Gloves",
+  "reagents": "14048:8,8343:4,249430:2,249409:2,3577:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:8,8343:4,249430:4,249409:4,3577:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Gilded Handwraps",
+  "reagents": "4339:6,8343:4,249430:2,249409:1,3577:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:12,8343:4,249430:2,249409:1,3577:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Gilded Sandals",
+  "reagents": "14048:6,8343:4,249430:6,249409:4,3577:6,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:10,8343:4,249430:10,249409:6,3577:14,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Gilded Slippers",
+  "reagents": "4339:8,8343:4,249430:1,249409:1,3577:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:8,8343:4,249430:2,249409:2,3577:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Gilded Waistcord",
+  "reagents": "14048:4,8343:4,249430:4,249409:4,3577:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:8,8343:4,249430:8,249409:5,3577:12.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Golden Cord",
+  "reagents": "4339:8,8343:4,249430:3,249409:2,13926:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:28,8343:4,249430:6,249409:4,13926:12.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Golden Gloves",
+  "reagents": "14048:8,8343:4,249430:2,249409:2,13926:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:8,8343:4,249430:4,249409:4,13926:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Golden Handwraps",
+  "reagents": "4339:6,8343:4,249430:2,249409:1,13926:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:12,8343:4,249430:2,249409:1,13926:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Golden Sandals",
+  "reagents": "14048:6,8343:4,249430:6,249409:4,13926:2,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:10,8343:4,249430:10,249409:6,13926:14,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Golden Slippers",
+  "reagents": "4339:8,8343:4,249430:1,249409:1,13926:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:8,8343:4,249430:2,249409:2,13926:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Golden Waistcord",
+  "reagents": "14048:4,8343:4,249430:4,249409:4,13926:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:8,8343:4,249430:8,249409:5,13926:12.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Mageweave Reagent Bag",
+  "reagents": "4339:2,8343:2,249430:1,249409:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:4,8343:2,249430:1,249409:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Netherflame Cuffs",
+  "reagents": "4339:10,8343:3,249430:4,249409:2,7077:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:18,8343:3,249430:6,249409:4,7077:10,11175:4. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Netherflame Shoulders",
+  "reagents": "4339:8,8343:3,249430:2,249409:2,7077:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:16,8343:3,249430:4,249409:3,7077:8,11175:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Netherfroth Cuffs",
+  "reagents": "4339:10,8343:3,249430:4,249409:2,7079:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:18,8343:3,249430:6,249409:4,7079:10,11175:4. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Netherfroth Shoulders",
+  "reagents": "4339:8,8343:3,249430:2,249409:2,7079:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:16,8343:3,249430:4,249409:3,7079:8,11175:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Nethergeld Cuffs",
+  "reagents": "4339:10,8343:3,249430:4,249409:2,3577:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:18,8343:3,249430:6,249409:4,3577:10,11175:4. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Nethergeld Shoulders",
+  "reagents": "4339:8,8343:3,249430:2,249409:2,3577:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:16,8343:3,249430:4,249409:3,3577:8,11175:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Netherlight Cuffs",
+  "reagents": "4339:10,8343:3,249430:4,249409:2,11178:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:18,8343:3,249430:6,249409:4,11178:10,11175:4. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Netherlight Shoulders",
+  "reagents": "4339:8,8343:3,249430:2,249409:2,11178:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:16,8343:3,249430:4,249409:3,11178:8,11175:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Netherpearl Cuffs",
+  "reagents": "4339:10,8343:3,249430:4,249409:2,7971:6",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:18,8343:3,249430:6,249409:4,7971:10,11175:4. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Netherpearl Shoulders",
+  "reagents": "4339:8,8343:3,249430:2,249409:2,7971:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:16,8343:3,249430:4,249409:3,7971:8,11175:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Nethershine Cuffs",
+  "reagents": "4339:10,8343:3,249430:4,249409:2,13926:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:18,8343:3,249430:6,249409:4,13926:10,11175:4. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Nethershine Shoulders",
+  "reagents": "4339:8,8343:3,249430:2,249409:2,13926:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:16,8343:3,249430:4,249409:3,13926:8,11175:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Novice Ardent's Sash",
+  "reagents": "2996:8,2321:2,118:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2996:12,2321:2,118:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Pearly Circlet",
+  "reagents": "4305:6,4291:2,249409:2,5498:4,2842:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:10,4291:2,249409:4,5498:4,2842:1,11082:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Pearly Gloves",
+  "reagents": "2997:6,2321:4,249409:2,5498:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2997:6,2321:4,249409:3,5498:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Pearly Gown",
+  "reagents": "4305:6,4291:2,249409:4,5498:6,2842:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:12,4291:2,249409:6,5498:6,2842:2,11082:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Pearly Leggings",
+  "reagents": "4305:8,2321:3,249409:4,5498:8,2842:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:14,2321:3,249409:8,5498:8,2842:2,11082:3. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Pearly Sash",
+  "reagents": "4305:4,2321:4,249409:2,5498:3",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:3,5498:3.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Pristine Circlet",
+  "reagents": "4305:6,4291:2,249409:2,249427:4,2842:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:10,4291:2,249409:4,249427:4,2842:1,11082:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Pristine Gloves",
+  "reagents": "2997:6,2321:4,249409:2,249427:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2997:6,2321:4,249409:3,249427:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Pristine Gown",
+  "reagents": "4305:6,4291:2,249409:4,249427:6,2842:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:12,4291:2,249409:6,249427:6,2842:2,11082:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Pristine Leggings",
+  "reagents": "4305:8,2321:3,249409:4,249427:8,2842:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:14,2321:3,249409:8,249427:8,2842:2,11082:3. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Pristine Sash",
+  "reagents": "4305:4,2321:4,249409:2,249427:3",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:3,249427:3.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Radiant Cord",
+  "reagents": "4339:8,8343:4,249430:3,249409:2,11178:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:28,8343:4,249430:6,249409:4,11178:12.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Radiant Gloves",
+  "reagents": "14048:8,8343:4,249430:2,249409:2,11178:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:8,8343:4,249430:4,249409:4,11178:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Radiant Handwraps",
+  "reagents": "4339:6,8343:4,249430:2,249409:1,11178:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:12,8343:4,249430:2,249409:1,11178:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Radiant Sandals",
+  "reagents": "14048:6,8343:4,249430:6,249409:4,11178:2,249427:4",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:10,8343:4,249430:10,249409:6,11178:14,249427:4.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Radiant Slippers",
+  "reagents": "4339:8,8343:4,249430:1,249409:1,11178:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4339:8,8343:4,249430:2,249409:2,11178:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Radiant Waistcord",
+  "reagents": "14048:4,8343:4,249430:4,249409:4,11178:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:8,8343:4,249430:8,249409:5,11178:12.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Runecloth Bag",
+  "reagents": "14048:5,8170:2,14341:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:5,8170:2,14341:1,249430:4,249409:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Runecloth Reagent Bag",
+  "reagents": "14048:4,8170:2,14341:1,249431:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 14048:5,8170:2,14341:1,249431:1.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Shadow Circlet",
+  "reagents": "4305:6,4291:2,249409:2,1210:4,2842:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:10,4291:2,249409:4,1210:4,2842:1,11082:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Shadow Gloves",
+  "reagents": "2997:6,2321:4,249409:2,1210:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2997:6,2321:4,249409:3,1210:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Shadow Gown",
+  "reagents": "4305:6,4291:2,249409:4,1210:6,2842:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:12,4291:2,249409:6,1210:6,2842:2,11082:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Shadow Leggings",
+  "reagents": "4305:8,2321:3,249409:4,1210:8,2842:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:14,2321:3,249409:8,1210:8,2842:2,11082:3. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Shadow Sash",
+  "reagents": "4305:4,2321:4,249409:2,1210:3",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:3,1210:3.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Shining Circlet",
+  "reagents": "4305:6,4291:2,249409:2,249391:4,2842:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:10,4291:2,249409:4,249391:4,2842:1,11082:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Shining Gloves",
+  "reagents": "2997:6,2321:4,249409:2,249391:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2997:6,2321:4,249409:3,249391:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Shining Gown",
+  "reagents": "4305:6,4291:2,249409:4,249391:6,2842:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:12,4291:2,249409:6,249391:6,2842:2,11082:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Shining Leggings",
+  "reagents": "4305:8,2321:3,249409:4,249391:8,2842:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:14,2321:3,249409:8,249391:8,2842:2,11082:3. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Shining Sash",
+  "reagents": "4305:4,2321:4,249409:2,249391:3",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:3,249391:3.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Silky Circlet",
+  "reagents": "4305:6,4291:2,249409:2,3182:4,2842:1",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:10,4291:2,249409:4,3182:4,2842:1,11082:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Silky Gloves",
+  "reagents": "2997:6,2321:4,249409:2,3182:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 2997:6,2321:4,249409:3,3182:2.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Silky Gown",
+  "reagents": "4305:6,4291:2,249409:4,3182:6,2842:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:12,4291:2,249409:6,3182:6,2842:2,11082:2. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Silky Leggings",
+  "reagents": "4305:8,2321:3,249409:4,3182:8,2842:2",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:14,2321:3,249409:8,3182:8,2842:2,11082:3. A reagent the hotfix set to 0 is left out.",
+  "kind": "game facts (client hotfix data)",
+  "approved": true
+ },
+ {
+  "recipe": "tailoring/Silky Sash",
+  "reagents": "4305:4,2321:4,249409:2,3182:3",
+  "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:3,3182:3.",
+  "kind": "game facts (client hotfix data)",
   "approved": true
  }
 ]
