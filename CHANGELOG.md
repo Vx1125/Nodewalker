@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.2
 - Reagents match the December 9 and 11 hotfixes: 217 recipes need fewer (Tailoring 101, Leatherworking 35, Blacksmithing 32, Alchemy 26, Enchanting 18, Engineering 5), read from the game's own hotfix data. Enriched Thorium Helm: 10 Heavy Thorium Bars; Flask of the Titans: 20 Gromsblood, 6 Stonescale Oil.
 - Recipe data updated to One For All 6.15.0: 317 more recipes have a known source (drops, vendors, quests, objects, items); 125 still have none (was 440).
 - Item Finder: recipes show their WoW Forever source where Classic data has none (Formula: Enchant Boots - Speed: Beneris, The Barrens; Alynsia, Redridge Mountains), and the Recipes list holds every recipe with a source.
