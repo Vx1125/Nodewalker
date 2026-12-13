@@ -128,9 +128,10 @@ local function fillItems(items)
     r.id = id
     r.tex:SetTexture(NW.ItemIcon(id) or "Interface\Icons\INV_Misc_QuestionMark")
     local name = NW.ItemName(id)
-    r.text:SetText(("%d/%d %s"):format(have, need, name or "..."))
-    local col = have >= need and S.text or S.dim
-    r.text:SetTextColor(col[1], col[2], col[3])
+    local count = ("%d/%d"):format(have, need)
+    if have < need then count = "|cffff2020" .. count .. "|r" end
+    r.text:SetText(count .. " " .. (name or "..."))
+    r.text:SetTextColor(S.text[1], S.text[2], S.text[3])
     local buy = math.max(0, need - have)
     r.price:SetText(buy > 0 and it[4] and NW.Money(it[4]) or "")
     if buy > 0 and name then W.short[#W.short + 1] = { name, buy } end
@@ -295,7 +296,7 @@ function N.Refresh()
 
   local to = target(key, rank)
   W.title:SetText(("%s %d"):format("Leveling to", to))
-  W.total:SetText(plan and NW.Money(plan.spend or plan.total, "gs") or "")
+  W.total:SetText("")
 
   local y, nh, nl = 0, 0, 0
   local width = W.child:GetWidth()
@@ -322,10 +323,10 @@ function N.Refresh()
       local st = row.step
       b.index = i
       if row.shop then
-        b.range:SetText("")
+        b.range:SetText("|TInterface\\Icons\\INV_Misc_Bag_08:16:16:0:0:64:64:5:59:5:59|t")
         b.label:SetText("Shopping list")
         b.label:SetTextColor(S.gold[1], S.gold[2], S.gold[3])
-        b.count:SetText("")
+        b.count:SetText(plan and NW.Money(plan.spend or plan.total, "gs") or "")
       elseif row.train then
         b.range:SetText(tostring(st.from))
         b.label:SetText(("Train %s"):format(st.rankUp.name))
@@ -348,7 +349,7 @@ function N.Refresh()
       b:SetWidth(width)
       b:SetSelected(i == selIndex)
       b:Show()
-      y = y + 20
+      y = y + (row.shop and 26 or 20)
     end
   end
   for i = nh + 1, #headers do headers[i]:Hide() end
@@ -480,11 +481,20 @@ local function buildPage()
       self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - d * 38)))
     end)
   end
-  W.stats = fs(det, "GameFontHighlight")
-  W.stats:SetWordWrap(true)
-  W.stats:SetSpacing(6)
-  W.stats:SetJustifyV("BOTTOM")
-  W.stats:SetPoint("BOTTOMLEFT", det, "BOTTOMLEFT", 28, 16)
+  -- totals: one line each, from the bottom up (coins in multi-line text drift off their line)
+  local statLines = {}
+  for i = 1, 3 do
+    local t = fs(det, "GameFontHighlight")
+    t:SetPoint("BOTTOMLEFT", det, "BOTTOMLEFT", 28, 16 + (i - 1) * 22)
+    statLines[i] = t
+  end
+  W.stats = { lines = statLines }
+  function W.stats:SetText(text)
+    local list = {}
+    for l in (text or ""):gmatch("[^\n]+") do list[#list + 1] = l end
+    for i, t in ipairs(self.lines) do t:SetText(list[#list - i + 1] or "") end
+  end
+  function W.stats:SetShown(on) for _, t in ipairs(self.lines) do t:SetShown(on) end end
 
   -- the buttons, where the recipe page has Create
   local tmpl = "UIPanelButtonTemplate"

@@ -5389,7 +5389,7 @@ local function place(f)
   end
   nextBox:ClearAllPoints()
   -- under the window; under its bottom tabs where Nodewalker adds them
-  nextBox:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, (NW.Native and f == _G.ProfessionsFrame) and -30 or 2)
+  nextBox:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, (NW.Native and f == _G.ProfessionsFrame) and -30 or -4)
 end
 
 local function attach()

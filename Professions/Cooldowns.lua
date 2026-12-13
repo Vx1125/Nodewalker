@@ -303,10 +303,12 @@ local function drawBox()
   box:ClearAllPoints()
   local nb = NW.TradeNextBox
   local both = nb and nb:IsShown() and nb:GetParent() == parent
+  -- clear of the window's bottom edge (and of Nodewalker's tabs under the Professions window)
+  local top = (NW.Native and parent == _G.ProfessionsFrame) and -30 or -4
   if both and ((parent:GetWidth() or 0) - 24) < ((nb:GetWidth() or 0) + BOX_W + 8) then
-    box:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", -12, 2 - (nb:GetHeight() or 30) - 4)
+    box:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", -12, top - (nb:GetHeight() or 30) - 4)
   else
-    box:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", -12, 2)
+    box:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", -12, top)
   end
   local me = charKey()
   local n = math.min(#rows, MAX_ROWS)
