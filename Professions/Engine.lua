@@ -1000,11 +1000,16 @@ function NW.Price(id, depth)
       if not best or cost < best * 0.95 then best, src = cost, "craft" end
     end
   end
+  local loaded = true
   if not best then
-    local sell = select(11, NW.ItemInfo(id))
+    local info = { NW.ItemInfo(id) }
+    loaded = info[1] ~= nil
+    local sell = info[11]
     if sell and sell > 0 then best, src = sell * 4, "est" end
   end
-  if best then priceMemo[id] = { best, src } else NW.missingPrice = true end
+  -- an item the game has no price for stays unpriced (remembered, so it isn't asked again);
+  -- only one whose info hasn't arrived yet is priced again when it does
+  if best or loaded then priceMemo[id] = { best, src } else NW.missingPrice = true end
   return best, src
 end
 
@@ -1014,8 +1019,8 @@ end
 local planCache = {}
 -- item info arrives a moment after it's asked for: re-price once it has
 local repricing
-NW.On("GET_ITEM_INFO_RECEIVED", function()
-  if not NW.missingPrice or repricing then return end
+NW.On("GET_ITEM_INFO_RECEIVED", function(_, success)
+  if success == false or not NW.missingPrice or repricing then return end
   repricing = true
   C_Timer.After(1, function()
     repricing, NW.missingPrice = false, false
@@ -1023,12 +1028,21 @@ NW.On("GET_ITEM_INFO_RECEIVED", function()
   end)
 end)
 
+-- The caches clear at once; the pages that show plans and prices redraw once a
+-- burst of changes (bags, skill-ups, list updates) has settled, not on every one.
+local redrawQueued
 function NW.InvalidatePlans()
   planCache = {}
   priceMemo = {}
   statsMemo = {}
-  if NW.RefreshProfessions then NW.RefreshProfessions() end
-  if NW.RefreshFinder then NW.RefreshFinder() end -- new prices reach the Item Finder too
+  if redrawQueued then return end
+  redrawQueued = true
+  C_Timer.After(1, function()
+    redrawQueued = false
+    if NW.RefreshProfessions then NW.RefreshProfessions() end
+    if NW.RefreshFinder then NW.RefreshFinder() end -- new prices reach the Item Finder too
+    if NW.Native and NW.Native.Refresh then NW.Native.Refresh() end
+  end)
 end
 
 -- Chance one craft gives a skill point at skill s

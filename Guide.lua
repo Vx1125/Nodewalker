@@ -3283,7 +3283,8 @@ H.OnChange(later)
 if NW.GatherLog then NW.GatherLog.OnChange(later) end
 NW.On("BAG_UPDATE_DELAYED", later)
 NW.RefreshFinder = later -- prices changed (Auctionator scan, item info)
-NW.On("GET_ITEM_INFO_RECEIVED", function() if namesArrived() then later() end end)
+-- (an item the game can't load answers with success false: not a reason to redraw)
+NW.On("GET_ITEM_INFO_RECEIVED", function(_, success) if success ~= false and namesArrived() then later() end end)
 
 function NW.ToggleGuide()
   if NW.Routes and NW.Routes.IsOpen() then NW.Routes.Close() return end

@@ -272,6 +272,20 @@ local function getItemRow(i)
 end
 
 -- items = { { id, have, need, cost }, ... }; what's short goes to W.short for Search AH
+-- an item name not loaded yet: ask once, redraw once it arrives (never ask twice,
+-- so an item the game can't load doesn't keep the page redrawing)
+local asked = {}
+local function wantItem(id)
+  if asked[id] then return end
+  asked[id] = true
+  if Item and Item.CreateFromItemID then
+    local it = Item:CreateFromItemID(id)
+    if it and it.ContinueOnItemLoad and not (it.IsItemEmpty and it:IsItemEmpty()) then
+      it:ContinueOnItemLoad(function() if N.Later then N.Later() end end)
+    end
+  end
+end
+
 local function fillItems(items)
   W.short = {}
   for i, it in ipairs(items) do
@@ -280,9 +294,10 @@ local function fillItems(items)
     r.id = id
     r.tex:SetTexture(NW.ItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
     local name = NW.ItemName(id)
+    if not name then wantItem(id) end
     local count = ("%d/%d"):format(have, need)
     if have < need then count = "|cffff2020" .. count .. "|r" end
-    r.text:SetText(count .. " " .. (name or "..."))
+    r.text:SetText(count .. " " .. (name or ("|cff808080" .. (RETRIEVING_ITEM_INFO or "Retrieving item information") .. "|r")))
     local buy = math.max(0, need - have)
     r.price:SetText(buy > 0 and it[4] and NW.Money(it[4]) or "")
     if buy > 0 and name then W.short[#W.short + 1] = { name, buy } end
@@ -1098,7 +1113,7 @@ local function later()
   pending = true
   C_Timer.After(0.4, function() pending = nil; N.Refresh() end)
 end
+N.Later = later
 NW.On("TRADE_SKILL_LIST_UPDATE", later)
 NW.On("BAG_UPDATE_DELAYED", later)
 NW.On("SKILL_LINES_CHANGED", later)
-NW.On("GET_ITEM_INFO_RECEIVED", later)
