@@ -196,5 +196,187 @@
   "evidence": "Classic's Elixir of Lion's Strength (same spell, 2329) is a starting Alchemy recipe learned from the trainer at Apprentice; Forever renamed it and One For All gives learn 15 (wowtbc.gg). No Forever source found; Classic reference. 2026-11-27.",
   "kind": "Classic reference",
   "approved": true
+ },
+ {
+  "recipe": "alchemy/Distilled Firewater",
+  "reagents": "3819:4,8846:1,3372:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 3819:4,8846:2,3372:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Elixir of Cunning",
+  "reagents": "13463:3,8846:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:3,8846:2,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Elixir of Ferocity",
+  "reagents": "8846:2,8845:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8846:3,8845:1,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Elixir of Greater Fortitude",
+  "reagents": "8838:3,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8838:4,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Elixir of Greater Spirit",
+  "reagents": "8836:2,8831:2,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8836:3,8831:2,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Elixir of Nature Power",
+  "reagents": "13464:3,8838:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13464:4,8838:2,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Elixir of Sages",
+  "reagents": "13463:3,13464:2,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:4,13464:2,18256:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Elixir of Shadow Power",
+  "reagents": "8845:2,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8845:3,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Elixir of Wicked Regeneration",
+  "reagents": "13464:3,13463:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13464:3,13463:2,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Elixir of the Grizzly",
+  "reagents": "8846:2,8839:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8846:3,8839:1,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Elixir of the Owl",
+  "reagents": "13463:3,13465:2,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:4,13465:2,18256:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Elixir of the Phalanx",
+  "reagents": "13464:2,8838:2,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13464:2,8838:4,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Elixir of the Whale",
+  "reagents": "13463:2,8846:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:3,8846:1,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Flask of Chromatic Resistance",
+  "reagents": "13467:20,13465:6,13468:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13467:30,13465:10,13468:1,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Flask of Distilled Wisdom",
+  "reagents": "13463:20,13467:6,13468:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:30,13467:10,13468:1,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Flask of Supreme Power",
+  "reagents": "13463:20,13465:6,13468:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:30,13465:10,13468:1,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Flask of the Titans",
+  "reagents": "8846:20,13423:6,13468:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8846:30,13423:10,13468:1,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Greater Arcane Elixir",
+  "reagents": "13463:2,13465:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:3,13465:1,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Greater Cleric's Elixir",
+  "reagents": "8836:2,8831:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8836:3,8831:1,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Greater Mageblood Elixir",
+  "reagents": "8839:2,8836:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8839:3,8836:2,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Major Frenzy Potion",
+  "reagents": "13466:2,8839:2,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13466:3,8839:2,18256:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Major Mana Potion",
+  "reagents": "13463:2,13467:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:3,13467:2,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Major Mender's Potion",
+  "reagents": "13463:2,8838:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:3,8838:1,18256:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Major Spellblasting Potion",
+  "reagents": "13463:2,13465:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 13463:2,13465:1,18256:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Mighty Rage Potion",
+  "reagents": "8846:2,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8846:3,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
+ },
+ {
+  "recipe": "alchemy/Superior Mana Potion",
+  "reagents": "8838:1,8839:1,8925:1",
+  "evidence": "Blizzard hotfix notes, December 11, 2026 (many Flask and Elixir recipes need fewer reagents; several use a Crystal Vial instead of an Imbued Vial). Counts from FojjiCore: Professions 4.1.13, Data/Recipes.lua (read 2026-12-13); One For All 6.15.0 still has 8838:2,8839:2,8925:1.",
+  "kind": "game facts (hotfix)",
+  "approved": true
  }
 ]

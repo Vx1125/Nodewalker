@@ -98,7 +98,11 @@ do
   for body in txt:gmatch("%b{}") do
     local k = body:match('"recipe"%s*:%s*"([^"]+)"')
     if k and body:match('"approved"%s*:%s*true') then
-      OVERRIDES[k] = { source = body:match('"source"%s*:%s*"([^"]+)"'), exclude = body:match('"exclude"%s*:%s*true') ~= nil }
+      local o = OVERRIDES[k] or {} -- a recipe can have more than one entry (a source, and a hotfix's reagents)
+      o.source = body:match('"source"%s*:%s*"([^"]+)"') or o.source
+      o.exclude = o.exclude or body:match('"exclude"%s*:%s*true') ~= nil
+      o.reagents = body:match('"reagents"%s*:%s*"([%d:,]+)"') or o.reagents -- until One For All has them
+      OVERRIDES[k] = o
     end
   end
 end
@@ -197,6 +201,8 @@ for _, p in ipairs(PROFS) do
     local re = {}
     for _, x in ipairs(r.r or {}) do re[#re + 1] = x[1] .. ":" .. x[2] end
     local reagents = table.concat(re, ",")
+    local ovr = OVERRIDES[key .. "/" .. r.n]
+    if ovr and ovr.reagents then reagents = ovr.reagents end
     local y = r.y or 0
     local g, gr = r.g, r.gr
     local colours = y > 0

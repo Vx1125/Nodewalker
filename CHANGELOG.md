@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Alchemy: the December 11 hotfix's lower reagent counts for 26 Flask, Elixir and potion recipes (Flask of the Titans: 20 Gromsblood, 6 Stonescale Oil; Crystal Vial instead of Imbued Vial).
 - Recipe data updated to One For All 6.15.0: 317 more recipes have a known source (drops, vendors, quests, objects, items); 125 still have none (was 440).
 - Item Finder: recipes show their WoW Forever source where Classic data has none (Formula: Enchant Boots - Speed: Beneris, The Barrens; Alynsia, Redridge Mountains), and the Recipes list holds every recipe with a source.
 - Reagent fixes: Pincer Bites and Skywall Souffle (Mild Spices), SAF-T Tabs and SAF-T Copper Bomb (Linen Cloth).
