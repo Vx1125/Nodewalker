@@ -68,6 +68,7 @@ local function buildRows(key)
   local to = target(key, rank)
   if rank >= to then return out, nil, rank end
   local plan = NW.BuildPlan(key, rank, to)
+  out[#out + 1] = { shop = true }
   local cur
   for _, st in ipairs(plan.steps) do
     local rk = rankOf(st.from)
@@ -84,37 +85,105 @@ local function buildRows(key)
 end
 
 ------------------------------------------------------------------------
--- Right side: the selected step
+-- Right side: the selected step, or the plan's shopping list
 ------------------------------------------------------------------------
 local function setDetailShown(on)
-  for _, k in ipairs({ "icon", "name", "sub", "reagentsLabel", "stats", "note", "create", "map" }) do
+  for _, k in ipairs({ "icon", "name", "sub", "reagentsLabel", "rscroll", "stats", "note", "create", "map", "search" }) do
     if W[k] then W[k]:SetShown(on) end
   end
-  if not on then for _, r in ipairs(W.reagents) do r:Hide() end end
+end
+
+local function getItemRow(i)
+  local r = W.reagents[i]
+  if r then return r end
+  r = CreateFrame("Button", nil, W.rchild)
+  r:SetHeight(34)
+  r:SetPoint("TOPLEFT", 0, -(i - 1) * 38)
+  r:SetPoint("RIGHT")
+  r.tex = r:CreateTexture(nil, "ARTWORK")
+  r.tex:SetSize(32, 32)
+  r.tex:SetPoint("LEFT")
+  r.price = fs(r, "GameFontHighlight", "RIGHT")
+  r.price:SetPoint("RIGHT", -4, 0)
+  r.text = fs(r, "GameFontHighlight")
+  r.text:SetPoint("LEFT", r.tex, "RIGHT", 10, 0)
+  r.text:SetPoint("RIGHT", r.price, "LEFT", -8, 0)
+  r:SetScript("OnEnter", function(self)
+    if not (self.id and GameTooltip.SetItemByID) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetItemByID(self.id)
+    GameTooltip:Show()
+  end)
+  r:SetScript("OnLeave", GameTooltip_Hide)
+  W.reagents[i] = r
+  return r
+end
+
+-- items = { { id, have, need, cost }, ... }; what's short goes to W.short for Search
+local function fillItems(items)
+  W.short = {}
+  for i, it in ipairs(items) do
+    local r = getItemRow(i)
+    local id, have, need = it[1], it[2], it[3]
+    r.id = id
+    r.tex:SetTexture(NW.ItemIcon(id) or "Interface\Icons\INV_Misc_QuestionMark")
+    local name = NW.ItemName(id)
+    r.text:SetText(("%d/%d %s"):format(have, need, name or "..."))
+    local col = have >= need and S.text or S.dim
+    r.text:SetTextColor(col[1], col[2], col[3])
+    local buy = math.max(0, need - have)
+    r.price:SetText(buy > 0 and it[4] and NW.Money(it[4]) or "")
+    if buy > 0 and name then W.short[#W.short + 1] = { name, buy } end
+    r:Show()
+  end
+  for i = #items + 1, #W.reagents do W.reagents[i]:Hide() end
+  W.rchild:SetHeight(math.max(1, #items * 38))
+  W.rscroll:SetVerticalScroll(0)
+  W.reagentsLabel:SetShown(#items > 0)
+  W.search:SetEnabled(#W.short > 0)
+end
+
+local function profTexture()
+  local T = C_TradeSkillUI
+  local info = T and T.GetBaseProfessionInfo and T.GetBaseProfessionInfo()
+  return info and info.professionID and T.GetTradeSkillTexture and T.GetTradeSkillTexture(info.professionID)
+end
+
+local function showShop(key, plan, to)
+  setDetailShown(true)
+  W.map:Hide()
+  W.create:Hide()
+  W.icon.tex:SetTexture("Interface\Icons\INV_Misc_Bag_08")
+  W.icon.item, W.icon.spell = nil, nil
+  W.name:SetText("Shopping list")
+  W.name:SetTextColor(S.gold[1], S.gold[2], S.gold[3])
+  W.sub:SetText(("Whole plan to %d"):format(to))
+  local list, total = NW.ShoppingList(key, plan)
+  local items = {}
+  for _, e in ipairs(list) do items[#items + 1] = { e.id, e.have or 0, e.need, e.cost } end
+  W.reagentsLabel:SetText("Materials:")
+  fillItems(items)
+  W.stats:SetText(("|cffffd100To buy:|r  %s"):format(NW.Money(total)))
+  W.note:SetText("")
 end
 
 local function showStep(key, rank, row)
   local st = row.step
   setDetailShown(true)
   W.map:Hide()
-  W.selected = row
+  W.reagentsLabel:SetText((PROFESSIONS_COLUMN_HEADER_REAGENTS or "Reagents") .. ":")
   if row.train then
     local who, where, mapID, x, y = NW.RankWhere(key, st.rankUp.name)
-    W.icon.tex:SetTexture(recipeIcon({ spell = nil }))
-    local info = C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo and C_TradeSkillUI.GetBaseProfessionInfo()
-    local ptex = info and info.professionID and C_TradeSkillUI.GetTradeSkillTexture and C_TradeSkillUI.GetTradeSkillTexture(info.professionID)
-    if ptex then W.icon.tex:SetTexture(ptex) end
+    W.icon.tex:SetTexture(profTexture() or "Interface\Icons\Trade_Engraving")
     W.icon.item, W.icon.spell = nil, nil
     W.name:SetText(("Train %s"):format(st.rankUp.name))
     W.name:SetTextColor(S.gold[1], S.gold[2], S.gold[3])
     W.sub:SetText(who and (where and (who .. "\n" .. where) or who) or "Any trainer")
-    W.reagentsLabel:Hide()
-    for _, r in ipairs(W.reagents) do r:Hide() end
-    W.stats:ClearAllPoints()
-    W.stats:SetPoint("TOPLEFT", W.icon, "BOTTOMLEFT", 0, -24)
+    fillItems({})
     W.stats:SetText(st.rankFee and ("|cffffd100Cost:|r  %s"):format(NW.Money(st.rankFee)) or "")
     W.note:SetText("")
     W.create:Hide()
+    W.search:Hide()
     if mapID and x and y then
       W.map:Show()
       W.map.go = function() NW.PinMap(mapID, x, y, who) end
@@ -123,16 +192,16 @@ local function showStep(key, rank, row)
   end
   local r = st.recipe
   if not r then
-    W.icon.tex:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+    W.icon.tex:SetTexture("Interface\Icons\INV_Misc_QuestionMark")
     W.icon.item, W.icon.spell = nil, nil
     W.name:SetText("No recipe")
     W.name:SetTextColor(S.dim[1], S.dim[2], S.dim[3])
     W.sub:SetText(("Skill %d - %d"):format(st.from, st.to))
-    W.reagentsLabel:Hide()
-    for _, x in ipairs(W.reagents) do x:Hide() end
+    fillItems({})
     W.stats:SetText("")
     W.note:SetText("")
     W.create:Hide()
+    W.search:Hide()
     return
   end
   W.icon.tex:SetTexture(recipeIcon(r))
@@ -141,34 +210,19 @@ local function showStep(key, rank, row)
   local c = difficulty(r, math.max(rank or 0, st.from))
   W.name:SetTextColor(c[1], c[2], c[3])
   W.sub:SetText(("Skill %d - %d"):format(st.shownFrom or st.from, st.to))
-  W.reagentsLabel:Show()
-  local last = W.reagentsLabel
-  for i, row2 in ipairs(W.reagents) do
-    local re = r.reagents and r.reagents[i]
-    if re then
-      local id, need = re[1], re[2] * (st.crafts or 1)
-      local have = NW.ItemCount(id)
-      row2.id = id
-      row2.tex:SetTexture(NW.ItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
-      row2.text:SetText(("%d/%d %s"):format(have, need, NW.ItemName(id) or "..."))
-      local col = have >= need and S.text or S.dim
-      row2.text:SetTextColor(col[1], col[2], col[3])
-      local buy = math.max(0, need - have)
-      local price = NW.Price(id)
-      row2.price:SetText(buy > 0 and price and NW.Money(price * buy) or "")
-      row2:Show()
-      last = row2
-    else
-      row2:Hide()
-    end
+  local items = {}
+  for _, re in ipairs(r.reagents or {}) do
+    local id, need = re[1], re[2] * (st.crafts or 1)
+    local have = NW.ItemCount(id)
+    local price = NW.Price(id)
+    items[#items + 1] = { id, have, need, price and price * math.max(0, need - have) }
   end
+  fillItems(items)
   local lines = {}
   local spare = st.spare and st.spare > 0 and ("  |cff808080(%d spare)|r"):format(st.spare) or ""
   lines[#lines + 1] = ("|cffffd100Crafts:|r  %d%s"):format(st.crafts or 0, spare)
   if st.spend or st.cost then lines[#lines + 1] = ("|cffffd100Cost:|r  %s"):format(NW.Money(st.spend or st.cost)) end
   if st.fee then lines[#lines + 1] = ("|cffffd100Trainer:|r  %s"):format(NW.Money(st.fee)) end
-  W.stats:ClearAllPoints()
-  W.stats:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -14)
   W.stats:SetText(table.concat(lines, "\n"))
   W.note:SetText(st.needsRecipe and "|cffff8040Needs recipe|r" or (st.fee and "|cffff8040Learn at trainer|r" or ""))
   -- Create: as many as your bags allow, up to what the step needs
@@ -248,7 +302,7 @@ function N.Refresh()
   -- keep the selection on a step
   if not (rows[selIndex] and not rows[selIndex].header) then
     selIndex = nil
-    for i, row in ipairs(rows) do if not row.header then selIndex = i break end end
+    for i, row in ipairs(rows) do if row.step then selIndex = i break end end
   end
   for i, row in ipairs(rows) do
     if row.header then
@@ -267,7 +321,12 @@ function N.Refresh()
       local b = getLine(nl)
       local st = row.step
       b.index = i
-      if row.train then
+      if row.shop then
+        b.range:SetText("")
+        b.label:SetText("Shopping list")
+        b.label:SetTextColor(S.gold[1], S.gold[2], S.gold[3])
+        b.count:SetText("")
+      elseif row.train then
         b.range:SetText(tostring(st.from))
         b.label:SetText(("Train %s"):format(st.rankUp.name))
         b.label:SetTextColor(S.gold[1], S.gold[2], S.gold[3])
@@ -302,7 +361,10 @@ function N.Refresh()
     setDetailShown(false)
   else
     W.empty:Hide()
-    if selIndex and rows[selIndex] then showStep(key, rank, rows[selIndex]) else setDetailShown(false) end
+    local row = selIndex and rows[selIndex]
+    if row and row.shop then showShop(key, plan, to)
+    elseif row then showStep(key, rank, row)
+    else setDetailShown(false) end
   end
 end
 
@@ -399,33 +461,30 @@ local function buildPage()
   W.reagentsLabel = fs(det, "GameFontNormal")
   W.reagentsLabel:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -24)
   W.reagentsLabel:SetText((PROFESSIONS_COLUMN_HEADER_REAGENTS or "Reagents") .. ":")
+  -- the materials scroll between the label and the totals
   W.reagents = {}
-  for i = 1, 8 do
-    local r = CreateFrame("Button", nil, det)
-    r:SetSize(380, 34)
-    r:SetPoint("TOPLEFT", i == 1 and W.reagentsLabel or W.reagents[i - 1], "BOTTOMLEFT", 0, i == 1 and -8 or -4)
-    r.tex = r:CreateTexture(nil, "ARTWORK")
-    r.tex:SetSize(32, 32)
-    r.tex:SetPoint("LEFT")
-    r.price = fs(r, "GameFontHighlight", "RIGHT")
-    r.price:SetPoint("RIGHT")
-    r.text = fs(r, "GameFontHighlight")
-    r.text:SetPoint("LEFT", r.tex, "RIGHT", 10, 0)
-    r.text:SetPoint("RIGHT", r.price, "LEFT", -8, 0)
-    r:SetScript("OnEnter", function(self)
-      if not (self.id and GameTooltip.SetItemByID) then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetItemByID(self.id)
-      GameTooltip:Show()
+  local rscroll = CreateFrame("ScrollFrame", nil, det)
+  rscroll:SetPoint("TOPLEFT", W.reagentsLabel, "BOTTOMLEFT", 0, -8)
+  rscroll:SetPoint("BOTTOMRIGHT", det, "BOTTOMRIGHT", -34, 84)
+  local rchild = CreateFrame("Frame", nil, rscroll)
+  rchild:SetSize(10, 1)
+  rscroll:SetScrollChild(rchild)
+  rscroll:SetScript("OnSizeChanged", function(self, w) rchild:SetWidth(w) end)
+  W.rscroll, W.rchild = rscroll, rchild
+  local rbar = UI.ScrollBar(rscroll, 6)
+  if rbar and rbar.SetHideIfUnscrollable then rbar:SetHideIfUnscrollable(true) end
+  if not rbar then
+    rscroll:EnableMouseWheel(true)
+    rscroll:SetScript("OnMouseWheel", function(self, d)
+      local max = math.max(0, rchild:GetHeight() - self:GetHeight())
+      self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - d * 38)))
     end)
-    r:SetScript("OnLeave", GameTooltip_Hide)
-    r:Hide()
-    W.reagents[i] = r
   end
   W.stats = fs(det, "GameFontHighlight")
   W.stats:SetWordWrap(true)
   W.stats:SetSpacing(6)
-  W.stats:SetJustifyV("TOP")
+  W.stats:SetJustifyV("BOTTOM")
+  W.stats:SetPoint("BOTTOMLEFT", det, "BOTTOMLEFT", 28, 16)
 
   -- the buttons, where the recipe page has Create
   local tmpl = "UIPanelButtonTemplate"
@@ -442,6 +501,13 @@ local function buildPage()
   end
   W.create = bottomButton(CREATE_PROFESSION or "Create", 130)
   W.create:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -9, 7)
+  W.search = bottomButton("Search AH", 110)
+  W.search:SetPoint("RIGHT", W.create, "LEFT", -8, 0)
+  W.search.go = function()
+    if not (W.short and #W.short > 0 and NW.SearchAH(W.short)) and UIErrorsFrame then
+      UIErrorsFrame:AddMessage(NW.HasAuctionator and not NW.HasAuctionator() and "Needs Auctionator" or "Open the auction house", 1, 0.1, 0.1)
+    end
+  end
   W.map = bottomButton("Show on map", 130)
   W.map:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -9, 7)
   W.map:Hide()
