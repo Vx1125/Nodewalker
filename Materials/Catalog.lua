@@ -214,10 +214,14 @@ function M.Name(e)
   return e.name or ("item " .. e.id)
 end
 local index, indexDirty = nil, true
+local nameless = {} -- items in the index whose names hadn't arrived when it was built
 function M.Names()
   indexDirty = true
 end
-NW.On("GET_ITEM_INFO_RECEIVED", function() indexDirty = true end)
+-- rebuild the search index only when one of its own missing names arrives
+NW.On("GET_ITEM_INFO_RECEIVED", function(id, success)
+  if success ~= false and (not id or nameless[id]) then indexDirty = true end
+end)
 
 -- Search: names (part of a word is enough), item IDs and links, category
 -- words ("leather", "cloth", "herb"), source words ("skinning", "vendor").
@@ -231,7 +235,9 @@ local CAT_WORDS = {
 }
 local function buildIndex()
   index = {}
+  nameless = {}
   for _, e in ipairs(M.Build()) do
+    if type(e.id) == "number" and not NW.ItemName(e.id) then nameless[e.id] = true end
     local words = { (M.Name(e)):lower(), e.static and e.static:lower() or nil }
     for _, w in ipairs(CAT_WORDS[e.cat] or {}) do words[#words + 1] = w end
     if e.src.skin then words[#words + 1] = "skinning" end

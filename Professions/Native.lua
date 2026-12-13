@@ -276,8 +276,11 @@ end
 -- so an item the game can't load doesn't keep the page redrawing)
 local asked = {}
 local function wantItem(id)
-  if asked[id] then return end
-  asked[id] = true
+  -- asked once; again after a while if it still hasn't come (a busy server drops requests)
+  local now = GetTime and GetTime() or 0
+  if asked[id] and now - asked[id] < 15 then return end
+  asked[id] = now
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
   if Item and Item.CreateFromItemID then
     local it = Item:CreateFromItemID(id)
     if it and it.ContinueOnItemLoad and not (it.IsItemEmpty and it:IsItemEmpty()) then

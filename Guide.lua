@@ -3284,7 +3284,13 @@ if NW.GatherLog then NW.GatherLog.OnChange(later) end
 NW.On("BAG_UPDATE_DELAYED", later)
 NW.RefreshFinder = later -- prices changed (Auctionator scan, item info)
 -- (an item the game can't load answers with success false: not a reason to redraw)
-NW.On("GET_ITEM_INFO_RECEIVED", function(_, success) if success ~= false and namesArrived() then later() end end)
+local namesQueued
+NW.On("GET_ITEM_INFO_RECEIVED", function(_, success)
+  -- names arrive in bursts: one redraw after the burst, not one per item
+  if success == false or namesQueued or not namesPending then return end
+  namesQueued = true
+  C_Timer.After(1.5, function() namesQueued = false; if namesArrived() then later() end end)
+end)
 
 function NW.ToggleGuide()
   if NW.Routes and NW.Routes.IsOpen() then NW.Routes.Close() return end

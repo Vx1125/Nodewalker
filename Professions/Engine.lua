@@ -1022,18 +1022,20 @@ local repricing
 NW.On("GET_ITEM_INFO_RECEIVED", function(_, success)
   if success == false or not NW.missingPrice or repricing then return end
   repricing = true
-  C_Timer.After(1, function()
+  -- items arrive in bursts: re-plan once the burst is over, keeping the prices
+  -- already worked out (only the items that hadn't arrived get priced again)
+  C_Timer.After(3, function()
     repricing, NW.missingPrice = false, false
-    NW.InvalidatePlans()
+    NW.InvalidatePlans(true)
   end)
 end)
 
 -- The caches clear at once; the pages that show plans and prices redraw once a
 -- burst of changes (bags, skill-ups, list updates) has settled, not on every one.
 local redrawQueued
-function NW.InvalidatePlans()
+function NW.InvalidatePlans(keepPrices)
   planCache = {}
-  priceMemo = {}
+  if not keepPrices then priceMemo = {} end
   statsMemo = {}
   if redrawQueued then return end
   redrawQueued = true
