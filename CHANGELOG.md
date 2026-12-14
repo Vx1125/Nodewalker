@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.12.0
+Professions now live inside the game's own Professions window. Open any profession and Nodewalker's pages are tabs along the bottom, built from the game's own frames, buttons and art, so they read and behave like the rest of the window. Item Finder, Consumes, Routes and Settings stay in the Nodewalker window, now in the game's own window frame.
+
+**In the Professions window**
+- Tabs under the window: Recipes (the game's page), Leveling, Missing, Profit, Cooldowns, Characters. Fishing adds Fish, Journal and Fish + Cook.
+- A profession menu at the top right opens any profession you know and shows the plan, recipes and profit for ones you don't.
+- The tabs are on the overview page too, with no profession open.
+- Mining, Herbalism and Skinning have their plans here: skill brackets, what to gather, zones, Build route and Item Finder.
+- The whole fishing guide is in the Fishing window.
+
+**Leveling**
+- Recipes you can craft now show [how many], as in the game's list. Create, Search AH and Show recipe sit where the game's Create button is.
+- Level to: any rank, or a custom skill.
+- A step whose recipe you don't know says where it comes from, with Show vendor, Show trainer or Search recipe.
+- Rows for what to make first: a tool you don't have (Blacksmith Hammer, rods) and parts the plan crafts rather than buys (Cured Light Hide).
+- Shopping list: Save for alts keeps it in Characters, where another character sees what's still needed and can prepare the mail.
+
+**Plans that stay put**
+- A shopping list is bought once: buying for a step no longer makes that step longer, and an update never re-plans a list on its own. Only your options or Re-plan do.
+- The plan doesn't return to a recipe it has moved on from.
+- Centaur quartermaster recipes (Gelkis and Magram reputation, paid in Carved Centaur Totems) stay out of plans until your standing can buy them. Missing shows what they require.
+
+**Missing and Profit**
+- Missing: what one craft costs in materials and what you'd still buy, the recipe's price, Show vendor or trainer on the map, and Search recipe. A search finds recipes you know too.
+- Profit: sort, minimum profit and filters in one Filter menu.
+
+**Fixes**
+- Item Finder no longer flickers or hangs while item names load.
+- Switching professions quickly no longer loses the tabs or mixes up cooldowns.
+- The Fishing guide re-plans at most every 15 seconds while you fish.
+- Route planner: the back button and route picker no longer overlap.
+- /nw check lists any text that doesn't fit in the profession pages.
+
 ## 1.11.2
 - Reagents match the December 9 and 11 hotfixes: 217 recipes need fewer (Tailoring 101, Leatherworking 35, Blacksmithing 32, Alchemy 26, Enchanting 18, Engineering 5), read from the game's own hotfix data. Enriched Thorium Helm: 10 Heavy Thorium Bars; Flask of the Titans: 20 Gromsblood, 6 Stonescale Oil.
 - Recipe data updated to One For All 6.15.0: 317 more recipes have a known source (drops, vendors, quests, objects, items); 125 still have none (was 440).
