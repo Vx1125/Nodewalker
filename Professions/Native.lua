@@ -244,9 +244,14 @@ function build.leveling(key, rank)
           label = ("Train %s"):format(stp.rankUp.name), color = S.gold }
       end
       local r = stp.recipe
+      -- as the game's recipe list: [how many your bags can make] after the name;
+      -- a recipe you don't have yet is grey
+      local can = r and NW.CanCraft(key, r) or 0
+      local locked = r and (stp.needsRecipe or stp.fee)
       out[#out + 1] = { id = "s:" .. n .. ":" .. (r and r.name or "-"), step = stp,
         range = ("%d-%d"):format(stp.shownFrom or stp.from, stp.to),
-        label = r and r.name or "No recipe", color = r and difficulty(r, math.max(rank, stp.from)) or S.dim,
+        label = (r and r.name or "No recipe") .. (can > 0 and (" |cffffffff[%d]|r"):format(can) or ""),
+        color = (not r or locked) and S.dim or difficulty(r, math.max(rank, stp.from)),
         right = r and ("x%d"):format(stp.crafts or 0) or "" }
     end
   end
@@ -356,8 +361,8 @@ function build.profit(key)
   end)
   for _, x in ipairs(list) do
     local good = x.profit and x.profit > 0
-    out[#out + 1] = { id = "p:" .. x.r.name, profit = x, range = x.count > 0 and ("|cffffffff%d|r"):format(x.count) or "",
-      label = x.r.name, color = good and S.text or S.dim,
+    out[#out + 1] = { id = "p:" .. x.r.name, profit = x, range = "", narrow = true,
+      label = x.r.name .. (x.count > 0 and (" |cffffffff[%d]|r"):format(x.count) or ""), color = good and S.text or S.dim,
       right = x.profit and ((x.unknown and "~" or "") .. signed(x.profit)) or "|cff808080?|r" }
   end
   local empty
