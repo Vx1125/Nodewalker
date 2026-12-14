@@ -1273,8 +1273,29 @@ function NW.SkippedRecipes(key)
   table.sort(out)
   return out
 end
+-- Sellers that aren't a shop you can walk up to (wow-professions.com WoW Forever NPC pages and
+-- Materials/SourceData, 2026-12-14): Dala Fairmaw sells for Deadwood Tribal Beads at a Barkskin
+-- Burrow standing; Magnus Frostwake only appears with the Spectral Essence trinket (a Scholomance
+-- quest chain); Super-Seller 680 and Vendor-Tron 1000 are devices an engineer sets down.
+NW.GATED_VENDOR = { ["Dala Fairmaw"] = true, ["Magnus Frostwake"] = true, ["Super-Seller 680"] = true, ["Vendor-Tron 1000"] = true }
+local function gatedToken(tok)
+  if tok:sub(1, 1) ~= "V" then return false end
+  local name = tok:sub(3):match("^([^,]+)")
+  return name ~= nil and NW.GATED_VENDOR[name] == true
+end
+-- Every place the recipe comes from is one of those: not a recipe to plan on until you know it
+function NW.GatedVendorOnly(r)
+  local w = r and r.where
+  if not w or w == "" then return false end
+  local any = false
+  for tok in w:gmatch("[^;]+") do
+    if not gatedToken(tok) then return false end
+    any = true
+  end
+  return any
+end
 function NW.SlowRecipe(r)
-  if NW.CentaurRecipe(r) == false then return true end
+  if NW.CentaurRecipe(r) == false or NW.GatedVendorOnly(r) then return true end
   if not NW.db.settings.planFavor and r.where then
     for tok in r.where:gmatch("[^;]+") do if tok == "F" then return true end end
   end
@@ -1293,7 +1314,8 @@ function NW.OwnVendor(r)
   local fac = (UnitFactionGroup and UnitFactionGroup("player")) == "Alliance" and "A" or "H"
   for tok in w:gmatch("[^;]+") do
     if tok == "F" then return true end -- Merchant's Favor: your faction's vendor
-    if tok:sub(1, 1) == "V" and (tok:sub(2, 2) == "*" or tok:sub(2, 2) == fac) then return true end
+    if tok:sub(1, 1) == "V" and (tok:sub(2, 2) == "*" or tok:sub(2, 2) == fac)
+      and not (NW.GATED_VENDOR and NW.GATED_VENDOR[tok:sub(3):match("^([^,]+)") or ""]) then return true end
   end
   return false
 end
@@ -1362,6 +1384,8 @@ function NW.ClearKit(key) NW.RebuildKit(key) end
 NW.QUEST_GATED = {
   [4596] = "Wild Eyes", [247239] = "Wild Eyes", [247240] = "Wild Eyes", [247241] = "Wild Eyes",
   [247242] = "Wild Eyes", [241650] = "Wild Eyes",
+  -- quest rewards, not trainer recipes (warcraft.wiki.gg Forever leatherworking/tailoring pattern lists, 2026-12-14)
+  [279978] = "a quest", [279972] = "a quest", -- Camp Tent, Faction Banner
 }
 
 function NW.BuildPlan(key, from, to)
@@ -1750,7 +1774,8 @@ function NW.BuildPlan(key, from, to)
         end
       end
       if r and (onceOf[i] >= 1e9 or NW.NO_LEVEL[r.name]
-        or (not isKnown(key, r) and ((NW.FavorBlocked and NW.FavorBlocked(r)) or NW.CentaurRecipe(r) == false))) then r = nil end
+        or (not isKnown(key, r) and ((NW.FavorBlocked and NW.FavorBlocked(r)) or NW.CentaurRecipe(r) == false
+          or NW.GatedVendorOnly(r)))) then r = nil end
       if r then
         for sk = math.max(from, ks[1]), math.min(to, ks[2]) - 1 do
           -- (a trainer trip included: the locked plan already weighed it. The fresh pick bends
