@@ -10,8 +10,16 @@ local UI, S = NW.UI, NW.STYLE
 local N = {}
 NW.Native = N
 
-local VIEWS = { "recipes", "leveling", "missing", "profit", "cooldowns" }
-local LABELS = { leveling = "Leveling", missing = "Missing", profit = "Profit", cooldowns = "Cooldowns" }
+local VIEWS = { "recipes", "leveling", "missing", "profit", "finder", "journal", "combined", "cooldowns" }
+local LABELS = { leveling = "Leveling", missing = "Missing", profit = "Profit", cooldowns = "Cooldowns",
+  finder = "Fish", journal = "Journal", combined = "Fish + Cook" }
+-- Fishing's own tabs; the recipe tabs it has no use for
+local FISH_ONLY = { finder = true, journal = true, combined = true }
+local CRAFT_ONLY = { missing = true, profit = true }
+local function viewOK(key, v)
+  if key == "fishing" then return not CRAFT_ONLY[v] end
+  return not FISH_ONLY[v]
+end
 
 local frame      -- ProfessionsFrame
 local holder     -- the bottom tabs
@@ -112,38 +120,109 @@ end
 ------------------------------------------------------------------------
 local build = {}
 
--- Fishing: where to fish at each skill, and when to train
-local function fishingRows(rank)
-  local out = {}
+------------------------------------------------------------------------
+-- Fishing: the fishing guide's own lists and details (Professions/Fishing.lua),
+-- drawn in this window. Its builders run with their two drawing calls caught.
+------------------------------------------------------------------------
+local fishRefresh
+local function fishDrive(t)
   local F = NW.FISHING
-  if not F then return out, "Not loaded" end
-  local base = rank or 0
-  for bi, b in ipairs(F.BRACKETS) do
-    local r = F.RANKS[bi]
-    local done = base >= b[2]
-    local cur = base >= b[1] and base < b[2] or (bi == 1 and not rank)
-    out[#out + 1] = { header = r.name, id = "h:" .. r.name, right = ("%d-%d"):format(b[1], b[2]) }
-    if not folded(r.name) then
-      if bi > 1 then
-        out[#out + 1] = { id = "ft:" .. bi, ftrain = r, range = tostring(r.skill), label = ("Train %s"):format(r.name), color = S.gold }
-      end
-      for _, z in ipairs(F.sortZones(b.zones)) do
-        local row = { id = "fz:" .. bi .. ":" .. z, fzone = z, bi = bi, range = "", label = z,
-          color = (done or F.hostile(z)) and S.dim or S.text, right = b.best == z and "|cffffd100Best|r" or "" }
-        out[#out + 1] = row
-        if cur and not out.first and not F.hostile(z) and (not b.best or b.best == z) then out.first = row.id end
-      end
-      for _, z in ipairs(b.later or {}) do
-        out[#out + 1] = { id = "fz:" .. bi .. ":" .. z, fzone = z, bi = bi, later = b.laterAt, range = tostring(b.laterAt), label = z,
-          color = done and S.dim or S.text, right = "Lure" }
-      end
+  local out = {}
+  if not (F and F.W) then return out, "Not loaded" end
+  -- its own buttons (delete a session, pick a lure) redraw it: redraw here too
+  if not F.nativeHooked then
+    F.nativeHooked = true
+    local old = F.Redraw
+    F.Redraw = function(...)
+      old(...)
+      if fishRefresh then fishRefresh() end
     end
   end
-  return out
+  local cap
+  local oDraw, oDetail = F.drawRows, F.detail
+  F.drawRows = function() end
+  F.detail = function(head, icon, title, sub, rows, b1, b2)
+    cap = { head = head, icon = icon, title = title, sub = sub, rows = rows or {}, b1 = b1, b2 = b2 }
+  end
+  F.W.empty:SetText("")
+  local ok, err = pcall(function()
+    if t == "leveling" then
+      F.items = F.leveling()
+      local found
+      for _, it in ipairs(F.items) do if F.sel and it.selKey == F.sel then found = it end end
+      if not found then
+        local bi = F.bracketFor(F.skill() or 0)
+        F.sel = "zone" .. bi .. ":" .. (F.BRACKETS[bi].best or F.sortZones(F.BRACKETS[bi].zones)[1])
+        for _, it in ipairs(F.items) do if it.selKey == F.sel then found = it end end
+      end
+      if found and found.zone then F.zoneDetail(found.zone, found.bi, found.later)
+      elseif F.sel and F.sel:match("^rank(%d)") then F.rankDetail(F.RANKS[tonumber(F.sel:match("^rank(%d)"))])
+      else F.detail("Location", nil, "", "", {}) end
+    elseif t == "finder" then
+      F.items = F.finderItems()
+      local id = F.sel and tonumber(F.sel:match("^fish(%d+)"))
+      if not (id and F.FISH[id]) then
+        F.sel = F.items[1] and F.items[1].selKey
+        id = F.sel and tonumber(F.sel:match("^fish(%d+)"))
+      end
+      if #F.items == 0 then F.W.empty:SetText("No fish match.") end
+      if id and F.FISH[id] then F.fishDetail(id) else F.detail("Fish", nil, "", "", {}) end
+    elseif t == "journal" then
+      -- (a selection from another tab isn't one of the journal's)
+      if F.sel and not F.sel:match("^j") then F.sel = nil end
+      F.journal()
+    else
+      local rank, cook = NW.ProfSkill("fishing"), NW.ProfSkill("cooking")
+      local fishTo, cookTo = F.targets()
+      local plan = F.Build()
+      F.plan = plan
+      F.items = F.combinedItems(plan)
+      if #plan.phases == 0 then
+        F.W.empty:SetText(((rank or 0) >= fishTo and (cook or 0) >= cookTo) and "Both targets reached." or "Nothing to plan.")
+      end
+      local found
+      for _, it in ipairs(F.items) do if F.sel and it.selKey == F.sel then found = it end end
+      if not found then
+        for _, it in ipairs(F.items) do
+          if it.action and it.action == plan.next then F.sel = it.selKey; found = it break end
+        end
+      end
+      if found and found.action then
+        F.actionDetail(found.action, plan)
+      else
+        local rows = {}
+        F.planSummary(plan, rows)
+        F.detail("Plan", nil, "", "", rows)
+      end
+      out.sum = ("|cffffd100To pay:|r  %s%s\n|cffffd100Catch worth:|r  %s"):format(NW.Money(plan.pay), plan.unknownPrice and "  |cffff2020+?|r" or "",
+        plan.value > 0 and ("~" .. NW.Money(plan.value)) or "-")
+    end
+  end)
+  F.drawRows, F.detail = oDraw, oDetail
+  if not ok then return out, "Couldn't build this page.\n|cff808080" .. tostring(err) .. "|r" end
+  if t == "journal" then out.sum = F.W.jsum:GetText() end
+
+  for i, it in ipairs(F.items or {}) do
+    if it.colhead then
+      -- (column captions: the list here has none)
+    elseif it.head then
+      out[#out + 1] = { header = it.text, id = "fh:" .. tostring(it.foldKey or i), isFolded = it.folded and true or false,
+        onFold = function() F.cfg().folds[it.foldKey] = not it.folded; N.Refresh() end }
+    else
+      local icon = it.icon and ("|T%s:16:16:0:0:64:64:5:59:5:59|t"):format(tostring(it.icon)) or (it.mark or "")
+      out[#out + 1] = { id = it.selKey or ("fx:" .. i), range = icon,
+        label = ((it.child or it.sub) and "    " or "") .. (it.text or ""), color = it.dim and S.dim or S.text,
+        right = it.right or "", tip = it.tip, narrow = true,
+        onPick = function() F.sel = it.selKey; F.confirmDelete = nil; N.Refresh() end }
+    end
+  end
+  out.fdetail = cap
+  sel[view] = F.sel
+  local empty = F.W.empty:GetText()
+  return out, (#out == 0 and empty ~= "") and empty or nil
 end
 
 function build.leveling(key, rank)
-  if key == "fishing" then return fishingRows(rank) end
   local out = {}
   rank = rank or 1 -- not learned: the plan from the start
   local to = target(key, rank)
@@ -392,11 +471,11 @@ local function fillItems(items)
     r.id = id
     if it.text then
       -- a plain line (a fish, a trainer): its own text, icon and right side
-      r.tex:SetTexture(it.icon or (id and NW.ItemIcon(id)) or "Interface\Icons\INV_Misc_QuestionMark")
+      r.tex:SetTexture(it.icon or (id and NW.ItemIcon(id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
       r.text:SetText(it.text)
       r.price:SetText(it.right or "")
     else
-      r.tex:SetTexture(NW.ItemIcon(id) or "Interface\Icons\INV_Misc_QuestionMark")
+      r.tex:SetTexture(NW.ItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
       local name = NW.ItemName(id)
       if not name then wantItem(id) end
       local count = ("%d/%d"):format(have, need)
@@ -458,84 +537,197 @@ end
 local REAGENTS = (PROFESSIONS_COLUMN_HEADER_REAGENTS or "Reagents") .. ":"
 local detail = {}
 
-local function fishName(id)
-  local n = NW.ItemName(id)
-  if not n then wantItem(id) return "|cff808080" .. (RETRIEVING_ITEM_INFO or "Retrieving item information") .. "|r" end
-  return (n:gsub("^Raw ", ""))
+-- The guide's detail rows, in the materials area: lines, label/value pairs, items,
+-- icon rows, bars, the catch map, and its buttons at the bottom.
+local function hideGuide()
+  for _, g in ipairs(W.grows or {}) do g:Hide() end
+  local F = NW.FISHING
+  if F and F.W and F.W.map:GetParent() == W.rchild then F.W.map:Hide() end
 end
 
-local function fishingDetail(rank, row)
+local function getGuideRow(i)
+  W.grows = W.grows or {}
+  local g = W.grows[i]
+  if g then return g end
+  g = CreateFrame("Button", nil, W.rchild)
+  g.tex = g:CreateTexture(nil, "ARTWORK")
+  g.tex:SetSize(24, 24)
+  g.tex:SetPoint("LEFT")
+  g.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  g.val = fs(g, "GameFontHighlight", "RIGHT")
+  g.text = fs(g, "GameFontHighlight")
+  g.bar = g:CreateTexture(nil, "ARTWORK")
+  g.bar:SetColorTexture(0.478, 0.627, 0.757, 1)
+  g.bar:SetHeight(4)
+  g.bar:SetPoint("LEFT")
+  g:SetScript("OnEnter", function(self)
+    if self.tip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      self.tip(GameTooltip)
+      GameTooltip:Show()
+    elseif self.id and GameTooltip.SetItemByID then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetItemByID(self.id)
+      GameTooltip:Show()
+    end
+  end)
+  g:SetScript("OnLeave", GameTooltip_Hide)
+  g:SetScript("OnClick", function(self)
+    if self.id and IsModifiedClick and IsModifiedClick() then
+      local link = select(2, NW.ItemInfo(self.id))
+      if link and HandleModifiedItemClick and HandleModifiedItemClick(link) then return end
+    end
+    if self.click then self.click() end
+  end)
+  W.grows[i] = g
+  return g
+end
+
+local function iconText(e)
+  local id, n = e[1], e[2]
+  local tex = id and NW.ItemIcon(id)
+  if not tex then return "" end
+  return ("|T%s:18:18:0:0:64:64:5:59:5:59|t%s"):format(tostring(tex), (type(n) == "number" and n > 1) and ("|cffffffffx%d|r"):format(n) or "")
+end
+
+local function guideDetail(d, sum)
   local F = NW.FISHING
-  W.alt:Show()
-  W.alt:SetText("Journal")
-  W.alt.go = function() if NW.OpenFishJournal then NW.OpenFishJournal() end end
-  if row.ftrain then
-    local r = row.ftrain
-    setHead(r.item and NW.ItemIcon(r.item) or "Interface\Icons\INV_Misc_Book_09", ("Train %s"):format(r.name), S.gold,
-      r.who and (r.how .. "\n" .. r.who .. ", " .. r.where) or r.how)
-    local items = {}
-    if r.quest then
-      W.reagentsLabel:SetText("Quest fish:")
-      for _, q in ipairs(r.quest) do items[#items + 1] = { text = q[1] .. "  |cff808080" .. q[2] .. "|r", icon = "Interface\Icons\Trade_Fishing" } end
-    elseif not r.who then
-      W.reagentsLabel:SetText("Trainers:")
-      local list = F.TRAINERS[F.faction()] or {}
-      for k = 1, #list do items[#items + 1] = { text = list[k], icon = "Interface\Icons\INV_Misc_Book_09" } end
-      for _, t in ipairs(F.TRAINERS.both or {}) do items[#items + 1] = { text = t, icon = "Interface\Icons\INV_Misc_Book_09" } end
-    end
-    fillItems(items)
-    W.search:Hide()
-    local l = {}
-    if r.skill then l[#l + 1] = ("|cffffd100Skill:|r  %d"):format(r.skill) end
-    if r.level then l[#l + 1] = ("|cffffd100Level:|r  %d"):format(r.level) end
-    if r.item then
-      local p = NW.Price(r.item) or r.price
-      if p then l[#l + 1] = ("|cffffd100Cost:|r  %s"):format(NW.Money(p)) end
-    end
-    W.stats:SetText(table.concat(l, "\n"))
-    if r.note then W.note:SetText("|cff808080" .. r.note .. "|r") end
-    if r.map then
-      W.map:SetText("Show on map")
-      W.map:Show()
-      W.map.go = function() if OpenWorldMap then pcall(OpenWorldMap, r.map) end end
-    end
-    return
-  end
-  local zone, b = row.fzone, F.BRACKETS[row.bi]
-  setHead("Interface\Icons\Trade_Fishing", zone, F.hostile(zone) and S.dim or S.text,
-    ("Fishing %d - %d%s"):format(b[1], b[2], row.later and ("  ·  from %d with a lure"):format(row.later) or ""))
-  if F.hostile(zone) then W.note:SetText("|cffff2020The other faction's city|r") end
-  -- what you may catch: this zone's fish, then others at this skill
-  local here, range = F.fishIn(zone, row.bi)
-  local items = {}
-  for _, id in ipairs(here) do
-    local p = NW.Price(id)
-    items[#items + 1] = { id, text = fishName(id), right = p and NW.Money(p) or "" }
-  end
-  for _, id in ipairs(range) do
-    local p = NW.Price(id)
-    items[#items + 1] = { id, text = fishName(id) .. "  |cff808080at this skill|r", right = p and NW.Money(p) or "" }
-  end
-  W.reagentsLabel:SetText("Fish:")
-  fillItems(items)
+  local title = (d.title or "") ~= "" and d.title or (d.head or "")
+  setHead(d.icon or "Interface\\Icons\\Trade_Fishing", title, S.text, d.sub)
+  fillItems({})
   W.search:Hide()
-  local l = {}
-  if b.lure then l[#l + 1] = ("|cffffd100Lure:|r  %s"):format(fishName(b.lure)) end
-  local base, _, bonus = F.skill()
-  if base then
-    l[#l + 1] = ("|cffffd100Skill:|r  %d%s"):format(base, (bonus or 0) > 0 and ("  |cff20ff20+%d|r"):format(bonus) or "")
+  W.reagentsLabel:SetText((d.head or "") ~= "" and (d.title or "") ~= "" and (d.head .. ":") or "")
+  W.reagentsLabel:Show()
+  local width = math.max(200, W.rchild:GetWidth() or 0)
+  local y, n = 0, 0
+  local buttons = {}
+  if d.b1 then buttons[#buttons + 1] = d.b1 end
+  if d.b2 then buttons[#buttons + 1] = d.b2 end
+  local mapShown = false
+  for _, row in ipairs(d.rows) do
+    if row == "gap" then
+      y = y + 6
+    elseif row.button then
+      buttons[#buttons + 1] = row.button
+      if row.button2 then buttons[#buttons + 1] = row.button2 end
+    elseif row.map then
+      local m = F.W.map
+      m:SetParent(W.rchild)
+      m:ClearAllPoints()
+      m:SetPoint("TOPLEFT", W.rchild, "TOPLEFT", 0, -y - 2)
+      m:Show()
+      pcall(F.drawMap, row.map, row.spots or {}, row.w, row.h)
+      F.W.mapCap:SetText(row.cap or "")
+      F.W.mapHit.fn = row.tip
+      F.W.mapHit:SetShown(row.tip ~= nil)
+      mapShown = true
+      y = y + (row.h or 160) + 10
+    else
+      n = n + 1
+      local g = getGuideRow(n)
+      g.tip, g.click, g.id = row.tip, row.click, nil
+      g.tex:Hide()
+      g.bar:Hide()
+      g.val:SetText("")
+      g.text:ClearAllPoints()
+      g.val:ClearAllPoints()
+      g.val:SetPoint("RIGHT", -4, 0)
+      g.text:SetPoint("LEFT", 0, 0)
+      g.text:SetPoint("RIGHT", g.val, "LEFT", -6, 0)
+      g.text:SetWordWrap(false)
+      g.text:SetFontObject("GameFontHighlight")
+      g.text:SetTextColor(S.text[1], S.text[2], S.text[3])
+      if g.btn then g.btn:Hide() end
+      local h = 18
+      if row.bar then
+        g.text:SetText("")
+        g.bar:SetWidth(math.max(1, (width - 8) * math.max(0, math.min(1, row.bar))))
+        g.bar:Show()
+        h = 8
+      elseif row.head then
+        g.text:SetFontObject("GameFontNormal")
+        g.text:SetText(row.head)
+        h = 20
+      elseif row.stats then
+        local parts = {}
+        for _, c in ipairs(row.stats) do parts[#parts + 1] = ("|cffffd100%s|r  %s"):format(c[1], c[2]) end
+        g.text:SetText(table.concat(parts, "     "))
+        h = 22
+      elseif row.icons then
+        local parts = {}
+        for _, e in ipairs(row.icons) do parts[#parts + 1] = iconText(e) end
+        g.text:SetWordWrap(true)
+        g.text:SetText(((row.label or "") ~= "" and ("|cffffd100" .. row.label .. "|r  ") or "") .. table.concat(parts, " "))
+        h = math.max(24, (g.text:GetStringHeight() or 0) + 6)
+      elseif row.item then
+        local id = row.item[1]
+        g.id = id
+        g.tex:SetTexture(id and NW.ItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
+        g.tex:Show()
+        g.text:ClearAllPoints()
+        g.text:SetPoint("LEFT", g.tex, "RIGHT", 8, 0)
+        g.text:SetPoint("RIGHT", g.val, "LEFT", -6, 0)
+        local c = row.color or S.text
+        g.text:SetTextColor(c[1], c[2], c[3])
+        g.text:SetText(row.text or "")
+        local info = row.info or ""
+        if row.item2 then
+          local tex2 = row.item2[1] and NW.ItemIcon(row.item2[1])
+          info = (tex2 and ("|T%s:18:18:0:0:64:64:5:59:5:59|t "):format(tostring(tex2)) or "") .. info
+        end
+        g.val:SetText(info)
+        if row.btn then
+          if not g.btn then
+            g.btn = UI.TryTemplate("Button", nil, g, "UIPanelButtonTemplate") or UI.Button(g, "", 76, nil, 20)
+            g.btn:SetSize(76, 20)
+            g.btn:SetPoint("RIGHT", -2, 0)
+          end
+          g.btn:SetText(row.btn[1])
+          g.btn:SetScript("OnClick", row.btn[2])
+          g.btn:SetEnabled(row.btn[2] ~= nil)
+          g.btn:Show()
+          g.val:ClearAllPoints()
+          g.val:SetPoint("RIGHT", g.btn, "LEFT", -6, 0)
+        end
+        h = 28
+      elseif row[2] ~= nil then
+        g.text:SetFontObject("GameFontNormal")
+        g.text:SetText(tostring(row[1]))
+        g.val:SetText(tostring(row[2]))
+      else
+        local c = row.color or S.text
+        g.text:SetTextColor(c[1], c[2], c[3])
+        g.text:SetWordWrap(true)
+        g.text:SetText(tostring(row[1] or ""))
+        h = math.max(18, (g.text:GetStringHeight() or 0) + 4)
+      end
+      g:ClearAllPoints()
+      g:SetPoint("TOPLEFT", 0, -y)
+      g:SetPoint("RIGHT")
+      g:SetHeight(h)
+      g:EnableMouse(g.tip ~= nil or g.click ~= nil or g.id ~= nil)
+      g:Show()
+      y = y + h
+    end
   end
-  W.stats:SetText(table.concat(l, "\n"))
-  local show = F.showZone(zone)
-  if show then
-    W.map:SetText("Show on map")
-    W.map:Show()
-    W.map.go = show
+  for i = n + 1, #(W.grows or {}) do W.grows[i]:Hide() end
+  if not mapShown and F.W.map:GetParent() == W.rchild then F.W.map:Hide() end
+  W.rchild:SetHeight(math.max(1, y))
+  W.stats:SetText(sum or "")
+  -- its buttons, where Create sits
+  local slots = { W.map, W.alt, W.alt2 }
+  for i, b in ipairs(slots) do
+    local spec = buttons[i]
+    b:SetShown(spec ~= nil)
+    if spec then
+      b:SetText(spec[1])
+      b:SetEnabled(spec[2] ~= nil)
+      b.go = spec[2]
+    end
   end
 end
 
 function detail.leveling(key, rank, row)
-  if row.fzone or row.ftrain then return fishingDetail(rank, row) end
   W.reagentsLabel:SetText(REAGENTS)
   if row.shop then
     setHead("Interface\\Icons\\INV_Misc_Bag_08", "Shopping list", S.gold, ("Whole plan to %d"):format(rows.to or 300))
@@ -681,6 +873,7 @@ local function getHeader(i)
   local h = headers[i]
   if not h then
     h = UI.ListHeader(W.child, "", function(self)
+      if self.onFold then self.onFold() return end
       local k = view .. ":" .. self.foldKey
       collapsed[k] = not collapsed[k] or nil
       N.Refresh()
@@ -712,11 +905,18 @@ local function getLine(i)
         local link = select(2, NW.ItemInfo(self.item))
         if link and HandleModifiedItemClick and HandleModifiedItemClick(link) then return end
       end
-      sel[view] = self.id
       if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
+      if self.onPick then self.onPick() return end
+      sel[view] = self.id
       N.Render()
     end)
     b:SetScript("OnEnter", function(self)
+      if self.tip then
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        self.tip(GameTooltip)
+        GameTooltip:Show()
+        return
+      end
       if not (self.label.IsTruncated and self.label:IsTruncated()) then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       GameTooltip:SetText(self.label:GetText() or "", 1, 1, 1)
@@ -762,10 +962,10 @@ function N.Render()
     if row.header then
       nh = nh + 1
       local h = getHeader(nh)
-      h.foldKey = row.header
+      h.foldKey, h.onFold = row.header, row.onFold
       h:SetText(row.header)
       h.right:SetText(row.right or "")
-      h:SetCollapsed(folded(row.header) and true or false)
+      if row.isFolded ~= nil then h:SetCollapsed(row.isFolded) else h:SetCollapsed(folded(row.header) and true or false) end
       h:ClearAllPoints()
       h:SetPoint("TOPLEFT", 0, -y)
       h:SetWidth(width)
@@ -774,7 +974,8 @@ function N.Render()
     else
       nl = nl + 1
       local b = getLine(nl)
-      b.id = row.id
+      b.id, b.onPick, b.tip = row.id, row.onPick, row.tip
+      b.range:SetWidth(row.narrow and 20 or 50)
       b.item = (row.step and row.step.recipe and not row.train and row.step.recipe.item)
         or (row.recipe and row.recipe.item) or (row.profit and row.profit.r.item) or nil
       b.range:SetText(row.range or "")
@@ -800,6 +1001,16 @@ function N.Render()
 
   W.empty:SetText(emptyText or "")
   W.empty:SetShown(#rows == 0)
+  W.alt2:Hide()
+  if rows.fdetail then
+    -- the fishing guide: its own detail, selection or not
+    setDetailShown(true)
+    W.note:SetText("")
+    W.create:Hide()
+    guideDetail(rows.fdetail, rows.sum)
+    return
+  end
+  hideGuide()
   if selIndex then
     setDetailShown(true)
     W.note:SetText("")
@@ -837,7 +1048,10 @@ function N.Refresh()
   end
   if W.picker then W.picker:Refresh() end
 
-  local ck = (key == "fishing" and view == "leveling") and "fishing" or view
+  if not viewOK(key, view) then view = "leveling" end
+  if holder.layout then holder.layout(key) end
+  local guide = key == "fishing" and view ~= "cooldowns"
+  local ck = guide and ("f:" .. view) or view
   for v, list in pairs(controls) do
     if v ~= ck then for _, c in ipairs(list) do c:Hide() end end
   end
@@ -845,14 +1059,22 @@ function N.Refresh()
     c:Show()
     if c.Refresh then c:Refresh() end
   end
-  if searchBox then searchBox:SetShown(view == "missing" or view == "profit") end
+  if searchBox then searchBox:SetShown(view == "missing" or view == "profit" or (guide and (view == "finder" or view == "journal"))) end
 
-  if key == "fishing" and (view == "missing" or view == "profit") then
-    rows, emptyText = {}, "Fishing has no recipes."
+  if guide then
+    rows, emptyText = fishDrive(view)
   else
     rows, emptyText = build[view](key, rank)
   end
   N.Render()
+end
+
+-- the fishing guide's own buttons redraw it: redraw here too (never from inside a redraw)
+local fishQueued
+fishRefresh = function()
+  if fishQueued or not (page and page:IsShown()) or pageKey() ~= "fishing" then return end
+  fishQueued = true
+  C_Timer.After(0, function() fishQueued = false; N.Refresh() end)
 end
 
 ------------------------------------------------------------------------
@@ -960,14 +1182,58 @@ local function buildControls(list)
   end)
   planOpts:SetPoint("TOPRIGHT", -12, -12)
   controls.leveling = { levelTo, planOpts }
-  -- Fishing's guide: a title where the plan's controls go
-  local fishTitle = CreateFrame("Frame", nil, list)
-  fishTitle:SetPoint("TOPLEFT", 13, -10)
-  fishTitle:SetSize(260, 24)
-  local ft = fs(fishTitle, "GameFontNormal")
-  ft:SetPoint("LEFT", 4, 0)
-  ft:SetText("Where to fish")
-  controls.fishing = { fishTitle }
+  -- Fishing's guide: each tab's choices in one menu
+  local function fcfg() return NW.FISHING.cfg() end
+  local function fishTitle(text)
+    local f = CreateFrame("Frame", nil, list)
+    f:SetPoint("TOPLEFT", 13, -10)
+    f:SetSize(170, 24)
+    local t = fs(f, "GameFontNormal")
+    t:SetPoint("LEFT", 4, 0)
+    t:SetText(text)
+    return f
+  end
+  local function radios(root, title, opts, get, set)
+    root:CreateTitle(title)
+    for _, o in ipairs(opts) do
+      root:CreateRadio(o[2], function() return get() == o[1] end, function() set(o[1]); N.Refresh() end)
+    end
+  end
+  local fishTools = menuButton(list, 100, true, function() return "Tools" end, function(root)
+    root:CreateCheckbox("Fishing HUD", function() return st().fishHud end, function() if NW.ToggleFishHUD then NW.ToggleFishHUD() end end)
+  end)
+  fishTools:SetPoint("TOPRIGHT", -12, -12)
+  controls["f:leveling"] = { fishTitle("Where to fish"), fishTools }
+  local finderFilter = menuButton(list, 90, true, function() return FILTER or "Filter" end, function(root)
+    root:CreateCheckbox("Catchable now", function() return fcfg().fNow end, function() fcfg().fNow = not fcfg().fNow or nil; N.Refresh() end)
+    root:CreateCheckbox("Used in Cooking", function() return fcfg().fCook end, function() fcfg().fCook = not fcfg().fCook or nil; N.Refresh() end)
+    root:CreateCheckbox("In my Fishing + Cooking plan", function() return fcfg().fPlan end, function() fcfg().fPlan = not fcfg().fPlan or nil; N.Refresh() end)
+  end)
+  finderFilter:SetPoint("TOPRIGHT", -12, -12)
+  controls["f:finder"] = { finderFilter }
+  local journalFilter = menuButton(list, 90, true, function() return FILTER or "Filter" end, function(root)
+    radios(root, "Show", { { "fish", "Collection" }, { "zones", "Zones" }, { "sessions", "Sessions" } },
+      function() return fcfg().jView or "fish" end, function(v) fcfg().jView = v; NW.FISHING.sel = nil end)
+    radios(root, "Characters", { { "char", "This character" }, { "all", "All characters" } },
+      function() return fcfg().jScope or "char" end, function(v) fcfg().jScope = v end)
+    radios(root, "Sort by", { { "n", "Most caught" }, { "name", "Name" }, { "first", "First caught" }, { "last", "Latest" },
+      { "value", "Value" }, { "cook", "Cooking uses" } }, function() return fcfg().jSort or "n" end, function(v) fcfg().jSort = v end)
+  end)
+  journalFilter:SetPoint("TOPRIGHT", -12, -12)
+  controls["f:journal"] = { journalFilter }
+  local caps = { { 75, "75" }, { 150, "150" }, { 225, "225" }, { 300, "300" } }
+  local comboOpts = menuButton(list, 100, true, function() return "Options" end, function(root)
+    radios(root, "Fishing to", caps, function() return fcfg().fishTo or 300 end, function(v) fcfg().fishTo = v end)
+    radios(root, "Cooking to", caps, function() return fcfg().cookTo or 300 end, function(v) fcfg().cookTo = v end)
+    radios(root, "Fish", { { false, "Catch them" }, { true, "Catch or buy" } },
+      function() return fcfg().buyFish or false end, function(v) fcfg().buyFish = v or nil end)
+    root:CreateDivider()
+    root:CreateCheckbox("Non-fish recipes", function() return fcfg().nonFish end, function() fcfg().nonFish = not fcfg().nonFish or nil; N.Refresh() end)
+    root:CreateCheckbox("Recipes to buy", function() return not fcfg().noRecipes end, function() fcfg().noRecipes = not fcfg().noRecipes or nil; N.Refresh() end)
+    root:CreateCheckbox("Vendor supplies", function() return not fcfg().noVendor end, function() fcfg().noVendor = not fcfg().noVendor or nil; N.Refresh() end)
+  end)
+  comboOpts:SetPoint("TOPRIGHT", -12, -12)
+  controls["f:combined"] = { fishTitle("Fishing + Cooking plan"), comboOpts }
 
   -- Missing and Profit: the recipe list's search box and Filter button
   local missingFilter = menuButton(list, 90, true, function() return FILTER or "Filter" end, function(root)
@@ -1002,9 +1268,12 @@ local function buildControls(list)
   -- typing: one rebuild a moment after the last key
   local typing
   searchBox:HookScript("OnTextChanged", function(self)
-    local t = strtrim(self:GetText() or ""):lower()
+    local raw = strtrim(self:GetText() or "")
+    local t = raw:lower()
     if t == search then return end
     search = t
+    local F = NW.FISHING
+    if F then F.search, F.jq = raw, t end
     if typing then return end
     typing = true
     C_Timer.After(0.25, function() typing = false; N.Refresh() end)
@@ -1210,6 +1479,9 @@ local function buildPage()
   W.alt = bottomButton("Journal", 110)
   W.alt:SetPoint("RIGHT", W.create, "LEFT", -8, 0)
   W.alt:Hide()
+  W.alt2 = bottomButton("", 110)
+  W.alt2:SetPoint("RIGHT", W.alt, "LEFT", -8, 0)
+  W.alt2:Hide()
   W.map = bottomButton("Show vendor", 130)
   W.map:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -9, 7)
   W.map:Hide()
@@ -1238,14 +1510,16 @@ local function sync()
     return
   end
   if wantView then view, wantView = wantView, nil end
-  if key == "fishing" and (view == "missing" or view == "profit") then view = "leveling" end
-  if holder.layout then holder.layout(key) end
+  if openKey ~= key then openKey = key; browse = nil end
+  -- (the tabs are the shown profession's: the open one, or one being browsed)
+  local pk = pageKey() or key
+  if not viewOK(pk, view) then view = "leveling" end
+  if holder.layout then holder.layout(pk) end
   holder:Show()
   if view ~= "recipes" then
     if frame.CraftingPage:IsShown() then frame.CraftingPage:Hide() end
     -- rebuild only for another profession or tab (the same one redraws on its own changes)
-    local now = key .. ":" .. view
-    if openKey ~= key then openKey = key; browse = nil end
+    local now = pk .. ":" .. view
     if not page:IsShown() then page:Show() elseif syncedFor ~= now then N.Refresh() end
     syncedFor = now
   else
@@ -1311,11 +1585,14 @@ local function buildTabs()
     local fishing = key == "fishing"
     if laidFor == fishing then return end
     laidFor = fishing
+    if PanelTemplates_SetTab and holder.numTabs then
+      for i, v in ipairs(VIEWS) do if v == view then PanelTemplates_SetTab(holder, i) end end
+    end
     local last
     for _, v in ipairs(VIEWS) do
       local t = tabsByView[v]
       if t then
-        local on = not (fishing and (v == "missing" or v == "profit"))
+        local on = viewOK(key, v)
         t:SetShown(on)
         if on then
           t:ClearAllPoints()

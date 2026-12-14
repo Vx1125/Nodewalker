@@ -1129,7 +1129,10 @@ end
 F.lineTip = lineTip
 -- rows: { label, value } (value nil: a full-width line), "gap", { head = text }, { bar = 0..1 },
 -- { icons = { {id, qty|false, state, ctx}, ... }, label = text } ; any line may have tip = function(tooltip)
+F.W = W -- (the game-window pages draw the same lists and details: Professions/Native.lua)
 function F.detail(head, icon, title, sub, rows, b1, b2)
+  -- the map may have been lent to the game-window page
+  if W.map:GetParent() ~= W.right then W.map:SetParent(W.right) end
   W.rHead.text:SetText(head or "")
   -- no heading (head ""): the title leads
   local headed = (head or "") ~= ""
