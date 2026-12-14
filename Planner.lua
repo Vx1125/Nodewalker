@@ -827,6 +827,15 @@ picker:SetScript("OnClick", function()
 end)
 picker:HookScript("OnHide", function() pickMenu:Hide() end)
 UI.Tip(picker, "Routes", "Where you are, or any zone with a saved route.")
+-- beside the back button while that shows (both sit on the map's top left)
+local function placePicker()
+  picker:ClearAllPoints()
+  if btnBack:IsShown() then picker:SetPoint("TOPLEFT", btnBack, "TOPRIGHT", 4, 0)
+  else picker:SetPoint("TOPLEFT", mapFrame, "TOPLEFT", 6, -6) end
+end
+btnBack:HookScript("OnShow", placePicker)
+btnBack:HookScript("OnHide", placePicker)
+placePicker()
 NW.Routes.picker = picker
 function NW.Routes.pickerText()
   local v = NW.routeView

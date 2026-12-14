@@ -214,7 +214,8 @@ local function flatButton(parent, text, w, onClick, h, style)
   local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
   b:SetSize(w, h or 26)
   local craft = style == "craft"
-  local base = craft and { 0.42, 0.07, 0.05, 1 } or S.cell
+  -- (solid: a see-through button shows whatever sits behind it)
+  local base = craft and { 0.42, 0.07, 0.05, 1 } or { S.cell[1], S.cell[2], S.cell[3], 1 }
   local over = craft and { 0.58, 0.11, 0.07, 1 } or S.hover
   UI.Flat(b, base, S.edge)
   local fs = UI.Text(b, 12, S.gold, "CENTER")
