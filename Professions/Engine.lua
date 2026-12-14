@@ -1273,8 +1273,29 @@ function NW.SkippedRecipes(key)
   table.sort(out)
   return out
 end
+-- Sellers that aren't a shop you can walk up to (wow-professions.com WoW Forever NPC pages and
+-- Materials/SourceData, 2026-12-14): Dala Fairmaw sells for Deadwood Tribal Beads at a Barkskin
+-- Burrow standing; Magnus Frostwake only appears with the Spectral Essence trinket (a Scholomance
+-- quest chain); Super-Seller 680 and Vendor-Tron 1000 are devices an engineer sets down.
+NW.GATED_VENDOR = { ["Dala Fairmaw"] = true, ["Magnus Frostwake"] = true, ["Super-Seller 680"] = true, ["Vendor-Tron 1000"] = true }
+local function gatedToken(tok)
+  if tok:sub(1, 1) ~= "V" then return false end
+  local name = tok:sub(3):match("^([^,]+)")
+  return name ~= nil and NW.GATED_VENDOR[name] == true
+end
+-- Every place the recipe comes from is one of those: not a recipe to plan on until you know it
+function NW.GatedVendorOnly(r)
+  local w = r and r.where
+  if not w or w == "" then return false end
+  local any = false
+  for tok in w:gmatch("[^;]+") do
+    if not gatedToken(tok) then return false end
+    any = true
+  end
+  return any
+end
 function NW.SlowRecipe(r)
-  if NW.CentaurRecipe(r) == false then return true end
+  if NW.CentaurRecipe(r) == false or NW.GatedVendorOnly(r) then return true end
   if not NW.db.settings.planFavor and r.where then
     for tok in r.where:gmatch("[^;]+") do if tok == "F" then return true end end
   end
@@ -1293,7 +1314,8 @@ function NW.OwnVendor(r)
   local fac = (UnitFactionGroup and UnitFactionGroup("player")) == "Alliance" and "A" or "H"
   for tok in w:gmatch("[^;]+") do
     if tok == "F" then return true end -- Merchant's Favor: your faction's vendor
-    if tok:sub(1, 1) == "V" and (tok:sub(2, 2) == "*" or tok:sub(2, 2) == fac) then return true end
+    if tok:sub(1, 1) == "V" and (tok:sub(2, 2) == "*" or tok:sub(2, 2) == fac)
+      and not (NW.GATED_VENDOR and NW.GATED_VENDOR[tok:sub(3):match("^([^,]+)") or ""]) then return true end
   end
   return false
 end
@@ -1362,6 +1384,8 @@ function NW.ClearKit(key) NW.RebuildKit(key) end
 NW.QUEST_GATED = {
   [4596] = "Wild Eyes", [247239] = "Wild Eyes", [247240] = "Wild Eyes", [247241] = "Wild Eyes",
   [247242] = "Wild Eyes", [241650] = "Wild Eyes",
+  -- quest rewards, not trainer recipes (warcraft.wiki.gg Forever leatherworking/tailoring pattern lists, 2026-12-14)
+  [279978] = "a quest", [279972] = "a quest", -- Camp Tent, Faction Banner
 }
 
 function NW.BuildPlan(key, from, to)
@@ -1750,7 +1774,8 @@ function NW.BuildPlan(key, from, to)
         end
       end
       if r and (onceOf[i] >= 1e9 or NW.NO_LEVEL[r.name]
-        or (not isKnown(key, r) and ((NW.FavorBlocked and NW.FavorBlocked(r)) or NW.CentaurRecipe(r) == false))) then r = nil end
+        or (not isKnown(key, r) and ((NW.FavorBlocked and NW.FavorBlocked(r)) or NW.CentaurRecipe(r) == false
+          or NW.GatedVendorOnly(r)))) then r = nil end
       if r then
         for sk = math.max(from, ks[1]), math.min(to, ks[2]) - 1 do
           -- (a trainer trip included: the locked plan already weighed it. The fresh pick bends
@@ -2109,29 +2134,71 @@ NW.PROF_TIPS = {
 -- its own window for that), and every batch takes a click of yours.
 ------------------------------------------------------------------------
 local function bagCount(id)
+  -- what the game itself counts for a craft: it takes reagents from the bank too, not only
+  -- your bags (Blizzard_ProfessionsRecipeSchematicForm uses this same call)
+  if ItemUtil and ItemUtil.GetCraftingReagentCount then
+    local ok, n = pcall(ItemUtil.GetCraftingReagentCount, id)
+    if ok and type(n) == "number" then return n end
+  end
   if C_Item and C_Item.GetItemCount then return C_Item.GetItemCount(id) or 0 end
   if GetItemCount then return GetItemCount(id) or 0 end
   return 0
 end
 
 -- The game's ID for a recipe you know, from the last look at the profession
+local liveMiss = {} -- [name] = when the open profession was last asked and didn't have it
 local function knownRecipe(key, r)
   local scan = NW.charDB and NW.charDB.recipeScan[key]
   local e = scan and scan[r.name]
   if e and e.learned and e.id then return e end
+  -- The last scan doesn't have it as learned (a recipe learned a moment ago, a scan cut short):
+  -- ask the open profession itself, so Create never sits at 0 for a recipe you know.
+  local T = C_TradeSkillUI
+  if not (T and T.GetAllRecipeIDs and T.GetRecipeInfo and NW.OpenTradeKey and NW.OpenTradeKey() == key) then return nil end
+  local now = GetTime()
+  if liveMiss[r.name] and now - liveMiss[r.name] < 3 then return nil end
+  local ok, ids = pcall(T.GetAllRecipeIDs)
+  for _, id in ipairs(ok and ids or {}) do
+    local ok2, info = pcall(T.GetRecipeInfo, id)
+    if ok2 and info and info.name == r.name and info.learned then
+      local found = { id = id, icon = info.icon, learned = true, diff = info.relativeDifficulty }
+      if scan then scan[r.name] = found end
+      return found
+    end
+  end
+  liveMiss[r.name] = now
 end
 
 -- How many you could make right now from your bags; nil if you can't craft
 -- it from here (not known, or the profession was never opened)
 function NW.CanCraft(key, r)
   if not (r and r.reagents and NW.ProfSkill(key)) then return nil end
-  if not knownRecipe(key, r) then return nil end
+  local e = knownRecipe(key, r)
+  if not e then return nil end
+  -- the open profession's own answer first: it is what the game's Create goes by
+  local T = C_TradeSkillUI
+  if T and T.GetRecipeInfo and NW.OpenTradeKey and NW.OpenTradeKey() == key then
+    local ok, info = pcall(T.GetRecipeInfo, e.id)
+    if ok and info and type(info.numAvailable) == "number" then return info.numAvailable end
+  end
   local n
   for _, re in ipairs(r.reagents) do
     local can = math.floor(bagCount(re[1]) / re[2])
     n = n and math.min(n, can) or can
   end
   return n or 0
+end
+
+-- Why one craft can't start: the first reagent your bags are short of, how many your bags hold,
+-- how many one craft takes, and how many more sit in the bank (the game crafts from bags only)
+function NW.CraftShort(r)
+  for _, re in ipairs(r.reagents or {}) do
+    local have = bagCount(re[1])
+    if have < re[2] then
+      local all = NW.ItemCount and NW.ItemCount(re[1]) or have
+      return re[1], have, re[2], math.max(0, all - have)
+    end
+  end
 end
 
 -- What your bags are short of for one craft: itemID, how many more
