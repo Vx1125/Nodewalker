@@ -676,6 +676,25 @@ local function setCooldown(text)
   W.cd:SetShown(text ~= nil)
   W.note:ClearAllPoints()
   W.note:SetPoint("TOPLEFT", text and W.cd or W.sub, "BOTTOMLEFT", 0, -4)
+  W.note:SetPoint("RIGHT", W.det, "RIGHT", -24, 0)
+end
+
+-- The reagents' block starts 24 under the icon, or under the title, sub line, cooldown and note
+-- when they reach lower (a two-line title, a trainer's name and place, a long note)
+local function placeBlock()
+  local ih = W.icon:GetHeight() or 53
+  local function h(t) return (t:IsShown() and (t:GetText() or "") ~= "") and (t:GetStringHeight() or 0) or 0 end
+  -- (down from the icon's top: the title's middle is 17 over the icon's)
+  local nh = h(W.name)
+  local y = ih / 2 - 17 + nh / 2
+  local sh = h(W.sub)
+  y = y + 3 + sh
+  if W.cd:IsShown() then y = y + 4 + h(W.cd) end
+  local note = h(W.note)
+  if note > 0 then y = y + 4 + note end
+  local below = math.max(24, math.ceil(y - ih + 10))
+  W.reagentsLabel:ClearAllPoints()
+  W.reagentsLabel:SetPoint("TOPLEFT", W.icon, "BOTTOMLEFT", 0, -below)
 end
 
 -- The title as the recipe page's: the item it makes in that item's quality colour,
@@ -1183,10 +1202,11 @@ end
 
 function detail.leveling(key, rank, row)
   W.reagentsLabel:SetText(REAGENTS)
-  showAltCheck(key, rank)
   N.curRecipe = (row.step and not row.prep and not row.train and row.step.recipe) or nil
   N.curPrep = row.prep and row or nil
   if row.shop then
+    -- (Save for alts is the shopping list's: only on its entry)
+    showAltCheck(key, rank)
     setHead("Interface\\Icons\\INV_Misc_Bag_08", "Shopping list", S.gold, ("Whole plan to %d"):format(rows.to or 300))
     local list, total = NW.ShoppingList(key, rows.plan)
     local items = {}
@@ -1506,17 +1526,23 @@ local function getLine(i)
       sel[view] = self.id
       N.Render()
     end)
+    -- a name cut short shows whole in the tooltip, as the recipe list's (RecipeList.lua:390-395);
+    -- a row with its own tooltip gets the name on top and its own lines under it
     b:SetScript("OnEnter", function(self)
       self:setHover(true)
-      if self.tip then
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        self.tip(GameTooltip)
-        GameTooltip:Show()
-        return
-      end
-      if not (self.label.IsTruncated and self.label:IsTruncated()) then return end
+      local cut = self.label.IsTruncated and self.label:IsTruncated()
+      if not (self.tip or cut) then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetText(self.label:GetText() or "", 1, 1, 1)
+      if cut then GameTooltip:SetText(((self.label:GetText() or ""):gsub("^%s+", "")), 1, 1, 1) end
+      if self.tip then
+        if cut then
+          -- (its title becomes a line under the name)
+          self.tip(setmetatable({ SetText = function(_, t, r, g, bb, _, wrap) GameTooltip:AddLine(t, r, g, bb, wrap) end },
+            { __index = function(_, k) return function(_, ...) return GameTooltip[k](GameTooltip, ...) end end }))
+        else
+          self.tip(GameTooltip)
+        end
+      end
       GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function(self)
@@ -1733,6 +1759,7 @@ function N.Render()
       setDetailShown(false)
     end
   end
+  placeBlock()
   layoutButtons()
 end
 
@@ -2301,8 +2328,12 @@ local function buildPage()
   W.cd = fs(det, font("GameFontRedSmall", "GameFontHighlightSmall"))
   W.cd:SetPoint("TOPLEFT", W.sub, "BOTTOMLEFT", 0, -4)
   W.cd:Hide()
+  -- the note (where the recipe comes from, Keep N for ...): as wide as the sub line, wrapping
   W.note = fs(det, "GameFontNormal")
   W.note:SetPoint("TOPLEFT", W.sub, "BOTTOMLEFT", 0, -4)
+  W.note:SetPoint("RIGHT", det, "RIGHT", -24, 0)
+  W.note:SetWordWrap(true)
+  W.note:SetJustifyV("TOP")
 
   -- the reagents' label: the recipe page's container label (GameFontNormalSmall)
   W.reagentsLabel = fs(det, "GameFontNormalSmall")
@@ -2342,6 +2373,11 @@ local function buildPage()
       t:SetWidth(0)
       t:SetText(v or "")
       local room = (det:GetWidth() or 0) - 56
+      -- (left of Save for alts when it's shown at the bottom right)
+      local ac = W.altCheck
+      if ac and ac:IsShown() then
+        room = math.min(room, (det:GetWidth() or 0) - 28 - ((ac.Text:GetStringWidth() or 0) + 20 + (ac:GetWidth() or 26)) - 8)
+      end
       if v and room > 0 and (t:GetStringWidth() or 0) > room then t:SetWordWrap(true); t:SetWidth(room) end
       if v then h = h + t:GetStringHeight() + 8 end
     end

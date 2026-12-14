@@ -289,7 +289,10 @@ function UI.Button(parent, text, w, onClick, h, style)
   end
   local b = make("Button", nil, parent, "UIPanelButtonTemplate")
   local fs = b and b.GetFontString and b:GetFontString()
-  if not (fs and b:GetNormalTexture()) then return flatButton(parent, text, w, onClick, h, style) end
+  if not (fs and b:GetNormalTexture()) then
+    if b then b:Hide() end -- (not left behind, shown and unplaced, under the parent)
+    return flatButton(parent, text, w, onClick, h, style)
+  end
   b:SetSize(w, h or 22)
   b:SetText(text or "")
   b.label = fs
@@ -774,6 +777,7 @@ function UI.ListHeader(parent, text, onClick)
     bg:SetColorTexture(unpack(S.header))
     h.text = UI.Text(h, 13, S.gold)
     h.text:SetPoint("LEFT", 8, 0)
+    h:SetFontString(h.text) -- (so h:SetText writes the title)
     function h:SetCollapsed() end
   else
     h.text = h.ButtonText or h:GetFontString()

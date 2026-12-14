@@ -187,16 +187,32 @@ function L.check(root, opts)
         if tb and pr and pr.w > 0 and pr.h > 0 and not s.parent.__s.isRoot and r and r.l >= pr.l - TOL and r.l < pr.r then
           local over = math.max(pr.l - tb.l, tb.r - pr.r)
           if over > TOL then add("overflow", o, ("text runs %.0f past its parent"):format(over), s.text) end
+        elseif tb and pr and r and (r.l >= pr.r - TOL or r.r <= pr.l + TOL) and s.parent.__s.type == "CheckButton" then
+          -- a check box's label beside the box: it must stay inside the panel the box is in
+          local gp = s.parent.__s.parent
+          local gr = gp and not gp.__s.isRoot and rect(gp)
+          if gr and gr.w > 0 then
+            local over = math.max(gr.l - tb.l, tb.r - gr.r)
+            if over > TOL then add("overflow", o, ("label runs %.0f past the check box's panel"):format(over), s.text) end
+          end
         end
         if r and (r.w <= 0 or r.h <= 0) then add("zeroSize", o, ("text in a %.0f x %.0f string"):format(r.w, r.h), s.text) end
         if not r and not s.fromTemplate then add("unanchored", o, "text with no position", s.text) end
-        local sib = siblings[s.parent] or { text = {}, buttons = {} }
-        siblings[s.parent] = sib
+        -- (a check box's label beside the box counts as text of the box's panel: it must not run
+        -- over the panel's other text)
+        local owner = s.parent
+        if r and pr and owner.__s.type == "CheckButton" and (r.l >= pr.r - TOL or r.r <= pr.l + TOL) and owner.__s.parent then owner = owner.__s.parent end
+        local sib = siblings[owner] or { text = {}, buttons = {} }
+        siblings[owner] = sib
         if tb then sib.text[#sib.text + 1] = { o = o, box = clip and inter(tb, clip) or tb } end
       elseif s.type == "Button" or s.type == "CheckButton" or s.type == "DropdownButton" or s.type == "ItemButton" or s.type == "EventButton" then
         if r then
           if (r.w <= 0 or r.h <= 0) and not s.fromTemplate then add("zeroSize", o, ("button %.0f x %.0f"):format(r.w, r.h)) end
           local fs = s.fontString or rawget(o, "Text")
+          -- (a check box's label sits beside the box, not on it (CheckboxWithLabelTemplate: LEFT of
+          -- the label at the box's RIGHT +3): it is checked against the box's parent below instead)
+          local fr = fs and WOW.isWidget(fs) and rect(fs)
+          if fr and (fr.l >= r.r - TOL or fr.r <= r.l + TOL) then fs = nil end
           if fs and WOW.isWidget(fs) and fs.__s.text and fs.__s.text ~= "" and fs:IsVisible() then
             local nat = WOW.textLayout(fs, nil).natural
             local room = r.w - 4
