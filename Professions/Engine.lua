@@ -1335,7 +1335,10 @@ function NW.BuildPlan(key, from, to)
     cacheKey = cacheKey .. ":base"
   elseif not NW.kitHold and #recipes > 0 and NW.ProfSkill(key) then
     kit = NW.Kit(key)
-    if not kit or kit.sig ~= kitSig(key) then kit = buildKit(key) end
+    -- (an addon update never re-plans a list you may have bought for: only your own
+    -- options do, so the version at the front of the signature isn't compared)
+    local function opts(sig) return (tostring(sig):gsub("^k%d+|", "")) end
+    if not kit or opts(kit.sig) ~= opts(kitSig(key)) then kit = buildKit(key) end
   end
   if kit then cacheKey = cacheKey .. ":kit" .. kit.made end
   -- a reagent you'd make yourself: a recipe you know, or a trainer's you can pick up on the start or a
