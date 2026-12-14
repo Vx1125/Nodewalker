@@ -948,6 +948,13 @@ local function guideDetail(d, sum)
   end
 end
 
+-- Extension point: another file pins rows on top of a view's list and draws their detail with
+-- this page's own pieces. N.extensions[view] = { { rows = fn(key, rank, ctx) -> rows | nil,
+-- detail = fn(key, rank, row) -> guide detail (as guideDetail takes it, .sum the totals) } }.
+-- ctx = { search, browsing }. Used by Professions/NativeLedger.lua (Enchanting > Profit).
+N.extensions = {}
+N.ext = { guideDetail = guideDetail, signed = signed, W = W, select = function(id, rebuild) sel[view] = id; if rebuild then N.Refresh() else N.Render() end end }
+
 ------------------------------------------------------------------------
 -- Gathering (Mining, Herbalism, Skinning): the skill brackets, what to gather
 -- in each and where, a route through the zone you pick
@@ -1723,8 +1730,10 @@ function N.Render()
   end
   if not selIndex then
     for i, row in ipairs(rows) do
-      if not row.header and not row.shop then selIndex = i break end
+      if not row.header and not row.shop and not row.ext then selIndex = i break end
     end
+    -- (an extension's pinned rows only when there's nothing else)
+    if not selIndex then for i, row in ipairs(rows) do if row.ext and not row.onPick then selIndex = i break end end end
     sel[view] = selIndex and rows[selIndex].id
   end
 
@@ -1815,7 +1824,8 @@ function N.Render()
   elseif W.scroll:GetVerticalScroll() > max then W.scroll:SetVerticalScroll(max) end
 
   W.empty:SetText(emptyText or "")
-  W.empty:SetShown(#rows == 0)
+  W.empty:SetShown(#rows == (rows.pinned or 0))
+  W.empty:SetPoint("TOP", 0, -60 - 21 * (rows.pinned or 0)) -- (below an extension's pinned rows)
   W.alt2:Hide()
   W.altCheck:Hide()
   if rows.fdetail then
@@ -1840,7 +1850,14 @@ function N.Render()
       W.alt:Hide()
       W.stats:SetText("")
       W.search.lockKey = nil
-      detail[view](key, rank, rows[selIndex])
+      local row = rows[selIndex]
+      if row.ext then
+        -- (an extension's row: its detail in the guide's rows, else nothing)
+        local ok, d = pcall(row.ext.detail, key, rank, row)
+        if ok and d then guideDetail(d, d.sum) else setDetailShown(false) end
+      else
+        detail[view](key, rank, row)
+      end
     else
       setDetailShown(false)
     end
@@ -1930,6 +1947,14 @@ function N.Refresh()
     rows.gather = true
   else
     rows, emptyText = build[view](key, rank)
+    -- extensions' rows (N.extensions) on top of the list
+    for _, ext in ipairs(N.extensions[view] or {}) do
+      local ok, extra = pcall(ext.rows, key, rank, { search = search, browsing = browsing })
+      if ok and type(extra) == "table" then
+        for i = #extra, 1, -1 do extra[i].ext = ext; table.insert(rows, 1, extra[i]) end
+        rows.pinned = (rows.pinned or 0) + #extra
+      end
+    end
   end
   N.Render()
 end
