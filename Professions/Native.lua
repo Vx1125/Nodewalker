@@ -2,7 +2,7 @@ local ADDON, NW = ...
 
 ------------------------------------------------------------------------
 -- Nodewalker inside the game's own Professions window.
--- Bottom tabs (Recipes | Leveling | Missing | Profit). Each Nodewalker page is
+-- Bottom tabs (Recipes | Leveling | Missing | Profit | Cooldowns). Each Nodewalker page is
 -- laid out like the game's recipe page: a list on the left with its controls on
 -- top, the selected entry on the right, the buttons where Create sits.
 ------------------------------------------------------------------------
@@ -19,8 +19,9 @@ local page       -- the Nodewalker page (one, shared by the views)
 local W = {}     -- its pieces
 local view = "recipes"
 local wantView   -- a view asked for before the window was open
-local collapsed = {}
+local collapsed = {} -- [view .. ":" .. heading]
 local rows = {}
+local function folded(name) return collapsed[view .. ":" .. name] end
 local sel = {}   -- [view] = id of the selected row
 local search = ""
 
@@ -76,7 +77,7 @@ end
 
 local function matches(r)
   if search == "" then return true end
-  local q = search:lower()
+  local q = search
   if r.name and r.name:lower():find(q, 1, true) then return true end
   for _, re in ipairs(r.reagents or {}) do
     local n = NW.ItemName(re[1])
@@ -95,7 +96,7 @@ function build.leveling(key, rank)
   local out = {}
   if not rank then return out, "Open the profession once" end
   local to = target(key, rank)
-  if rank >= to then return out, ("Skill %d"):format(rank) end
+  if rank >= to then return out, ("Skill %d. Nothing left to level."):format(rank) end
   local plan = NW.BuildPlan(key, rank, to)
   out.plan, out.to = plan, to
   out[#out + 1] = { id = "shop", shop = true, range = "|TInterface\\Icons\\INV_Misc_Bag_08:16:16:0:0:64:64:5:59:5:59|t",
@@ -107,7 +108,7 @@ function build.leveling(key, rank)
       cur = rk
       out[#out + 1] = { header = rk.name, id = "h:" .. rk.name }
     end
-    if not collapsed[rk.name] then
+    if not folded(rk.name) then
       if stp.rankUp then
         out[#out + 1] = { id = "t:" .. stp.rankUp.name, train = true, step = stp, range = tostring(stp.from),
           label = ("Train %s"):format(stp.rankUp.name), color = S.gold }
@@ -158,7 +159,7 @@ function build.missing(key, rank)
     local list = by[g[1]]
     if list and #list > 0 then
       out[#out + 1] = { header = g[2], id = "h:" .. g[2], right = tostring(#list) }
-      if not collapsed[g[2]] then
+      if not folded(g[2]) then
         for _, e in ipairs(list) do
           local r = e.r
           local req = r.orange or r.yellow
@@ -261,7 +262,7 @@ function build.cooldowns()
     local ready = 0
     for _, r in ipairs(list) do if r.left == 0 then ready = ready + 1 end end
     out[#out + 1] = { header = first.who, id = "h:" .. first.ck, right = ready > 0 and ("|cff94ba78%d|r"):format(ready) or "" }
-    if not collapsed[first.who] then
+    if not folded(first.who) then
       for _, r in ipairs(list) do
         local icon = r.icon or (NW.PROF_BY_KEY[r.key] and NW.PROF_BY_KEY[r.key].icon)
         out[#out + 1] = { id = "c:" .. r.ck .. ":" .. r.name, cd = r, mine = r.ck == me,
@@ -305,6 +306,10 @@ local function getItemRow(i)
     GameTooltip:Show()
   end)
   r:SetScript("OnLeave", GameTooltip_Hide)
+  r:SetScript("OnClick", function(self)
+    local link = self.id and select(2, NW.ItemInfo(self.id))
+    if link and HandleModifiedItemClick then HandleModifiedItemClick(link) end
+  end)
   W.reagents[i] = r
   return r
 end
@@ -346,7 +351,9 @@ local function fillItems(items)
   end
   for i = #items + 1, #W.reagents do W.reagents[i]:Hide() end
   W.rchild:SetHeight(math.max(1, #items * 38))
-  W.rscroll:SetVerticalScroll(0)
+  -- another entry: its materials from the top (a redraw of the same one keeps your place)
+  local shown = view .. ":" .. tostring(sel[view])
+  if W.shownDetail ~= shown then W.shownDetail = shown; W.rscroll:SetVerticalScroll(0) end
   W.reagentsLabel:SetShown(#items > 0)
   W.search:SetShown(#items > 0)
   W.search:SetEnabled(#W.short > 0)
@@ -521,7 +528,8 @@ local function getHeader(i)
   local h = headers[i]
   if not h then
     h = UI.ListHeader(W.child, "", function(self)
-      collapsed[self.foldKey] = not collapsed[self.foldKey] or nil
+      local k = view .. ":" .. self.foldKey
+      collapsed[k] = not collapsed[k] or nil
       N.Refresh()
     end)
     h.right = fs(h, "GameFontHighlightSmall", "RIGHT")
@@ -546,9 +554,22 @@ local function getLine(i)
     b.label:SetPoint("RIGHT", b.count, "LEFT", -8, 0)
     UI.RowHighlight(b)
     b:SetScript("OnClick", function(self)
+      -- shift-click links the item, as in the recipe list
+      if self.item and IsModifiedClick and IsModifiedClick() then
+        local link = select(2, NW.ItemInfo(self.item))
+        if link and HandleModifiedItemClick and HandleModifiedItemClick(link) then return end
+      end
       sel[view] = self.id
-      N.Refresh()
+      if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
+      N.Render()
     end)
+    b:SetScript("OnEnter", function(self)
+      if not (self.label.IsTruncated and self.label:IsTruncated()) then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(self.label:GetText() or "", 1, 1, 1)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
     lines[i] = b
   end
   return b
@@ -557,28 +578,16 @@ end
 local controls = {} -- [view] = { frames shown in the list's top row }
 local searchBox
 
-function N.Refresh()
+local emptyText
+local shownFor -- "key:rank" the rank bar and background were last set for
+local lastView
+
+-- Draw the rows already built: what a click on a row needs (no re-planning, no re-pricing)
+function N.Render()
   if not (page and page:IsShown()) then return end
   local key = tradeKey()
   if not key then return end
   local rank = NW.ProfSkill(key)
-
-  local info = Professions and Professions.GetProfessionInfo and Professions.GetProfessionInfo()
-  if W.bar and W.bar.Update and info then pcall(W.bar.Update, W.bar, info) end
-  local bgAtlas = info and Professions.GetProfessionBackgroundAtlas and Professions.GetProfessionBackgroundAtlas(info)
-  if not (bgAtlas and UI.SetAtlas(W.detBg, bgAtlas)) then UI.ProfessionBackground(W.detBg) end
-
-  for v, list in pairs(controls) do
-    if v ~= view then for _, c in ipairs(list) do c:Hide() end end
-  end
-  for _, c in ipairs(controls[view] or {}) do
-    c:Show()
-    if c.Refresh then c:Refresh() end
-  end
-  if searchBox then searchBox:SetShown(view == "missing" or view == "profit") end
-
-  local empty
-  rows, empty = build[view](key, rank)
 
   -- keep the selection where it was, else the first entry that isn't a header
   -- (on Leveling, the first step rather than the shopping list)
@@ -600,7 +609,7 @@ function N.Refresh()
       h.foldKey = row.header
       h:SetText(row.header)
       h.right:SetText(row.right or "")
-      h:SetCollapsed(collapsed[row.header] and true or false)
+      h:SetCollapsed(folded(row.header) and true or false)
       h:ClearAllPoints()
       h:SetPoint("TOPLEFT", 0, -y)
       h:SetWidth(width)
@@ -610,6 +619,8 @@ function N.Refresh()
       nl = nl + 1
       local b = getLine(nl)
       b.id = row.id
+      b.item = (row.step and row.step.recipe and not row.train and row.step.recipe.item)
+        or (row.recipe and row.recipe.item) or (row.profit and row.profit.r.item) or nil
       b.range:SetText(row.range or "")
       b.label:SetText(row.label or "")
       local c = row.color or S.text
@@ -626,8 +637,12 @@ function N.Refresh()
   for i = nh + 1, #headers do headers[i]:Hide() end
   for i = nl + 1, #lines do lines[i]:Hide() end
   W.child:SetHeight(math.max(1, y))
+  -- a shorter list: don't stay scrolled past its end; another tab: from the top
+  local max = math.max(0, y - (W.scroll:GetHeight() or 0))
+  if lastView ~= view then lastView = view; W.scroll:SetVerticalScroll(0)
+  elseif W.scroll:GetVerticalScroll() > max then W.scroll:SetVerticalScroll(max) end
 
-  W.empty:SetText(empty or "")
+  W.empty:SetText(emptyText or "")
   W.empty:SetShown(#rows == 0)
   if selIndex then
     setDetailShown(true)
@@ -639,6 +654,36 @@ function N.Refresh()
   else
     setDetailShown(false)
   end
+end
+
+-- Build the rows again (plans, prices, bags or filters changed), then draw
+function N.Refresh()
+  if not (page and page:IsShown()) then return end
+  local key = tradeKey()
+  if not key then return end
+  local rank = NW.ProfSkill(key)
+
+  -- the rank bar and background follow the profession and your skill, not every redraw
+  local now = key .. ":" .. tostring(rank)
+  if shownFor ~= now then
+    shownFor = now
+    local info = Professions and Professions.GetProfessionInfo and Professions.GetProfessionInfo()
+    if W.bar and W.bar.Update and info then pcall(W.bar.Update, W.bar, info) end
+    local bgAtlas = info and Professions.GetProfessionBackgroundAtlas and Professions.GetProfessionBackgroundAtlas(info)
+    if not (bgAtlas and UI.SetAtlas(W.detBg, bgAtlas)) then UI.ProfessionBackground(W.detBg) end
+  end
+
+  for v, list in pairs(controls) do
+    if v ~= view then for _, c in ipairs(list) do c:Hide() end end
+  end
+  for _, c in ipairs(controls[view] or {}) do
+    c:Show()
+    if c.Refresh then c:Refresh() end
+  end
+  if searchBox then searchBox:SetShown(view == "missing" or view == "profit") end
+
+  rows, emptyText = build[view](key, rank)
+  N.Render()
 end
 
 ------------------------------------------------------------------------
@@ -746,9 +791,15 @@ local function buildControls(list)
   searchBox = UI.EditBox(list, 10, 20, true)
   searchBox:SetPoint("TOPLEFT", 13, -13)
   searchBox:SetPoint("RIGHT", missingFilter, "LEFT", -6, 0)
+  -- typing: one rebuild a moment after the last key
+  local typing
   searchBox:HookScript("OnTextChanged", function(self)
-    local t = strtrim(self:GetText() or "")
-    if t ~= search then search = t; N.Refresh() end
+    local t = strtrim(self:GetText() or ""):lower()
+    if t == search then return end
+    search = t
+    if typing then return end
+    typing = true
+    C_Timer.After(0.25, function() typing = false; N.Refresh() end)
   end)
   searchBox:Hide()
 end
@@ -795,14 +846,17 @@ local function buildPage()
   local child = CreateFrame("Frame", nil, scroll)
   child:SetSize(276, 1)
   scroll:SetScrollChild(child)
-  W.child = child
-  if not UI.ScrollBar(scroll, 0) then
-    scroll:EnableMouseWheel(true)
-    scroll:SetScript("OnMouseWheel", function(self, d)
-      local max = math.max(0, child:GetHeight() - self:GetHeight())
-      self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - d * 40)))
-    end)
+  W.child, W.scroll = child, scroll
+  -- the mouse wheel (the game's scroll bar doesn't add one to a plain scroll frame)
+  local function wheel(self, d)
+    local c = self:GetScrollChild()
+    local max = math.max(0, c:GetHeight() - self:GetHeight())
+    self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - d * 40)))
   end
+  local lbar = UI.ScrollBar(scroll, 0)
+  if lbar and lbar.SetHideIfUnscrollable then lbar:SetHideIfUnscrollable(true) end
+  scroll:EnableMouseWheel(true)
+  scroll:SetScript("OnMouseWheel", wheel)
   buildControls(list)
 
   -- the details, where the recipe page has the recipe
@@ -828,6 +882,10 @@ local function buildPage()
     GameTooltip:Show()
   end)
   icon:SetScript("OnLeave", GameTooltip_Hide)
+  icon:SetScript("OnClick", function(self)
+    local link = self.item and select(2, NW.ItemInfo(self.item))
+    if link and HandleModifiedItemClick then HandleModifiedItemClick(link) end
+  end)
   W.icon = icon
   W.name = fs(det, font("GameFontHighlightLarge2", "GameFontHighlightLarge"))
   W.name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 14, -4)
@@ -856,13 +914,8 @@ local function buildPage()
   W.rscroll, W.rchild = rscroll, rchild
   local rbar = UI.ScrollBar(rscroll, 6)
   if rbar and rbar.SetHideIfUnscrollable then rbar:SetHideIfUnscrollable(true) end
-  if not rbar then
-    rscroll:EnableMouseWheel(true)
-    rscroll:SetScript("OnMouseWheel", function(self, d)
-      local max = math.max(0, rchild:GetHeight() - self:GetHeight())
-      self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - d * 38)))
-    end)
-  end
+  rscroll:EnableMouseWheel(true)
+  rscroll:SetScript("OnMouseWheel", wheel)
   -- totals: one line each, bottom up, wrapping inside the panel; the materials end above them
   -- (one font string per line: coins in multi-line text drift off their line)
   local statLines = {}
@@ -1211,6 +1264,5 @@ local function later()
   C_Timer.After(0.4, function() pending = nil; N.Refresh() end)
 end
 N.Later = later
-NW.On("TRADE_SKILL_LIST_UPDATE", later)
+-- (recipe, skill and price changes redraw through NW.InvalidatePlans; bags update the counts)
 NW.On("BAG_UPDATE_DELAYED", later)
-NW.On("SKILL_LINES_CHANGED", later)
