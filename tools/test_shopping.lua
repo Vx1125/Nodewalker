@@ -1,4 +1,4 @@
--- Run with the Nodewalker harness from 1864a86 against this checkout.
+-- Run with the Nodewalker harness in this checkout.
 -- python tools/harness/run.py tools/test_shopping.lua
 T.case("unlearned alchemy shopping list remains valid after purchase",function()
   SC.character{profs={}, ah="default"}
@@ -56,13 +56,14 @@ for _,bank in ipairs({0,1,2,3,4}) do
     NW.db.settings.planSellBack=false
     SC.give(6371,bank,"bank")
     T.eq(NW.ItemCount(6371),bank)
-    local p={from=165,to=251,steps={}}
+    local oil
+    for _,r in ipairs(NW.RECIPES.alchemy) do if r.item==6371 then oil=r end end
+    T.ok(oil,"Fire Oil recipe")
+    local p={from=250,to=251,steps={}}
     for _,r in ipairs(NW.RECIPES.alchemy) do
-      if r.item==6049 or r.item==21546 then table.insert(p.steps,{recipe=r,mats=r.reagents,crafts=1,to=251}) end
+      if r.item==6049 or r.item==21546 then table.insert(p.steps,{recipe=r,mats=r.reagents,crafts=1,from=250,to=251,make={[6371]=oil}}) end
     end
     T.eq(#p.steps,2)
-    local old=NW.Price
-    NW.Price=function(id,...) if id==6371 then return 100,"craft" end return old(id,...) end
     local prep=NW.PlanPrep("alchemy",p)
     local crafts=0
     for _,entries in pairs(prep) do for _,e in ipairs(entries) do if e.recipe.item==6371 then crafts=crafts+e.crafts end end end

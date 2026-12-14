@@ -122,6 +122,37 @@ def table_ids(path, name):
     return lua_value(t, m.end())[0] if m else {}
 
 
+def effective_rows(rows):
+    """Mirror NW.CatalogAdder: matching catalog rows only supply metadata."""
+    names = {(prof, name) for _, prof, name, _, _, kind in rows if kind == 'R'}
+    items = {(prof, item) for _, prof, _, item, _, kind in rows if kind == 'R' and item}
+    for row in rows:
+        _, prof, name, item, _, kind = row
+        if kind == 'C' and ((prof, name) in names or (prof, item) in items):
+            continue
+        yield row
+
+
+def source_types(data):
+    return [key for key in ('skin', 'loot', 'obj') if data.get(key)]
+
+
+def disenchant_outputs(tables):
+    """Match NW.IsDisenchantMat, including zero-chance remainder entries."""
+    if not tables:
+        raise ValueError('Missing or empty D.T disenchant table')
+    outputs = set()
+    for key, row in tables.items():
+        if not row or len(row) % 4 or set(row) != set(range(1, len(row) + 1)):
+            raise ValueError('Malformed D.T group %s' % key)
+        for pos in range(1, len(row) + 1, 4):
+            item = row[pos]
+            if type(item) is not int or item <= 0:
+                raise ValueError('Invalid item in D.T group %s' % key)
+            outputs.add(item)
+    return outputs
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--report', default=os.path.join(HERE, 'reports', 'recipe_audit.md'))
@@ -188,7 +219,8 @@ def main():
     vendor = set(lua_value(eng, m.end())[0]) | set(src_vend)
     made = {}
     uses = collections.Counter()
-    for where, prof, name, item, rg, kind in recipes:
+    effective = list(effective_rows(recipes))
+    for where, prof, name, item, rg, kind in effective:
         if item and item not in made:
             made[item] = name
         for rid, _ in rg:
@@ -198,12 +230,13 @@ def main():
         if i in nodes: p.append('nodes')
         if i in fish: p.append('fishing')
         d = src_items.get(i) or {}
-        if d.get('skin'): p.append('skin')
-        if d.get('loot'): p.append('loot')
+        p.extend(source_types(d))
         if i in vendor: p.append('vendor')
         if i in made: p.append('craft')
         return p
     unsourced = sorted(i for i in uses if not providers(i))
+    de = disenchant_outputs(table_ids(os.path.join(PROF, 'DisenchantData.lua'), 'D.T'))
+    reference = de.intersection(unsourced)
     in_finder_no_src = sorted(i for i in src_items if not providers(i))
 
     # 4. regressions for this repair (errors: these must stay fixed)
@@ -220,6 +253,7 @@ def main():
          'The issues below were already in the data. They are reported here, not fixed.', '',
          '- Recipe rows read: %d (%d profession-list rows, %d catalog rows)' %
          (len(recipes), sum(r[5] == 'R' for r in recipes), sum(r[5] == 'C' for r in recipes)),
+         '- Recipes after catalog merges: %d' % len(effective),
          '- Distinct reagents: %d; distinct products: %d' % (len(uses), len(made)),
          '- Errors: %d' % len(ERR), '']
     for k in sorted(WARN):
@@ -231,14 +265,16 @@ def main():
         L.append('')
     L.append('## Reagents with no Material Finder provider (%d)' % len(unsourced))
     L.append('')
-    L.append('Recipes use these items, but no node, fish, creature, vendor or recipe provides them, so the')
-    L.append('Material Finder cannot show where to get them. Many are quest or drop items outside the')
-    L.append('configured material list (`tools/sources_config.json`). The list is informational.')
+    L.append('%d have a disenchant reference only. %d have neither a provider nor a disenchant reference.'
+             % (len(reference), len(unsourced) - len(reference)))
+    L.append('The disenchant reference is cMaNGOS Classic from Professions/DisenchantData.lua (D.T).')
+    L.append('It does not verify WoW Forever drops. All reference-only items remain in the gap count.')
+    L.append('Static provider detection does not verify any source in game.')
     L.append('')
-    L.append('| item | used by recipes |')
-    L.append('|---|---|')
+    L.append('| item | used by recipes | reference only |')
+    L.append('|---|---|---|')
     for i in sorted(unsourced, key=lambda i: (-uses[i], i)):
-        L.append('| %d | %d |' % (i, uses[i]))
+        L.append('| %d | %d | %s |' % (i, uses[i], 'Classic disenchant' if i in reference else 'none'))
     L.append('')
     if in_finder_no_src:
         L.append('## Configured materials with no provider (%d)' % len(in_finder_no_src))

@@ -246,7 +246,7 @@ bigAvoid:SetPoint("RIGHT", bigClose, "LEFT", -12, 0)
 avoidButtons[#avoidButtons + 1] = bigAvoid
 local bigClear = UI.Button(big, "Clear avoid zones", 150, clearAvoid)
 bigClear:SetPoint("RIGHT", bigAvoid, "LEFT", -6, 0)
-local bigOptimize = UI.Button(big, "Optimize loop", 130, optimize, nil, "primary")
+local bigOptimize = UI.Button(big, "Optimize loop", 130, optimize, 22, "primary") -- (the row's height)
 bigOptimize:SetPoint("RIGHT", bigClear, "LEFT", -6, 0)
 local bigHint = UI.Text(big, 11, S.gold, "LEFT")
 bigHint:SetPoint("LEFT", bigTitle, "RIGHT", 16, 0)

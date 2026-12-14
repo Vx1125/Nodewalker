@@ -1,0 +1,4668 @@
+{
+"alchemy": {
+"materials": {
+"1-150": [
+{
+"item": "Peacebloom",
+"n": 83
+},
+{
+"item": "Silverleaf",
+"n": 55
+},
+{
+"item": "Mageroyal",
+"n": 55
+},
+{
+"item": "Earthroot",
+"n": 46
+},
+{
+"item": "Briarthorn",
+"n": 60
+},
+{
+"item": "Stranglekelp",
+"n": 10
+},
+{
+"item": "Firefin Snapper",
+"n": 40
+},
+{
+"item": "Empty Vial",
+"n": 155
+}
+],
+"150-225": [
+{
+"item": "Stranglekelp",
+"n": 71
+},
+{
+"item": "Kingsblood",
+"n": 51
+},
+{
+"item": "Liferoot",
+"n": 36
+},
+{
+"item": "Leaded Vial",
+"n": 90
+}
+],
+"225-300": [
+{
+"item": "Liferoot",
+"n": 31
+},
+{
+"item": "Stranglekelp",
+"n": 31
+},
+{
+"item": "Khadgar's Whisker",
+"n": 5
+},
+{
+"item": "Sungrass",
+"n": 63
+},
+{
+"item": "Goldthorn",
+"n": 19
+},
+{
+"item": "Blindweed",
+"n": 5
+},
+{
+"item": "Stonescale Eel",
+"n": 47
+},
+{
+"item": "Leaded Vial",
+"n": 80
+},
+{
+"item": "Crystal Vial",
+"n": 70
+}
+],
+"optional Philosopher's Stone": [
+{
+"item": "Iron Bar",
+"n": 4
+},
+{
+"item": "Black Vitriol",
+"n": 1
+},
+{
+"item": "Purple Lotus",
+"n": 4
+},
+{
+"item": "Firebloom",
+"n": 4
+}
+]
+},
+"steps": [
+{
+"from": 1,
+"to": 11,
+"recipe": "Elixir of Minor Force",
+"crafts": 10,
+"path": "main",
+"reagents": [
+{
+"item": "Silverleaf",
+"n": 1,
+"id": 765
+},
+{
+"item": "Empty Vial",
+"n": 1,
+"id": 3371
+}
+]
+},
+{
+"from": 11,
+"to": 56,
+"recipe": "Elixir of Minor Defense",
+"crafts": 45,
+"path": "main",
+"reagents": [
+{
+"item": "Silverleaf",
+"n": 1,
+"id": 765
+},
+{
+"item": "Peacebloom",
+"n": 1,
+"id": 2447
+},
+{
+"item": "Empty Vial",
+"n": 1,
+"id": 3371
+}
+]
+},
+{
+"from": 56,
+"to": 70,
+"recipe": "Minor Mana Potion",
+"crafts": 15,
+"path": "main",
+"reagents": [
+{
+"item": "Mageroyal",
+"n": 1,
+"id": 785
+},
+{
+"item": "Peacebloom",
+"n": 1,
+"id": 2447
+},
+{
+"item": "Empty Vial",
+"n": 1,
+"id": 3371
+}
+]
+},
+{
+"from": 70,
+"to": 90,
+"recipe": "Elixir of Minor Fortitude",
+"crafts": 23,
+"path": "main",
+"reagents": [
+{
+"item": "Earthroot",
+"n": 2,
+"id": 2449
+},
+{
+"item": "Peacebloom",
+"n": 1,
+"id": 2447
+},
+{
+"item": "Empty Vial",
+"n": 1,
+"id": 3371
+}
+]
+},
+{
+"from": 70,
+"to": 90,
+"recipe": "Rage Potion",
+"crafts": 20,
+"path": "alt",
+"reagents": [
+{
+"item": "Sharp Claw",
+"n": 1,
+"id": 5635
+},
+{
+"item": "Briarthorn",
+"n": 1,
+"id": 2450
+},
+{
+"item": "Empty Vial",
+"n": 1,
+"id": 3371
+}
+]
+},
+{
+"from": 90,
+"to": 120,
+"recipe": "Elixir of Wisdom",
+"crafts": 30,
+"path": "main",
+"reagents": [
+{
+"item": "Mageroyal",
+"n": 1,
+"id": 785
+},
+{
+"item": "Briarthorn",
+"n": 2,
+"id": 2450
+},
+{
+"item": "Empty Vial",
+"n": 1,
+"id": 3371
+}
+]
+},
+{
+"from": 120,
+"to": 130,
+"recipe": "Lesser Mana Potion",
+"crafts": 10,
+"path": "main",
+"reagents": [
+{
+"item": "Mageroyal",
+"n": 1,
+"id": 785
+},
+{
+"item": "Stranglekelp",
+"n": 1,
+"id": 3820
+},
+{
+"item": "Empty Vial",
+"n": 1,
+"id": 3371
+}
+]
+},
+{
+"from": 130,
+"to": 150,
+"recipe": "Fire Oil",
+"crafts": 20,
+"path": "main",
+"reagents": [
+{
+"item": "Firefin Snapper",
+"n": 2,
+"id": 6359
+},
+{
+"item": "Empty Vial",
+"n": 1,
+"id": 3371
+}
+]
+},
+{
+"from": 150,
+"to": 166,
+"recipe": "Elixir of Fire Power",
+"crafts": 16,
+"path": "main",
+"reagents": [
+{
+"item": "Fire Oil",
+"n": 2,
+"id": 6371
+},
+{
+"item": "Kingsblood",
+"n": 1,
+"id": 3356
+},
+{
+"item": "Leaded Vial",
+"n": 1,
+"id": 3372
+}
+]
+},
+{
+"from": 166,
+"to": 195,
+"recipe": "Mana Potion",
+"crafts": 35,
+"path": "main",
+"reagents": [
+{
+"item": "Stranglekelp",
+"n": 1,
+"id": 3820
+},
+{
+"item": "Kingsblood",
+"n": 1,
+"id": 3356
+},
+{
+"item": "Leaded Vial",
+"n": 1,
+"id": 3372
+}
+]
+},
+{
+"from": 195,
+"to": 225,
+"recipe": "Nature Protection Potion",
+"crafts": 36,
+"path": "main",
+"reagents": [
+{
+"item": "Liferoot",
+"n": 1,
+"id": 3357
+},
+{
+"item": "Stranglekelp",
+"n": 1,
+"id": 3820
+},
+{
+"item": "Leaded Vial",
+"n": 1,
+"id": 3372
+}
+]
+},
+{
+"from": 225,
+"to": 235,
+"recipe": "Nature Protection Potion",
+"crafts": 31,
+"path": "main",
+"reagents": [
+{
+"item": "Liferoot",
+"n": 1,
+"id": 3357
+},
+{
+"item": "Stranglekelp",
+"n": 1,
+"id": 3820
+},
+{
+"item": "Leaded Vial",
+"n": 1,
+"id": 3372
+}
+]
+},
+{
+"from": 225,
+"to": 240,
+"recipe": "Transmute: Iron to Gold",
+"crafts": null,
+"path": "alt",
+"reagents": []
+},
+{
+"from": 235,
+"to": 240,
+"recipe": "Elixir of Greater Intellect",
+"crafts": 5,
+"path": "main",
+"reagents": [
+{
+"item": "Blindweed",
+"n": 1,
+"id": 8839
+},
+{
+"item": "Khadgar's Whisker",
+"n": 1,
+"id": 3358
+},
+{
+"item": "Crystal Vial",
+"n": 1,
+"id": 8925
+}
+]
+},
+{
+"from": 240,
+"to": 250,
+"recipe": "Elixir of Greater Agility",
+"crafts": 10,
+"path": "main",
+"reagents": [
+{
+"item": "Sungrass",
+"n": 1,
+"id": 8838
+},
+{
+"item": "Goldthorn",
+"n": 1,
+"id": 3821
+},
+{
+"item": "Crystal Vial",
+"n": 1,
+"id": 8925
+}
+]
+},
+{
+"from": 250,
+"to": 260,
+"recipe": "Stonescale Oil",
+"crafts": 47,
+"path": "main",
+"reagents": [
+{
+"item": "Stonescale Eel",
+"n": 1,
+"id": 13422
+},
+{
+"item": "Leaded Vial",
+"n": 1,
+"id": 3372
+}
+]
+},
+{
+"from": 260,
+"to": 265,
+"recipe": "Elixir of Greater Agility",
+"crafts": 9,
+"path": "main",
+"reagents": [
+{
+"item": "Sungrass",
+"n": 1,
+"id": 8838
+},
+{
+"item": "Goldthorn",
+"n": 1,
+"id": 3821
+},
+{
+"item": "Crystal Vial",
+"n": 1,
+"id": 8925
+}
+]
+},
+{
+"from": 265,
+"to": 300,
+"recipe": "Elixir of Greater Defense",
+"crafts": 44,
+"path": "main",
+"reagents": [
+{
+"item": "Stonescale Oil",
+"n": 2,
+"id": 13423
+},
+{
+"item": "Sungrass",
+"n": 1,
+"id": 8838
+},
+{
+"item": "Crystal Vial",
+"n": 1,
+"id": 8925
+}
+]
+},
+{
+"from": 265,
+"to": 280,
+"recipe": "Elixir of Greater Defense",
+"crafts": 15,
+"path": "alt",
+"reagents": [
+{
+"item": "Stonescale Oil",
+"n": 2,
+"id": 13423
+},
+{
+"item": "Sungrass",
+"n": 1,
+"id": 8838
+},
+{
+"item": "Crystal Vial",
+"n": 1,
+"id": 8925
+}
+]
+},
+{
+"from": 280,
+"to": 300,
+"recipe": "Greater Stoneshield Potion",
+"crafts": 21,
+"path": "alt",
+"reagents": [
+{
+"item": "Stonescale Oil",
+"n": 3,
+"id": 13423
+},
+{
+"item": "Thorium Ore",
+"n": 1,
+"id": 10620
+},
+{
+"item": "Crystal Vial",
+"n": 1,
+"id": 8925
+}
+]
+}
+]
+},
+"blacksmithing": {
+"materials": {
+"1-150": [
+{
+"item": "Rough Stone",
+"n": 198
+},
+{
+"item": "Silver Bar",
+"n": 14
+},
+{
+"item": "Coarse Stone",
+"n": 120
+},
+{
+"item": "Bronze Bar",
+"n": 238
+},
+{
+"item": "Heavy Stone",
+"n": 90
+},
+{
+"item": "Iron Bar",
+"n": 60
+},
+{
+"item": "Green Dye",
+"n": 10
+}
+],
+"150-210": [
+{
+"item": "Iron Bar",
+"n": 180
+},
+{
+"item": "Green Dye",
+"n": 30
+},
+{
+"item": "Solid Stone",
+"n": 60
+},
+{
+"item": "Steel Bar",
+"n": 75
+},
+{
+"item": "Mithril Bar",
+"n": 204
+}
+],
+"210-245 Mithril Spurs path": [
+{
+"item": "Plans: Mithril Spurs",
+"n": 1
+},
+{
+"item": "Mithril Bar",
+"n": 172
+},
+{
+"item": "Solid Stone",
+"n": 484
+},
+{
+"item": "Dense Stone",
+"n": 16
+}
+],
+"210-240 Heavy Mithril path": [
+{
+"item": "Mithril Bar",
+"n": 316
+},
+{
+"item": "Heavy Leather",
+"n": 24
+},
+{
+"item": "Citrine",
+"n": 12
+},
+{
+"item": "Mageweave Cloth",
+"n": 60
+},
+{
+"item": "Dense Stone",
+"n": 16
+},
+{
+"item": "Thick Leather",
+"n": 18
+},
+{
+"item": "Black Pearl",
+"n": 9
+},
+{
+"item": "Shadowgem",
+"n": 36
+},
+{
+"item": "Solid Stone",
+"n": 28
+}
+],
+"240-300 minimum": [
+{
+"item": "Thorium Bar",
+"n": 870
+},
+{
+"item": "Star Ruby",
+"n": 17
+}
+]
+},
+"steps": [
+{
+"from": 1,
+"to": 25,
+"recipe": "Rough Sharpening Stone",
+"crafts": 30,
+"path": "main",
+"reagents": [
+{
+"item": "Rough Stone",
+"n": 1,
+"id": 2835
+}
+]
+},
+{
+"from": 25,
+"to": 75,
+"recipe": "Rough Grinding Stone",
+"crafts": 84,
+"path": "main",
+"reagents": [
+{
+"item": "Rough Stone",
+"n": 2,
+"id": 2835
+}
+]
+},
+{
+"from": 75,
+"to": 84,
+"recipe": "Coarse Grinding Stone",
+"crafts": 60,
+"path": "main",
+"reagents": [
+{
+"item": "Coarse Stone",
+"n": 2,
+"id": 2836
+}
+]
+},
+{
+"from": 84,
+"to": 95,
+"recipe": "Rough Bronze Leggings",
+"crafts": 11,
+"path": "main",
+"reagents": [
+{
+"item": "Bronze Bar",
+"n": 6,
+"id": 2841
+}
+]
+},
+{
+"from": 95,
+"to": 100,
+"recipe": "Patterned Bronze Bracers",
+"crafts": 5,
+"path": "main",
+"reagents": [
+{
+"item": "Bronze Bar",
+"n": 5,
+"id": 2841
+},
+{
+"item": "Coarse Grinding Stone",
+"n": 2,
+"id": 3478
+}
+]
+},
+{
+"from": 100,
+"to": 115,
+"recipe": "Heavy Grinding Stone",
+"crafts": 30,
+"path": "main",
+"reagents": [
+{
+"item": "Heavy Stone",
+"n": 3,
+"id": 2838
+}
+]
+},
+{
+"from": 115,
+"to": 126,
+"recipe": "Patterned Bronze Bracers",
+"crafts": 11,
+"path": "main",
+"reagents": [
+{
+"item": "Bronze Bar",
+"n": 5,
+"id": 2841
+},
+{
+"item": "Coarse Grinding Stone",
+"n": 2,
+"id": 3478
+}
+]
+},
+{
+"from": 126,
+"to": 136,
+"recipe": "Silvered Bronze Boots",
+"crafts": 10,
+"path": "main",
+"reagents": [
+{
+"item": "Bronze Bar",
+"n": 6,
+"id": 2841
+},
+{
+"item": "Silver Bar",
+"n": 1,
+"id": 2842
+},
+{
+"item": "Coarse Grinding Stone",
+"n": 2,
+"id": 3478
+}
+]
+},
+{
+"from": 136,
+"to": 140,
+"recipe": "Silvered Bronze Gauntlets",
+"crafts": 4,
+"path": "main",
+"reagents": [
+{
+"item": "Bronze Bar",
+"n": 8,
+"id": 2841
+},
+{
+"item": "Silver Bar",
+"n": 1,
+"id": 2842
+},
+{
+"item": "Coarse Grinding Stone",
+"n": 2,
+"id": 3478
+}
+]
+},
+{
+"from": 140,
+"to": 175,
+"recipe": "Green Iron Bracers",
+"crafts": 40,
+"path": "main",
+"reagents": [
+{
+"item": "Iron Bar",
+"n": 6,
+"id": 3575
+},
+{
+"item": "Green Dye",
+"n": 1,
+"id": 2605
+}
+]
+},
+{
+"from": 175,
+"to": 180,
+"recipe": "Solid Grinding Stone",
+"crafts": 8,
+"path": "main",
+"reagents": [
+{
+"item": "Solid Stone",
+"n": 4,
+"id": 7912
+}
+]
+},
+{
+"from": 180,
+"to": 185,
+"recipe": "Solid Sharpening Stone",
+"crafts": 28,
+"path": "main",
+"reagents": [
+{
+"item": "Solid Stone",
+"n": 1,
+"id": 7912
+}
+]
+},
+{
+"from": 185,
+"to": 195,
+"recipe": "Golden Scale Bracers",
+"crafts": 15,
+"path": "main",
+"reagents": [
+{
+"item": "Steel Bar",
+"n": 5,
+"id": 3859
+},
+{
+"item": "Heavy Grinding Stone",
+"n": 2,
+"id": 3486
+}
+]
+},
+{
+"from": 195,
+"to": 210,
+"recipe": "Mithril Plate Pants",
+"crafts": 17,
+"path": "main",
+"reagents": [
+{
+"item": "Mithril Bar",
+"n": 12,
+"id": 3860
+}
+]
+},
+{
+"from": 210,
+"to": 225,
+"recipe": "Mithril Spurs",
+"crafts": 15,
+"path": "spurs",
+"reagents": [
+{
+"item": "Mithril Bar",
+"n": 4,
+"id": 3860
+},
+{
+"item": "Solid Grinding Stone",
+"n": 3,
+"id": 7966
+}
+]
+},
+{
+"from": 225,
+"to": 235,
+"recipe": "Dense Sharpening Stone",
+"crafts": 16,
+"path": "spurs",
+"reagents": [
+{
+"item": "Dense Stone",
+"n": 1,
+"id": 12365
+}
+]
+},
+{
+"from": 235,
+"to": 245,
+"recipe": "Mithril Spurs",
+"crafts": 28,
+"path": "spurs",
+"reagents": [
+{
+"item": "Mithril Bar",
+"n": 4,
+"id": 3860
+},
+{
+"item": "Solid Grinding Stone",
+"n": 3,
+"id": 7966
+}
+]
+},
+{
+"from": 210,
+"to": 215,
+"recipe": "Heavy Mithril Axe",
+"crafts": 6,
+"path": "heavy-mithril",
+"reagents": [
+{
+"item": "Mithril Bar",
+"n": 12,
+"id": 3860
+},
+{
+"item": "Citrine",
+"n": 2,
+"id": 3864
+},
+{
+"item": "Solid Grinding Stone",
+"n": 1,
+"id": 7966
+},
+{
+"item": "Heavy Leather",
+"n": 4,
+"id": 4234
+}
+]
+},
+{
+"from": 215,
+"to": 225,
+"recipe": "Mithril Coif",
+"crafts": 10,
+"path": "heavy-mithril",
+"reagents": [
+{
+"item": "Mithril Bar",
+"n": 10,
+"id": 3860
+},
+{
+"item": "Mageweave Cloth",
+"n": 6,
+"id": 4338
+}
+]
+},
+{
+"from": 225,
+"to": 235,
+"recipe": "Dense Sharpening Stone",
+"crafts": 16,
+"path": "heavy-mithril",
+"reagents": [
+{
+"item": "Dense Stone",
+"n": 1,
+"id": 12365
+}
+]
+},
+{
+"from": 235,
+"to": 240,
+"recipe": "Big Black Mace",
+"crafts": 9,
+"path": "heavy-mithril",
+"reagents": [
+{
+"item": "Mithril Bar",
+"n": 16,
+"id": 3860
+},
+{
+"item": "Black Pearl",
+"n": 1,
+"id": 7971
+},
+{
+"item": "Shadowgem",
+"n": 4,
+"id": 1210
+},
+{
+"item": "Solid Grinding Stone",
+"n": 1,
+"id": 7966
+},
+{
+"item": "Thick Leather",
+"n": 2,
+"id": 4304
+}
+]
+},
+{
+"from": 235,
+"to": 240,
+"recipe": "Heavy Mithril Boots",
+"crafts": 11,
+"path": "heavy-mithril-alt",
+"reagents": [
+{
+"item": "Mithril Bar",
+"n": 14,
+"id": 3860
+},
+{
+"item": "Thick Leather",
+"n": 4,
+"id": 4304
+}
+]
+},
+{
+"from": 240,
+"to": 245,
+"recipe": "Imperial Plate Belt",
+"crafts": 5,
+"path": "imperial",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 22,
+"id": 12359
+},
+{
+"item": "Rugged Leather",
+"n": 6,
+"id": 8170
+},
+{
+"item": "Aquamarine",
+"n": 1,
+"id": 7909
+}
+]
+},
+{
+"from": 245,
+"to": 255,
+"recipe": "Dazzling Mithril Rapier",
+"crafts": 21,
+"path": "245-option",
+"reagents": [
+{
+"item": "Mithril Bar",
+"n": 14,
+"id": 3860
+},
+{
+"item": "Aquamarine",
+"n": 1,
+"id": 7909
+},
+{
+"item": "Lesser Moonstone",
+"n": 2,
+"id": 1705
+},
+{
+"item": "Moss Agate",
+"n": 2,
+"id": 1206
+},
+{
+"item": "Solid Grinding Stone",
+"n": 1,
+"id": 7966
+},
+{
+"item": "Mageweave Cloth",
+"n": 2,
+"id": 4338
+}
+]
+},
+{
+"from": 245,
+"to": 255,
+"recipe": "Runed Mithril Hammer",
+"crafts": 15,
+"path": "245-option",
+"reagents": [
+{
+"item": "Mithril Bar",
+"n": 18,
+"id": 3860
+},
+{
+"item": "Core of Earth",
+"n": 2,
+"id": 7075
+},
+{
+"item": "Solid Grinding Stone",
+"n": 1,
+"id": 7966
+},
+{
+"item": "Thick Leather",
+"n": 4,
+"id": 4304
+}
+]
+},
+{
+"from": 245,
+"to": 255,
+"recipe": "Thorium Bracers",
+"crafts": 12,
+"path": "245-option",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 12,
+"id": 12359
+},
+{
+"item": "Blue Power Crystal",
+"n": 4,
+"id": 11184
+}
+]
+},
+{
+"from": 245,
+"to": 255,
+"recipe": "Thorium Belt",
+"crafts": 16,
+"path": "245-option",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 12,
+"id": 12359
+},
+{
+"item": "Red Power Crystal",
+"n": 4,
+"id": 11186
+}
+]
+},
+{
+"from": 245,
+"to": 270,
+"recipe": "Imperial Plate Bracers",
+"crafts": 27,
+"path": "imperial",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 20,
+"id": 12359
+},
+{
+"item": "Star Ruby",
+"n": 1,
+"id": 7910
+}
+]
+},
+{
+"from": 255,
+"to": 270,
+"recipe": "Imperial Plate Bracers",
+"crafts": 17,
+"path": "main",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 20,
+"id": 12359
+},
+{
+"item": "Star Ruby",
+"n": 1,
+"id": 7910
+}
+]
+},
+{
+"from": 255,
+"to": 270,
+"recipe": "Thorium Boots",
+"crafts": 15,
+"path": "255-alt",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 20,
+"id": 12359
+},
+{
+"item": "Rugged Leather",
+"n": 8,
+"id": 8170
+},
+{
+"item": "Green Power Crystal",
+"n": 4,
+"id": 11185
+}
+]
+},
+{
+"from": 255,
+"to": 270,
+"recipe": "Thorium Helm",
+"crafts": 15,
+"path": "255-alt",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 24,
+"id": 12359
+},
+{
+"item": "Star Ruby",
+"n": 1,
+"id": 7910
+},
+{
+"item": "Yellow Power Crystal",
+"n": 4,
+"id": 11188
+}
+]
+},
+{
+"from": 270,
+"to": 275,
+"recipe": "Imperial Plate Bracers",
+"crafts": 11,
+"path": "thorium-leggings",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 20,
+"id": 12359
+},
+{
+"item": "Star Ruby",
+"n": 1,
+"id": 7910
+}
+]
+},
+{
+"from": 275,
+"to": 300,
+"recipe": "Thorium Leggings",
+"crafts": 27,
+"path": "thorium-leggings",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 26,
+"id": 12359
+},
+{
+"item": "Red Power Crystal",
+"n": 4,
+"id": 11186
+}
+]
+},
+{
+"from": 270,
+"to": 290,
+"recipe": "Radiant Boots",
+"crafts": 22,
+"path": "radiant",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 14,
+"id": 12359
+},
+{
+"item": "Heart of Fire",
+"n": 4,
+"id": 7077
+}
+]
+},
+{
+"from": 290,
+"to": 300,
+"recipe": "Radiant Leggings",
+"crafts": 10,
+"path": "radiant",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 20,
+"id": 12359
+},
+{
+"item": "Heart of Fire",
+"n": 4,
+"id": 7077
+}
+]
+},
+{
+"from": 270,
+"to": 290,
+"recipe": "Imperial Plate Boots",
+"crafts": 20,
+"path": "imperial",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 34,
+"id": 12359
+},
+{
+"item": "Star Ruby",
+"n": 1,
+"id": 7910
+},
+{
+"item": "Aquamarine",
+"n": 1,
+"id": 7909
+}
+]
+},
+{
+"from": 290,
+"to": 300,
+"recipe": "Imperial Plate Leggings",
+"crafts": 10,
+"path": "imperial",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 44,
+"id": 12359
+},
+{
+"item": "Star Ruby",
+"n": 2,
+"id": 7910
+}
+]
+}
+]
+},
+"enchanting": {
+"materials": {
+"1-150": [
+{
+"item": "Mote of Magic",
+"n": 20
+},
+{
+"item": "Copper Rod",
+"n": 1
+},
+{
+"item": "Strange Dust",
+"n": 256
+},
+{
+"item": "Silver Rod",
+"n": 1
+},
+{
+"item": "Shadowgem",
+"n": 1
+},
+{
+"item": "Lesser Magic Essence",
+"n": 4
+},
+{
+"item": "Strange Dust",
+"n": 3
+}
+],
+"1-150 alt for the 256 Strange Dust": [
+{
+"item": "Lesser Magic Essence",
+"n": 292
+},
+{
+"item": "Simple Wood",
+"n": 23
+}
+],
+"150-225": [
+{
+"item": "Soul Dust",
+"n": 61
+},
+{
+"item": "Golden Rod",
+"n": 1
+},
+{
+"item": "Iridescent Pearl",
+"n": 1
+},
+{
+"item": "Greater Astral Essence",
+"n": 1
+},
+{
+"item": "Maple Seed",
+"n": 32
+},
+{
+"item": "Leaded Vial",
+"n": 45
+},
+{
+"item": "Vision Dust",
+"n": 31
+},
+{
+"item": "Truesilver Rod",
+"n": 1
+},
+{
+"item": "Black Pearl",
+"n": 1
+},
+{
+"item": "Greater Mystic Essence",
+"n": 1
+},
+{
+"item": "Stranglethorn Seed",
+"n": 50
+}
+],
+"225-300": [
+{
+"item": "Vision Dust",
+"n": 37
+},
+{
+"item": "Dream Dust",
+"n": 104
+},
+{
+"item": "Purple Lotus",
+"n": 26
+},
+{
+"item": "Crystal Vial",
+"n": 55
+},
+{
+"item": "Firebloom",
+"n": 52
+},
+{
+"item": "Illusion Dust",
+"n": 88
+},
+{
+"item": "Greater Eternal Essence",
+"n": 4
+},
+{
+"item": "Small Brilliant Shard",
+"n": 4
+},
+{
+"item": "Large Brilliant Shard",
+"n": 2
+},
+{
+"item": "Arcanite Rod",
+"n": 1
+},
+{
+"item": "Golden Pearl",
+"n": 1
+}
+]
+},
+"steps": [
+{
+"from": 1,
+"to": 2,
+"recipe": "Runed Copper Rod",
+"crafts": 1,
+"path": "main",
+"reagents": [
+{
+"item": "Copper Rod",
+"n": 1,
+"id": 6217
+},
+{
+"item": "Mote of Magic",
+"n": 1,
+"id": null
+}
+]
+},
+{
+"from": 2,
+"to": 21,
+"recipe": "Enchant Bracer - Inferior Stamina",
+"crafts": 19,
+"path": "main",
+"reagents": [
+{
+"item": "Mote of Magic",
+"n": 1,
+"id": null
+}
+]
+},
+{
+"from": 21,
+"to": 70,
+"recipe": "Enchant Chest - Inferior Stamina",
+"crafts": 49,
+"path": "dust",
+"reagents": [
+{
+"item": "Strange Dust",
+"n": 1,
+"id": 10940
+}
+]
+},
+{
+"from": 21,
+"to": 70,
+"recipe": "Enchant Bracer - Minor Deflect",
+"crafts": 49,
+"path": "essence",
+"reagents": [
+{
+"item": "Lesser Magic Essence",
+"n": 1,
+"id": 10938
+}
+]
+},
+{
+"from": 70,
+"to": 109,
+"recipe": "Enchant Chest - Minor Absorption",
+"crafts": 49,
+"path": "essence",
+"reagents": [
+{
+"item": "Lesser Magic Essence",
+"n": 1,
+"id": 10938
+}
+]
+},
+{
+"from": 70,
+"to": 85,
+"recipe": "Enchant Chest - Inferior Stamina",
+"crafts": 21,
+"path": "dust",
+"reagents": [
+{
+"item": "Strange Dust",
+"n": 1,
+"id": 10940
+}
+]
+},
+{
+"from": 85,
+"to": 100,
+"recipe": "Enchant Bracer - Minor Stamina",
+"crafts": 15,
+"path": "dust",
+"reagents": [
+{
+"item": "Strange Dust",
+"n": 2,
+"id": 10940
+}
+]
+},
+{
+"from": 100,
+"to": 109,
+"recipe": "Enchant Cloak - Minor Protection",
+"crafts": 9,
+"path": "dust",
+"reagents": [
+{
+"item": "Strange Dust",
+"n": 2,
+"id": 10940
+}
+]
+},
+{
+"from": 109,
+"to": 110,
+"recipe": "Runed Silver Rod",
+"crafts": 1,
+"path": "main",
+"reagents": [
+{
+"item": "Silver Rod",
+"n": 1,
+"id": 6338
+},
+{
+"item": "Strange Dust",
+"n": 3,
+"id": 10940
+},
+{
+"item": "Lesser Magic Essence",
+"n": 4,
+"id": 10938
+},
+{
+"item": "Shadowgem",
+"n": 1,
+"id": 1210
+}
+]
+},
+{
+"from": 110,
+"to": 125,
+"recipe": "Greater Magic Wand",
+"crafts": 23,
+"path": "essence",
+"reagents": [
+{
+"item": "Simple Wood",
+"n": 1,
+"id": 4470
+},
+{
+"item": "Lesser Magic Essence",
+"n": 2,
+"id": 10938
+}
+]
+},
+{
+"from": 110,
+"to": 130,
+"recipe": "Enchant Cloak - Minor Protection",
+"crafts": 29,
+"path": "dust",
+"reagents": [
+{
+"item": "Strange Dust",
+"n": 2,
+"id": 10940
+}
+]
+},
+{
+"from": 125,
+"to": 150,
+"recipe": "Enchant 2H Weapon - Lesser Intellect",
+"crafts": 37,
+"path": "essence",
+"reagents": [
+{
+"item": "Lesser Magic Essence",
+"n": 4,
+"id": 10938
+}
+]
+},
+{
+"from": 130,
+"to": 150,
+"recipe": "Enchant Boots - Minor Stamina",
+"crafts": 20,
+"path": "dust",
+"reagents": [
+{
+"item": "Strange Dust",
+"n": 4,
+"id": 10940
+}
+]
+},
+{
+"from": 130,
+"to": 150,
+"recipe": "Enchant Bracer - Lesser Stamina",
+"crafts": 20,
+"path": "dust-alt",
+"reagents": [
+{
+"item": "Soul Dust",
+"n": 1,
+"id": 11083
+}
+]
+},
+{
+"from": 150,
+"to": 151,
+"recipe": "Runed Golden Rod",
+"crafts": 1,
+"path": "main",
+"reagents": [
+{
+"item": "Golden Rod",
+"n": 1,
+"id": 11128
+},
+{
+"item": "Iridescent Pearl",
+"n": 1,
+"id": 5500
+},
+{
+"item": "Greater Astral Essence",
+"n": 1,
+"id": 11082
+},
+{
+"item": "Soul Dust",
+"n": 1,
+"id": 11083
+}
+]
+},
+{
+"from": 151,
+"to": 165,
+"recipe": "Minor Mana Oil",
+"crafts": 16,
+"path": "main",
+"reagents": [
+{
+"item": "Soul Dust",
+"n": 1,
+"id": 11083
+},
+{
+"item": "Maple Seed",
+"n": 2,
+"id": 17034
+},
+{
+"item": "Leaded Vial",
+"n": 1,
+"id": 3372
+}
+]
+},
+{
+"from": 165,
+"to": 200,
+"recipe": "Enchant Boots - Lesser Agility",
+"crafts": 44,
+"path": "main",
+"reagents": [
+{
+"item": "Soul Dust",
+"n": 1,
+"id": 11083
+}
+]
+},
+{
+"from": 185,
+"to": 200,
+"recipe": "Enchant Bracer - Strength",
+"crafts": 15,
+"path": "alt",
+"reagents": [
+{
+"item": "Vision Dust",
+"n": 1,
+"id": 11137
+}
+]
+},
+{
+"from": 200,
+"to": 201,
+"recipe": "Runed Truesilver Rod",
+"crafts": 1,
+"path": "main",
+"reagents": [
+{
+"item": "Truesilver Rod",
+"n": 1,
+"id": 11144
+},
+{
+"item": "Black Pearl",
+"n": 1,
+"id": 7971
+},
+{
+"item": "Greater Mystic Essence",
+"n": 1,
+"id": 11135
+},
+{
+"item": "Vision Dust",
+"n": 1,
+"id": 11137
+}
+]
+},
+{
+"from": 201,
+"to": 220,
+"recipe": "Lesser Wizard Oil",
+"crafts": 25,
+"path": "main",
+"reagents": [
+{
+"item": "Vision Dust",
+"n": 1,
+"id": 11137
+},
+{
+"item": "Stranglethorn Seed",
+"n": 2,
+"id": 17035
+},
+{
+"item": "Leaded Vial",
+"n": 1,
+"id": 3372
+}
+]
+},
+{
+"from": 220,
+"to": 225,
+"recipe": "Enchant Cloak - Greater Defense",
+"crafts": 5,
+"path": "main",
+"reagents": [
+{
+"item": "Vision Dust",
+"n": 1,
+"id": 11137
+}
+]
+},
+{
+"from": 225,
+"to": 250,
+"recipe": "Enchant Gloves - Agility",
+"crafts": 37,
+"path": "main",
+"reagents": [
+{
+"item": "Vision Dust",
+"n": 1,
+"id": 11137
+}
+]
+},
+{
+"from": 250,
+"to": 270,
+"recipe": "Lesser Mana Oil",
+"crafts": 26,
+"path": "main",
+"reagents": [
+{
+"item": "Dream Dust",
+"n": 1,
+"id": 11176
+},
+{
+"item": "Purple Lotus",
+"n": 1,
+"id": 8831
+},
+{
+"item": "Crystal Vial",
+"n": 1,
+"id": 8925
+}
+]
+},
+{
+"from": 250,
+"to": 270,
+"recipe": "Enchant Bracer - Greater Strength",
+"crafts": 23,
+"path": "alt",
+"reagents": [
+{
+"item": "Dream Dust",
+"n": 1,
+"id": 11176
+},
+{
+"item": "Lesser Nether Essence",
+"n": 2,
+"id": 11174
+}
+]
+},
+{
+"from": 270,
+"to": 275,
+"recipe": "Enchant Shield - Greater Stamina",
+"crafts": 5,
+"path": "main",
+"reagents": [
+{
+"item": "Dream Dust",
+"n": 6,
+"id": 11176
+}
+]
+},
+{
+"from": 275,
+"to": 295,
+"recipe": "Wizard Oil",
+"crafts": 26,
+"path": "main",
+"reagents": [
+{
+"item": "Illusion Dust",
+"n": 3,
+"id": 16204
+},
+{
+"item": "Firebloom",
+"n": 2,
+"id": 4625
+},
+{
+"item": "Crystal Vial",
+"n": 1,
+"id": 8925
+}
+]
+},
+{
+"from": 295,
+"to": 299,
+"recipe": "Enchant Shield - Greater Stamina",
+"crafts": 8,
+"path": "main",
+"reagents": [
+{
+"item": "Dream Dust",
+"n": 6,
+"id": 11176
+}
+]
+},
+{
+"from": 299,
+"to": 300,
+"recipe": "Runed Arcanite Rod",
+"crafts": 1,
+"path": "main",
+"reagents": [
+{
+"item": "Arcanite Rod",
+"n": 1,
+"id": 16206
+},
+{
+"item": "Golden Pearl",
+"n": 1,
+"id": 13926
+},
+{
+"item": "Illusion Dust",
+"n": 10,
+"id": 16204
+},
+{
+"item": "Greater Eternal Essence",
+"n": 4,
+"id": 16203
+},
+{
+"item": "Small Brilliant Shard",
+"n": 4,
+"id": 14343
+},
+{
+"item": "Large Brilliant Shard",
+"n": 2,
+"id": 14344
+}
+]
+}
+]
+},
+"engineering": {
+"materials": {
+"1-150": [
+{
+"item": "Rough Stone",
+"n": 56
+},
+{
+"item": "Copper Bar",
+"n": 62
+},
+{
+"item": "Linen Cloth",
+"n": 37
+},
+{
+"item": "Coarse Stone",
+"n": 27
+},
+{
+"item": "Silver Bar",
+"n": 10
+},
+{
+"item": "Bronze Bar",
+"n": 75
+},
+{
+"item": "Weak Flux",
+"n": 27
+},
+{
+"item": "Heavy Stone",
+"n": 98
+}
+],
+"150-225": [
+{
+"item": "Bronze Bar",
+"n": 126
+},
+{
+"item": "Iron Bar",
+"n": 9
+},
+{
+"item": "Gold Bar",
+"n": 3
+},
+{
+"item": "Steel Bar",
+"n": 4
+},
+{
+"item": "Solid Stone",
+"n": 138
+},
+{
+"item": "Mithril Bar",
+"n": 75
+},
+{
+"item": "Mageweave Cloth",
+"n": 21
+}
+],
+"225-300": [
+{
+"item": "Mithril Bar",
+"n": 92
+},
+{
+"item": "Dense Stone",
+"n": 30
+},
+{
+"item": "Thorium Bar",
+"n": 111
+},
+{
+"item": "Runecloth",
+"n": 27
+}
+],
+"225-300 extra without Thorium Shells": [
+{
+"item": "Thorium Bar",
+"n": 66
+}
+]
+},
+"steps": [
+{
+"from": 1,
+"to": 35,
+"recipe": "Rough Blasting Powder",
+"crafts": 56,
+"path": "main",
+"reagents": [
+{
+"item": "Rough Stone",
+"n": 1,
+"id": 2835
+}
+]
+},
+{
+"from": 35,
+"to": 55,
+"recipe": "Handful of Copper Bolts",
+"crafts": 28,
+"path": "main",
+"reagents": [
+{
+"item": "Copper Bar",
+"n": 1,
+"id": 2840
+}
+]
+},
+{
+"from": 55,
+"to": 56,
+"recipe": "Arclight Spanner",
+"crafts": 1,
+"path": "main",
+"reagents": [
+{
+"item": "Copper Bar",
+"n": 6,
+"id": 2840
+}
+]
+},
+{
+"from": 56,
+"to": 75,
+"recipe": "Rough Copper Bomb",
+"crafts": 28,
+"path": "main",
+"reagents": [
+{
+"item": "Copper Bar",
+"n": 1,
+"id": 2840
+},
+{
+"item": "Handful of Copper Bolts",
+"n": 1,
+"id": 4359
+},
+{
+"item": "Rough Blasting Powder",
+"n": 2,
+"id": 4357
+},
+{
+"item": "Linen Cloth",
+"n": 1,
+"id": 2589
+}
+]
+},
+{
+"from": 75,
+"to": 93,
+"recipe": "Coarse Blasting Powder",
+"crafts": 27,
+"path": "main",
+"reagents": [
+{
+"item": "Coarse Stone",
+"n": 1,
+"id": 2836
+}
+]
+},
+{
+"from": 93,
+"to": 97,
+"recipe": "Coarse Dynamite",
+"crafts": 9,
+"path": "main",
+"reagents": [
+{
+"item": "Coarse Blasting Powder",
+"n": 3,
+"id": 4364
+},
+{
+"item": "Linen Cloth",
+"n": 1,
+"id": 2589
+}
+]
+},
+{
+"from": 97,
+"to": 105,
+"recipe": "Silver Contact",
+"crafts": 10,
+"path": "main",
+"reagents": [
+{
+"item": "Silver Bar",
+"n": 1,
+"id": 2842
+}
+]
+},
+{
+"from": 105,
+"to": 125,
+"recipe": "Bronze Tube",
+"crafts": 27,
+"path": "main",
+"reagents": [
+{
+"item": "Bronze Bar",
+"n": 2,
+"id": 2841
+},
+{
+"item": "Weak Flux",
+"n": 1,
+"id": 2880
+}
+]
+},
+{
+"from": 125,
+"to": 145,
+"recipe": "Heavy Blasting Powder",
+"crafts": 98,
+"path": "main",
+"reagents": [
+{
+"item": "Heavy Stone",
+"n": 1,
+"id": 2838
+}
+]
+},
+{
+"from": 145,
+"to": 150,
+"recipe": "Big Bronze Bomb",
+"crafts": 7,
+"path": "main",
+"reagents": [
+{
+"item": "Heavy Blasting Powder",
+"n": 2,
+"id": 4377
+},
+{
+"item": "Bronze Bar",
+"n": 3,
+"id": 2841
+},
+{
+"item": "Silver Contact",
+"n": 1,
+"id": 4404
+}
+]
+},
+{
+"from": 150,
+"to": 170,
+"recipe": "Big Bronze Bomb",
+"crafts": 42,
+"path": "main",
+"reagents": [
+{
+"item": "Heavy Blasting Powder",
+"n": 2,
+"id": 4377
+},
+{
+"item": "Bronze Bar",
+"n": 3,
+"id": 2841
+},
+{
+"item": "Silver Contact",
+"n": 1,
+"id": 4404
+}
+]
+},
+{
+"from": 170,
+"to": 175,
+"recipe": "Gold Power Core",
+"crafts": 3,
+"path": "main",
+"reagents": [
+{
+"item": "Gold Bar",
+"n": 1,
+"id": 3577
+}
+]
+},
+{
+"from": 170,
+"to": 175,
+"recipe": "Gyrochronatom",
+"crafts": 5,
+"path": "main",
+"reagents": [
+{
+"item": "Iron Bar",
+"n": 1,
+"id": 3575
+},
+{
+"item": "Gold Power Core",
+"n": 1,
+"id": 10558
+}
+]
+},
+{
+"from": 175,
+"to": 193,
+"recipe": "Solid Blasting Powder",
+"crafts": 69,
+"path": "main",
+"reagents": [
+{
+"item": "Solid Stone",
+"n": 2,
+"id": 7912
+}
+]
+},
+{
+"from": 193,
+"to": 195,
+"recipe": "Gyromatic Micro-Adjustor",
+"crafts": 1,
+"path": "main",
+"reagents": [
+{
+"item": "Steel Bar",
+"n": 4,
+"id": 3859
+}
+]
+},
+{
+"from": 193,
+"to": 195,
+"recipe": "Gyrochronatom",
+"crafts": 4,
+"path": "main",
+"reagents": [
+{
+"item": "Iron Bar",
+"n": 1,
+"id": 3575
+},
+{
+"item": "Gold Power Core",
+"n": 1,
+"id": 10558
+}
+]
+},
+{
+"from": 195,
+"to": 200,
+"recipe": "Mithril Tube",
+"crafts": 6,
+"path": "main",
+"reagents": [
+{
+"item": "Mithril Bar",
+"n": 3,
+"id": 3860
+}
+]
+},
+{
+"from": 200,
+"to": 215,
+"recipe": "Unstable Trigger",
+"crafts": 21,
+"path": "main",
+"reagents": [
+{
+"item": "Mithril Bar",
+"n": 1,
+"id": 3860
+},
+{
+"item": "Mageweave Cloth",
+"n": 1,
+"id": 4338
+},
+{
+"item": "Solid Blasting Powder",
+"n": 1,
+"id": 10505
+}
+]
+},
+{
+"from": 215,
+"to": 238,
+"recipe": "Mithril Casing",
+"crafts": 40,
+"path": "main",
+"reagents": [
+{
+"item": "Mithril Bar",
+"n": 3,
+"id": 3860
+}
+]
+},
+{
+"from": 238,
+"to": 250,
+"recipe": "Hi-Explosive Bomb",
+"crafts": 20,
+"path": "main",
+"reagents": [
+{
+"item": "Mithril Casing",
+"n": 2,
+"id": 10561
+},
+{
+"item": "Unstable Trigger",
+"n": 1,
+"id": 10560
+},
+{
+"item": "Solid Blasting Powder",
+"n": 2,
+"id": 10505
+}
+]
+},
+{
+"from": 250,
+"to": 260,
+"recipe": "Dense Blasting Powder",
+"crafts": 15,
+"path": "main",
+"reagents": [
+{
+"item": "Dense Stone",
+"n": 2,
+"id": 12365
+}
+]
+},
+{
+"from": 250,
+"to": 260,
+"recipe": "Mithril Gyro-Shot",
+"crafts": 4,
+"path": "main",
+"reagents": [
+{
+"item": "Mithril Bar",
+"n": 2,
+"id": 3860
+},
+{
+"item": "Solid Blasting Powder",
+"n": 2,
+"id": 10505
+}
+]
+},
+{
+"from": 260,
+"to": 280,
+"recipe": "Thorium Widget",
+"crafts": 20,
+"path": "main",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 3,
+"id": 12359
+},
+{
+"item": "Runecloth",
+"n": 1,
+"id": 14047
+}
+]
+},
+{
+"from": 260,
+"to": 280,
+"recipe": "Thorium Grenade",
+"crafts": 10,
+"path": "alt",
+"reagents": [
+{
+"item": "Thorium Widget",
+"n": 1,
+"id": 15994
+},
+{
+"item": "Thorium Bar",
+"n": 3,
+"id": 12359
+},
+{
+"item": "Dense Blasting Powder",
+"n": 3,
+"id": 15992
+},
+{
+"item": "Runecloth",
+"n": 3,
+"id": 14047
+}
+]
+},
+{
+"from": 280,
+"to": 285,
+"recipe": "Thorium Widget",
+"crafts": 7,
+"path": "main",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 3,
+"id": 12359
+},
+{
+"item": "Runecloth",
+"n": 1,
+"id": 14047
+}
+]
+},
+{
+"from": 285,
+"to": 300,
+"recipe": "Thorium Shells",
+"crafts": 15,
+"path": "main",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 2,
+"id": 12359
+},
+{
+"item": "Dense Blasting Powder",
+"n": 1,
+"id": 15992
+}
+]
+},
+{
+"from": 285,
+"to": 300,
+"recipe": "Thorium Tube",
+"crafts": 16,
+"path": "alt",
+"reagents": [
+{
+"item": "Thorium Bar",
+"n": 6,
+"id": 12359
+}
+]
+}
+]
+},
+"leatherworking": {
+"materials": {
+"1-150": [
+{
+"item": "Ruined Leather Scraps",
+"n": 105
+},
+{
+"item": "Light Leather",
+"n": 247
+},
+{
+"item": "Light Hide",
+"n": 10
+},
+{
+"item": "Medium Leather",
+"n": 152
+},
+{
+"item": "Medium Hide",
+"n": 20
+},
+{
+"item": "Heavy Hide",
+"n": 25
+},
+{
+"item": "Salt",
+"n": 105
+},
+{
+"item": "Coarse Thread",
+"n": 124
+},
+{
+"item": "Fine Thread",
+"n": 72
+},
+{
+"item": "Gray Dye",
+"n": 20
+}
+],
+"150-225": [
+{
+"item": "Heavy Leather",
+"n": 292
+},
+{
+"item": "Iron Buckle",
+"n": 10
+},
+{
+"item": "Thick Leather",
+"n": 390
+},
+{
+"item": "Fine Thread",
+"n": 50
+},
+{
+"item": "Silken Thread",
+"n": 134
+}
+],
+"225-265": [
+{
+"item": "Thick Leather",
+"n": 224
+},
+{
+"item": "Silken Thread",
+"n": 64
+},
+{
+"item": "Rugged Leather",
+"n": 288
+},
+{
+"item": "Blue Dye",
+"n": 36
+},
+{
+"item": "Rune Thread",
+"n": 36
+}
+],
+"265-300 (range by pattern)": [
+{
+"item": "Rugged Leather",
+"n": "410-688"
+},
+{
+"item": "Runecloth",
+"n": "0-490"
+}
+]
+},
+"steps": [
+{
+"from": 1,
+"to": 30,
+"recipe": "Light Leather",
+"crafts": 35,
+"path": "main",
+"reagents": [
+{
+"item": "Ruined Leather Scraps",
+"n": 3,
+"id": 2934
+}
+]
+},
+{
+"from": 30,
+"to": 40,
+"recipe": "Cured Light Hide",
+"crafts": 10,
+"path": "main",
+"reagents": [
+{
+"item": "Light Hide",
+"n": 1,
+"id": 783
+},
+{
+"item": "Salt",
+"n": 1,
+"id": 4289
+}
+]
+},
+{
+"from": 30,
+"to": 40,
+"recipe": "Light Armor Kit",
+"crafts": 14,
+"path": "alt",
+"reagents": [
+{
+"item": "Light Leather",
+"n": 1,
+"id": 2318
+}
+]
+},
+{
+"from": 40,
+"to": 70,
+"recipe": "Embossed Leather Gloves",
+"crafts": 30,
+"path": "main",
+"reagents": [
+{
+"item": "Light Leather",
+"n": 3,
+"id": 2318
+},
+{
+"item": "Coarse Thread",
+"n": 2,
+"id": 2320
+}
+]
+},
+{
+"from": 70,
+"to": 80,
+"recipe": "Embossed Leather Pants",
+"crafts": 10,
+"path": "main",
+"reagents": [
+{
+"item": "Cured Light Hide",
+"n": 1,
+"id": 4231
+},
+{
+"item": "Light Leather",
+"n": 6,
+"id": 2318
+},
+{
+"item": "Coarse Thread",
+"n": 2,
+"id": 2320
+}
+]
+},
+{
+"from": 70,
+"to": 80,
+"recipe": "Embossed Leather Gloves",
+"crafts": 14,
+"path": "alt",
+"reagents": [
+{
+"item": "Light Leather",
+"n": 3,
+"id": 2318
+},
+{
+"item": "Coarse Thread",
+"n": 2,
+"id": 2320
+}
+]
+},
+{
+"from": 80,
+"to": 95,
+"recipe": "Cured Medium Hide",
+"crafts": 20,
+"path": "main",
+"reagents": [
+{
+"item": "Medium Hide",
+"n": 1,
+"id": 4232
+},
+{
+"item": "Salt",
+"n": 1,
+"id": 4289
+}
+]
+},
+{
+"from": 80,
+"to": 95,
+"recipe": "Fine Leather Belt",
+"crafts": 19,
+"path": "alt",
+"reagents": [
+{
+"item": "Light Leather",
+"n": 6,
+"id": 2318
+},
+{
+"item": "Coarse Thread",
+"n": 2,
+"id": 2320
+}
+]
+},
+{
+"from": 95,
+"to": 105,
+"recipe": "Fine Leather Belt",
+"crafts": 22,
+"path": "main",
+"reagents": [
+{
+"item": "Light Leather",
+"n": 6,
+"id": 2318
+},
+{
+"item": "Coarse Thread",
+"n": 2,
+"id": 2320
+}
+]
+},
+{
+"from": 105,
+"to": 125,
+"recipe": "Dark Leather Belt",
+"crafts": 20,
+"path": "main",
+"reagents": [
+{
+"item": "Fine Leather Belt",
+"n": 1,
+"id": 4246
+},
+{
+"item": "Cured Medium Hide",
+"n": 1,
+"id": 4233
+},
+{
+"item": "Fine Thread",
+"n": 2,
+"id": 2321
+},
+{
+"item": "Gray Dye",
+"n": 1,
+"id": 4340
+}
+]
+},
+{
+"from": 105,
+"to": 120,
+"recipe": "Dark Leather Pants",
+"crafts": 16,
+"path": "alt",
+"reagents": [
+{
+"item": "Medium Leather",
+"n": 12,
+"id": 2319
+},
+{
+"item": "Gray Dye",
+"n": 1,
+"id": 4340
+},
+{
+"item": "Fine Thread",
+"n": 1,
+"id": 2321
+}
+]
+},
+{
+"from": 125,
+"to": 130,
+"recipe": "Heavy Leather",
+"crafts": 8,
+"path": "main",
+"reagents": [
+{
+"item": "Medium Leather",
+"n": 5,
+"id": 2319
+}
+]
+},
+{
+"from": 130,
+"to": 143,
+"recipe": "Cured Heavy Hide",
+"crafts": 25,
+"path": "main",
+"reagents": [
+{
+"item": "Heavy Hide",
+"n": 1,
+"id": 4235
+},
+{
+"item": "Salt",
+"n": 3,
+"id": 4289
+}
+]
+},
+{
+"from": 130,
+"to": 143,
+"recipe": "Hillman's Leather Gloves",
+"crafts": 21,
+"path": "alt",
+"reagents": [
+{
+"item": "Medium Leather",
+"n": 14,
+"id": 2319
+},
+{
+"item": "Fine Thread",
+"n": 4,
+"id": 2321
+}
+]
+},
+{
+"from": 143,
+"to": 150,
+"recipe": "Hillman's Leather Gloves",
+"crafts": 8,
+"path": "main",
+"reagents": [
+{
+"item": "Medium Leather",
+"n": 14,
+"id": 2319
+},
+{
+"item": "Fine Thread",
+"n": 4,
+"id": 2321
+}
+]
+},
+{
+"from": 150,
+"to": 165,
+"recipe": "Barbaric Shoulders",
+"crafts": 15,
+"path": "main",
+"reagents": [
+{
+"item": "Heavy Leather",
+"n": 8,
+"id": 4234
+},
+{
+"item": "Cured Heavy Hide",
+"n": 1,
+"id": 4236
+},
+{
+"item": "Fine Thread",
+"n": 2,
+"id": 2321
+}
+]
+},
+{
+"from": 150,
+"to": 165,
+"recipe": "Barbaric Leggings",
+"crafts": 15,
+"path": "alt",
+"reagents": [
+{
+"item": "Heavy Leather",
+"n": 10,
+"id": 4234
+},
+{
+"item": "Moss Agate",
+"n": 1,
+"id": 1206
+},
+{
+"item": "Fine Thread",
+"n": 2,
+"id": 2321
+}
+]
+},
+{
+"from": 165,
+"to": 175,
+"recipe": "Guardian Gloves",
+"crafts": 10,
+"path": "main",
+"reagents": [
+{
+"item": "Heavy Leather",
+"n": 4,
+"id": 4234
+},
+{
+"item": "Cured Heavy Hide",
+"n": 1,
+"id": 4236
+},
+{
+"item": "Silken Thread",
+"n": 1,
+"id": 4291
+}
+]
+},
+{
+"from": 175,
+"to": 185,
+"recipe": "Barbaric Harness",
+"crafts": 10,
+"path": "main",
+"reagents": [
+{
+"item": "Heavy Leather",
+"n": 14,
+"id": 4234
+},
+{
+"item": "Fine Thread",
+"n": 2,
+"id": 2321
+},
+{
+"item": "Iron Buckle",
+"n": 1,
+"id": 7071
+}
+]
+},
+{
+"from": 175,
+"to": 185,
+"recipe": "Thick Armor Kit",
+"crafts": 10,
+"path": "alt",
+"reagents": [
+{
+"item": "Thick Leather",
+"n": 5,
+"id": 4304
+},
+{
+"item": "Silken Thread",
+"n": 1,
+"id": 4291
+}
+]
+},
+{
+"from": 185,
+"to": 205,
+"recipe": "Nightscape Headband",
+"crafts": 22,
+"path": "main",
+"reagents": [
+{
+"item": "Thick Leather",
+"n": 5,
+"id": 4304
+},
+{
+"item": "Silken Thread",
+"n": 2,
+"id": 4291
+}
+]
+},
+{
+"from": 205,
+"to": 235,
+"recipe": "Nightscape Pants",
+"crafts": 36,
+"path": "main",
+"reagents": [
+{
+"item": "Thick Leather",
+"n": 14,
+"id": 4304
+},
+{
+"item": "Silken Thread",
+"n": 4,
+"id": 4291
+}
+]
+},
+{
+"from": 235,
+"to": 265,
+"recipe": "Blue Suede Shoes",
+"crafts": 36,
+"path": "main",
+"reagents": [
+{
+"item": "Rugged Leather",
+"n": 8,
+"id": 8170
+},
+{
+"item": "Blue Dye",
+"n": 1,
+"id": 6260
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 235,
+"to": 265,
+"recipe": "Wicked Leather Gauntlets",
+"crafts": 36,
+"path": "alt",
+"reagents": [
+{
+"item": "Rugged Leather",
+"n": 8,
+"id": 8170
+},
+{
+"item": "Black Dye",
+"n": 1,
+"id": 2325
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 265,
+"to": 300,
+"recipe": "Runic Leather Headband",
+"crafts": 49,
+"path": "runic",
+"reagents": [
+{
+"item": "Rugged Leather",
+"n": 14,
+"id": 8170
+},
+{
+"item": "Runecloth",
+"n": 10,
+"id": 14047
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 265,
+"to": 300,
+"recipe": "Chimeric Vest",
+"crafts": 49,
+"path": "chimeric",
+"reagents": [
+{
+"item": "Rugged Leather",
+"n": 10,
+"id": 8170
+},
+{
+"item": "Chimera Leather",
+"n": 10,
+"id": 15423
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 270,
+"to": 300,
+"recipe": "Tooled Leather Bracers",
+"crafts": 36,
+"path": "tooled",
+"reagents": [
+{
+"item": "Rugged Leather",
+"n": 10,
+"id": 8170
+},
+{
+"item": "Orange Dye",
+"n": 1,
+"id": 6261
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 275,
+"to": 300,
+"recipe": "Blue Suede Bracers",
+"crafts": 27,
+"path": "bs-bracers",
+"reagents": [
+{
+"item": "Rugged Leather",
+"n": 10,
+"id": 8170
+},
+{
+"item": "Blue Dye",
+"n": 1,
+"id": 6260
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 265,
+"to": 290,
+"recipe": "Blue Suede Shoulders",
+"crafts": 31,
+"path": "bs-shoulders",
+"reagents": [
+{
+"item": "Rugged Leather",
+"n": 10,
+"id": null
+},
+{
+"item": "Blue Dye",
+"n": 2,
+"id": null
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": null
+}
+]
+},
+{
+"from": 280,
+"to": 300,
+"recipe": "Blue Suede Hat",
+"crafts": 20,
+"path": "bs-hat",
+"reagents": [
+{
+"item": "Rugged Leather",
+"n": 16,
+"id": 8170
+},
+{
+"item": "Blue Dye",
+"n": 4,
+"id": 6260
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+}
+]
+},
+"tailoring": {
+"materials": {
+"1-150": [
+{
+"item": "Linen Cloth",
+"n": 60
+},
+{
+"item": "Wool Cloth",
+"n": 111
+},
+{
+"item": "Silk Cloth",
+"n": 220
+},
+{
+"item": "Heavy Leather",
+"n": 30
+},
+{
+"item": "Mageweave Cloth",
+"n": 115
+},
+{
+"item": "Coarse Thread",
+"n": 28
+},
+{
+"item": "Fine Thread",
+"n": 82
+},
+{
+"item": "Blue Dye",
+"n": 10
+}
+],
+"150-225": [
+{
+"item": "Silk Cloth",
+"n": 592
+},
+{
+"item": "Mageweave Cloth",
+"n": 605
+},
+{
+"item": "Runecloth",
+"n": 115
+},
+{
+"item": "Fine Thread",
+"n": 42
+},
+{
+"item": "Red Dye",
+"n": 108
+},
+{
+"item": "Silken Thread",
+"n": 98
+},
+{
+"item": "Heavy Silken Thread",
+"n": 44
+}
+],
+"225-280": [
+{
+"item": "Runecloth",
+"n": 1440
+},
+{
+"item": "Rugged Leather",
+"n": 44
+},
+{
+"item": "Ironweb Spider Silk",
+"n": 39
+},
+{
+"item": "Rune Thread",
+"n": 74
+}
+]
+},
+"steps": [
+{
+"from": 1,
+"to": 30,
+"recipe": "Bolt of Linen Cloth",
+"crafts": 30,
+"path": "main",
+"reagents": [
+{
+"item": "Linen Cloth",
+"n": 2,
+"id": 2589
+}
+]
+},
+{
+"from": 30,
+"to": 55,
+"recipe": "Linen Belt",
+"crafts": 28,
+"path": "main",
+"reagents": [
+{
+"item": "Bolt of Linen Cloth",
+"n": 1,
+"id": 2996
+},
+{
+"item": "Coarse Thread",
+"n": 1,
+"id": 2320
+}
+]
+},
+{
+"from": 55,
+"to": 80,
+"recipe": "Bolt of Woolen Cloth",
+"crafts": 37,
+"path": "main",
+"reagents": [
+{
+"item": "Wool Cloth",
+"n": 3,
+"id": 2592
+}
+]
+},
+{
+"from": 80,
+"to": 95,
+"recipe": "Woolen Cape",
+"crafts": 22,
+"path": "main",
+"reagents": [
+{
+"item": "Bolt of Woolen Cloth",
+"n": 1,
+"id": 2997
+},
+{
+"item": "Fine Thread",
+"n": 1,
+"id": 2321
+}
+]
+},
+{
+"from": 95,
+"to": 100,
+"recipe": "Double-stitched Woolen Shoulders",
+"crafts": 5,
+"path": "main",
+"reagents": [
+{
+"item": "Bolt of Woolen Cloth",
+"n": 3,
+"id": 2997
+},
+{
+"item": "Fine Thread",
+"n": 2,
+"id": 2321
+}
+]
+},
+{
+"from": 100,
+"to": 120,
+"recipe": "Bolt of Silk Cloth",
+"crafts": 55,
+"path": "main",
+"reagents": [
+{
+"item": "Silk Cloth",
+"n": 4,
+"id": 4306
+}
+]
+},
+{
+"from": 120,
+"to": 125,
+"recipe": "Azure Silk Hood",
+"crafts": 5,
+"path": "main",
+"reagents": [
+{
+"item": "Bolt of Silk Cloth",
+"n": 2,
+"id": 4305
+},
+{
+"item": "Blue Dye",
+"n": 2,
+"id": 6260
+},
+{
+"item": "Fine Thread",
+"n": 1,
+"id": 2321
+}
+]
+},
+{
+"from": 125,
+"to": 140,
+"recipe": "Small Silk Pack",
+"crafts": 15,
+"path": "main",
+"reagents": [
+{
+"item": "Bolt of Silk Cloth",
+"n": 3,
+"id": 4305
+},
+{
+"item": "Heavy Leather",
+"n": 2,
+"id": 4234
+},
+{
+"item": "Fine Thread",
+"n": 3,
+"id": 2321
+}
+]
+},
+{
+"from": 140,
+"to": 150,
+"recipe": "Bolt of Mageweave",
+"crafts": 23,
+"path": "main",
+"reagents": [
+{
+"item": "Mageweave Cloth",
+"n": 5,
+"id": 4338
+}
+]
+},
+{
+"from": 150,
+"to": 171,
+"recipe": "Crimson Silk Vest",
+"crafts": 21,
+"path": "main",
+"reagents": [
+{
+"item": "Bolt of Silk Cloth",
+"n": 4,
+"id": 4305
+},
+{
+"item": "Red Dye",
+"n": 2,
+"id": 2604
+},
+{
+"item": "Fine Thread",
+"n": 2,
+"id": 2321
+}
+]
+},
+{
+"from": 150,
+"to": 171,
+"recipe": "Azure Silk Cloak",
+"crafts": 26,
+"path": "alt",
+"reagents": [
+{
+"item": "Bolt of Silk Cloth",
+"n": 3,
+"id": 4305
+},
+{
+"item": "Blue Dye",
+"n": 2,
+"id": 6260
+},
+{
+"item": "Fine Thread",
+"n": 2,
+"id": 2321
+}
+]
+},
+{
+"from": 171,
+"to": 185,
+"recipe": "Crimson Silk Pantaloons",
+"crafts": 16,
+"path": "main",
+"reagents": [
+{
+"item": "Bolt of Silk Cloth",
+"n": 4,
+"id": 4305
+},
+{
+"item": "Red Dye",
+"n": 2,
+"id": 2604
+},
+{
+"item": "Silken Thread",
+"n": 2,
+"id": 4291
+}
+]
+},
+{
+"from": 185,
+"to": 200,
+"recipe": "Black Mageweave Leggings",
+"crafts": 22,
+"path": "main",
+"reagents": [
+{
+"item": "Bolt of Mageweave",
+"n": 2,
+"id": 4339
+},
+{
+"item": "Silken Thread",
+"n": 3,
+"id": 4291
+}
+]
+},
+{
+"from": 200,
+"to": 205,
+"recipe": "Black Mageweave Shoulders",
+"crafts": 5,
+"path": "main",
+"reagents": [
+{
+"item": "Bolt of Mageweave",
+"n": 3,
+"id": 4339
+},
+{
+"item": "Heavy Silken Thread",
+"n": 2,
+"id": 8343
+}
+]
+},
+{
+"from": 205,
+"to": 215,
+"recipe": "Bolt of Runecloth",
+"crafts": 23,
+"path": "main",
+"reagents": [
+{
+"item": "Runecloth",
+"n": 5,
+"id": 14047
+}
+]
+},
+{
+"from": 215,
+"to": 225,
+"recipe": "Red Mageweave Bag",
+"crafts": 17,
+"path": "main",
+"reagents": [
+{
+"item": "Bolt of Mageweave",
+"n": 5,
+"id": 4339
+},
+{
+"item": "Red Dye",
+"n": 2,
+"id": 2604
+},
+{
+"item": "Heavy Silken Thread",
+"n": 2,
+"id": 8343
+}
+]
+},
+{
+"from": 215,
+"to": 225,
+"recipe": "Runecloth Belt",
+"crafts": 10,
+"path": "alt",
+"reagents": [
+{
+"item": "Bolt of Runecloth",
+"n": 3,
+"id": 14048
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 225,
+"to": 240,
+"recipe": "Runecloth Belt",
+"crafts": 24,
+"path": "main",
+"reagents": [
+{
+"item": "Bolt of Runecloth",
+"n": 3,
+"id": 14048
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 240,
+"to": 250,
+"recipe": "Runecloth Gloves",
+"crafts": 11,
+"path": "main",
+"reagents": [
+{
+"item": "Bolt of Runecloth",
+"n": 4,
+"id": 14048
+},
+{
+"item": "Rugged Leather",
+"n": 4,
+"id": 8170
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 240,
+"to": 250,
+"recipe": "Brightcloth Cloak",
+"crafts": 11,
+"path": "alt",
+"reagents": [
+{
+"item": "Bolt of Runecloth",
+"n": 4,
+"id": 14048
+},
+{
+"item": "Gold Bar",
+"n": 2,
+"id": 3577
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 250,
+"to": 280,
+"recipe": "Runecloth Cuffs",
+"crafts": 39,
+"path": "main",
+"reagents": [
+{
+"item": "Bolt of Runecloth",
+"n": 5,
+"id": 14048
+},
+{
+"item": "Ironweb Spider Silk",
+"n": 1,
+"id": 14227
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 250,
+"to": 260,
+"recipe": "Runecloth Gloves",
+"crafts": 19,
+"path": "alt",
+"reagents": [
+{
+"item": "Bolt of Runecloth",
+"n": 4,
+"id": 14048
+},
+{
+"item": "Rugged Leather",
+"n": 4,
+"id": 8170
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 260,
+"to": 280,
+"recipe": "Runecloth Shoulders",
+"crafts": 21,
+"path": "alt",
+"reagents": [
+{
+"item": "Bolt of Runecloth",
+"n": 7,
+"id": 14048
+},
+{
+"item": "Ironweb Spider Silk",
+"n": 2,
+"id": 14227
+},
+{
+"item": "Rugged Leather",
+"n": 4,
+"id": 8170
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 280,
+"to": 300,
+"recipe": "Runecloth Shoulders",
+"crafts": 58,
+"path": "main",
+"reagents": [
+{
+"item": "Bolt of Runecloth",
+"n": 7,
+"id": 14048
+},
+{
+"item": "Ironweb Spider Silk",
+"n": 2,
+"id": 14227
+},
+{
+"item": "Rugged Leather",
+"n": 4,
+"id": 8170
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 280,
+"to": 300,
+"recipe": "Wizardweave Turban",
+"crafts": 58,
+"path": "alt",
+"reagents": [
+{
+"item": "Bolt of Runecloth",
+"n": 6,
+"id": 14048
+},
+{
+"item": "Dream Dust",
+"n": 4,
+"id": 11176
+},
+{
+"item": "Star Ruby",
+"n": 1,
+"id": 7910
+},
+{
+"item": "Rune Thread",
+"n": 1,
+"id": 14341
+}
+]
+},
+{
+"from": 285,
+"to": 290,
+"recipe": "Swarmtender's Gloves",
+"crafts": 5,
+"path": "loom",
+"reagents": [
+{
+"item": "Bolt of Runecloth",
+"n": 4,
+"id": 14048
+},
+{
+"item": "Small Brilliant Shard",
+"n": 1,
+"id": 14343
+},
+{
+"item": "Essence of Water",
+"n": 3,
+"id": 7080
+},
+{
+"item": "Rune Thread",
+"n": 6,
+"id": 14341
+}
+]
+},
+{
+"from": 290,
+"to": 295,
+"recipe": "Swarmtender's Cord",
+"crafts": 5,
+"path": "loom",
+"reagents": [
+{
+"item": "Bolt of Runecloth",
+"n": 6,
+"id": 14048
+},
+{
+"item": "Small Brilliant Shard",
+"n": 1,
+"id": 14343
+},
+{
+"item": "Essence of Water",
+"n": 3,
+"id": 7080
+},
+{
+"item": "Rune Thread",
+"n": 6,
+"id": 14341
+}
+]
+},
+{
+"from": 295,
+"to": 300,
+"recipe": "Swarmtender's Footpads",
+"crafts": 18,
+"path": "loom",
+"reagents": [
+{
+"item": "Bolt of Runecloth",
+"n": 5,
+"id": 14048
+},
+{
+"item": "Small Brilliant Shard",
+"n": 1,
+"id": 14343
+},
+{
+"item": "Essence of Water",
+"n": 3,
+"id": 7080
+},
+{
+"item": "Rune Thread",
+"n": 6,
+"id": 14341
+}
+]
+}
+]
+},
+"cooking": {
+"materials": {
+"1-225": [
+{
+"item": "Raw Brilliant Smallfish (or Raw Slitherskin Mackerel)",
+"n": 55
+},
+{
+"item": "Raw Longjaw Mud Snapper (or Raw Rainbow Fin Albacore)",
+"n": 55
+},
+{
+"item": "Raw Bristle Whisker Catfish",
+"n": 53
+},
+{
+"item": "Tangy Clam Meat",
+"n": 28
+},
+{
+"item": "Raptor Flesh (or Raw Mithril Head Trout)",
+"n": 55
+},
+{
+"item": "Hot Spices",
+"n": 83
+}
+],
+"225-300": [
+{
+"item": "Giant Egg",
+"n": 12
+},
+{
+"item": "Zesty Clam Meat",
+"n": 10
+},
+{
+"item": "Alterac Swiss",
+"n": 20
+},
+{
+"item": "Raw Spotted Yellowtail (or Raw Redgill)",
+"n": 72
+},
+{
+"item": "Raw Nightfin Snapper",
+"n": 18
+},
+{
+"item": "Refreshing Spring Water",
+"n": 18
+}
+]
+},
+"steps": [
+{
+"from": 1,
+"to": 50,
+"recipe": "Brilliant Smallfish",
+"crafts": 55,
+"path": "main",
+"reagents": [
+{
+"item": "Raw Brilliant Smallfish",
+"n": 1,
+"id": 6291
+}
+]
+},
+{
+"from": 1,
+"to": 50,
+"recipe": "Slitherskin Mackerel",
+"crafts": 55,
+"path": "alt",
+"reagents": [
+{
+"item": "Raw Slitherskin Mackerel",
+"n": 1,
+"id": 6303
+}
+]
+},
+{
+"from": 50,
+"to": 100,
+"recipe": "Longjaw Mud Snapper",
+"crafts": 55,
+"path": "main",
+"reagents": [
+{
+"item": "Raw Longjaw Mud Snapper",
+"n": 1,
+"id": 6289
+}
+]
+},
+{
+"from": 50,
+"to": 100,
+"recipe": "Rainbow Fin Albacore",
+"crafts": 55,
+"path": "alt",
+"reagents": [
+{
+"item": "Raw Rainbow Fin Albacore",
+"n": 1,
+"id": 6361
+}
+]
+},
+{
+"from": 100,
+"to": 150,
+"recipe": "Bristle Whisker Catfish",
+"crafts": 53,
+"path": "main",
+"reagents": [
+{
+"item": "Raw Bristle Whisker Catfish",
+"n": 1,
+"id": 6308
+}
+]
+},
+{
+"from": 150,
+"to": 175,
+"recipe": "Goblin Deviled Clams",
+"crafts": 28,
+"path": "main",
+"reagents": [
+{
+"item": "Tangy Clam Meat",
+"n": 1,
+"id": 5504
+},
+{
+"item": "Hot Spices",
+"n": 1,
+"id": 2692
+}
+]
+},
+{
+"from": 175,
+"to": 225,
+"recipe": "Roast Raptor",
+"crafts": 55,
+"path": "main",
+"reagents": [
+{
+"item": "Raptor Flesh",
+"n": 1,
+"id": 12184
+},
+{
+"item": "Hot Spices",
+"n": 1,
+"id": 2692
+}
+]
+},
+{
+"from": 175,
+"to": 225,
+"recipe": "Mithril Headed Trout",
+"crafts": 55,
+"path": "alt",
+"reagents": [
+{
+"item": "Raw Mithril Head Trout",
+"n": 1,
+"id": null
+}
+]
+},
+{
+"from": 225,
+"to": 285,
+"recipe": "Spotted Yellowtail",
+"crafts": 72,
+"path": "main",
+"reagents": [
+{
+"item": "Raw Spotted Yellowtail",
+"n": 1,
+"id": 4603
+}
+]
+},
+{
+"from": 225,
+"to": 285,
+"recipe": "Filet of Redgill",
+"crafts": 72,
+"path": "alt",
+"reagents": [
+{
+"item": "Raw Redgill",
+"n": 1,
+"id": 13758
+}
+]
+},
+{
+"from": 285,
+"to": 300,
+"recipe": "Nightfin Soup",
+"crafts": 18,
+"path": "main",
+"reagents": [
+{
+"item": "Raw Nightfin Snapper",
+"n": 1,
+"id": 13759
+},
+{
+"item": "Refreshing Spring Water",
+"n": 1,
+"id": 159
+}
+]
+}
+]
+},
+"firstaid": {
+"materials": {
+"1-225": [
+{
+"item": "Linen Cloth",
+"n": 148
+},
+{
+"item": "Linen Cloth",
+"n": 32
+},
+{
+"item": "Wool Cloth",
+"n": 12
+},
+{
+"item": "Wool Cloth",
+"n": 151
+},
+{
+"item": "Silk Cloth",
+"n": 141
+},
+{
+"item": "Mageweave Cloth",
+"n": 19
+}
+],
+"1-225 potion alternatives": [
+{
+"item": "Peacebloom (replaces 148 Linen)",
+"n": 86
+},
+{
+"item": "Spider Ichor (replaces 151 Wool)",
+"n": 54
+},
+{
+"item": "Bruiseweed (replaces 151 Wool)",
+"n": 31
+}
+],
+"225-300": [
+{
+"item": "Mageweave Cloth",
+"n": 89
+},
+{
+"item": "Runecloth",
+"n": 71
+}
+]
+},
+"steps": [
+{
+"from": 1,
+"to": 40,
+"recipe": "Linen Bandage",
+"crafts": 50,
+"path": "main",
+"reagents": [
+{
+"item": "Linen Cloth",
+"n": 1,
+"id": 2589
+}
+]
+},
+{
+"from": 40,
+"to": 75,
+"recipe": "Heavy Linen Bandage",
+"crafts": 49,
+"path": "main",
+"reagents": [
+{
+"item": "Linen Cloth",
+"n": 2,
+"id": 2589
+}
+]
+},
+{
+"from": 1,
+"to": 75,
+"recipe": "Minor Healing Potion",
+"crafts": 86,
+"path": "potion",
+"reagents": [
+{
+"item": "Peacebloom",
+"n": 1,
+"id": 2447
+},
+{
+"item": "Mild Spices",
+"n": 1,
+"id": 2678
+},
+{
+"item": "Empty Vial",
+"n": 1,
+"id": 3371
+}
+]
+},
+{
+"from": 75,
+"to": 80,
+"recipe": "Heavy Linen Bandage",
+"crafts": 16,
+"path": "main",
+"reagents": [
+{
+"item": "Linen Cloth",
+"n": 2,
+"id": 2589
+}
+]
+},
+{
+"from": 80,
+"to": 90,
+"recipe": "Wool Bandage",
+"crafts": 12,
+"path": "main",
+"reagents": [
+{
+"item": "Wool Cloth",
+"n": 1,
+"id": 2592
+}
+]
+},
+{
+"from": 90,
+"to": 115,
+"recipe": "Wool Bandage",
+"crafts": 43,
+"path": "main",
+"reagents": [
+{
+"item": "Wool Cloth",
+"n": 1,
+"id": 2592
+}
+]
+},
+{
+"from": 115,
+"to": 150,
+"recipe": "Heavy Wool Bandage",
+"crafts": 54,
+"path": "main",
+"reagents": [
+{
+"item": "Wool Cloth",
+"n": 2,
+"id": 2592
+}
+]
+},
+{
+"from": 90,
+"to": 125,
+"recipe": "Simple Poultice",
+"crafts": 54,
+"path": "potion",
+"reagents": [
+{
+"item": "Spider Ichor",
+"n": 1,
+"id": 3174
+},
+{
+"item": "Mild Spices",
+"n": 1,
+"id": 2678
+},
+{
+"item": "Bottle of Dalaran Noir",
+"n": 1,
+"id": null
+}
+]
+},
+{
+"from": 125,
+"to": 150,
+"recipe": "Healing Potion",
+"crafts": 31,
+"path": "potion",
+"reagents": [
+{
+"item": "Bruiseweed",
+"n": 1,
+"id": 2453
+},
+{
+"item": "Hot Spices",
+"n": 1,
+"id": 2692
+},
+{
+"item": "Leaded Vial",
+"n": 1,
+"id": 3372
+}
+]
+},
+{
+"from": 150,
+"to": 180,
+"recipe": "Silk Bandage",
+"crafts": 47,
+"path": "main",
+"reagents": [
+{
+"item": "Silk Cloth",
+"n": 1,
+"id": 4306
+}
+]
+},
+{
+"from": 180,
+"to": 210,
+"recipe": "Heavy Silk Bandage",
+"crafts": 47,
+"path": "main",
+"reagents": [
+{
+"item": "Silk Cloth",
+"n": 2,
+"id": 4306
+}
+]
+},
+{
+"from": 210,
+"to": 225,
+"recipe": "Mageweave Bandage",
+"crafts": 19,
+"path": "main",
+"reagents": [
+{
+"item": "Mageweave Cloth",
+"n": 1,
+"id": 4338
+}
+]
+},
+{
+"from": 225,
+"to": 240,
+"recipe": "Mageweave Bandage",
+"crafts": 29,
+"path": "main",
+"reagents": [
+{
+"item": "Mageweave Cloth",
+"n": 1,
+"id": 4338
+}
+]
+},
+{
+"from": 240,
+"to": 260,
+"recipe": "Heavy Mageweave Bandage",
+"crafts": 30,
+"path": "main",
+"reagents": [
+{
+"item": "Mageweave Cloth",
+"n": 2,
+"id": 4338
+}
+]
+},
+{
+"from": 260,
+"to": 290,
+"recipe": "Runecloth Bandage",
+"crafts": 47,
+"path": "main",
+"reagents": [
+{
+"item": "Runecloth",
+"n": 1,
+"id": 14047
+}
+]
+},
+{
+"from": 290,
+"to": 300,
+"recipe": "Heavy Runecloth Bandage",
+"crafts": 12,
+"path": "main",
+"reagents": [
+{
+"item": "Runecloth",
+"n": 2,
+"id": 14047
+}
+]
+},
+{
+"from": 275,
+"to": 300,
+"recipe": "Major Healing Potion",
+"crafts": 30,
+"path": "potion",
+"reagents": [
+{
+"item": "Golden Sansam",
+"n": 1,
+"id": 13464
+},
+{
+"item": "Soothing Spices",
+"n": 3,
+"id": 3713
+},
+{
+"item": "Crystal Vial",
+"n": 1,
+"id": 8925
+}
+]
+}
+]
+},
+"_about": "Facts only (skill ranges, recipe names, craft counts, per-craft reagents, material totals) from the WoW Forever leveling guides at wow-professions.com/forever, captured 2026-12-14. Reagent ids are the addon's. Input of tools/build_routes.py."
+}

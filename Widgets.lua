@@ -33,8 +33,18 @@ local S = {
   disabled = rgb(DISABLED_FONT_COLOR, 0.5, 0.5, 0.5),
   bad      = rgb(RED_FONT_COLOR, 1, 0.125, 0.125),
   good     = rgb(GREEN_FONT_COLOR, 0.1, 1, 0.1),
+  -- one meaning each (the client's own values where it has them):
+  -- a recipe row's name, a warning that isn't an error, the skill-up chances
+  recipe   = rgb(PROFESSION_RECIPE_COLOR, 1, 1, 1),
+  yellow   = rgb(YELLOW_FONT_COLOR, 1, 1, 0),
+  lightgray = rgb(LIGHTGRAY_FONT_COLOR, 0.75, 0.75, 0.75),
+  optimal  = rgb(DIFFICULT_DIFFICULTY_COLOR, 1, 0.5, 0.25),
+  medium   = rgb(FAIR_DIFFICULTY_COLOR, 1, 1, 0),
+  easy     = rgb(EASY_DIFFICULTY_COLOR, 0.25, 0.75, 0.25),
 }
-S.HEX = { gold = hex(S.gold), text = hex(S.text), dim = hex(S.dim), good = hex(S.good), bad = hex(S.bad) }
+S.red, S.green = S.bad, S.good -- short, unmet, a loss / ready, done, a gain
+S.HEX = { gold = hex(S.gold), text = hex(S.text), dim = hex(S.dim), good = hex(S.good), bad = hex(S.bad),
+  red = hex(S.bad), green = hex(S.good), yellow = hex(S.yellow), disabled = hex(S.disabled) }
 S.PAD, S.GAP, S.ROW_H, S.ICON = 16, 10, 34, 24
 NW.STYLE = S
 
@@ -70,7 +80,7 @@ local function backdropShim(f)
   f.SetBackdrop = function() end
   f.SetBackdropColor = function() end
   f.SetBackdropBorderColor = function(self, r, g, b)
-    if self.LockHighlight then
+    if self.LockHighlight and self.UnlockHighlight then
       if isGold(r, g, b) then self:LockHighlight() else self:UnlockHighlight() end
     end
   end
@@ -155,13 +165,38 @@ function UI.FitText(fs, text, size, min)
   end
 end
 
+-- Text in the game's own font objects: the size picks the object (10 Small, 11 Small2,
+-- 12 plain, 13-14 Med2, 15 and up Large), the colour its kind (gold Normal, white Highlight,
+-- grey Disable); any other colour is set on top. flags (OUTLINE) keep the object's font and size.
+-- A client without the object: the old way, the standard font at that size.
+local function textObject(size, c)
+  local kind = (c == S.gold and "Normal") or ((c == S.dim or c == S.disabled) and "Disable") or "Highlight"
+  local n
+  if size <= 10 then n = "GameFont%sSmall"
+  elseif size <= 11 then n = "GameFont%sSmall2"
+  elseif size <= 12 then n = "GameFont%s"
+  elseif size <= 14 then n = "GameFont%sMed2"
+  else n = "GameFont%sLarge" end
+  n = n:format(kind)
+  return _G[n] and n or nil, kind
+end
 function UI.Text(parent, size, color, justify, flags)
-  local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  fs:SetFont(FONT, size or 12, flags or "")
-  fs:SetShadowOffset(1, -1)
-  fs:SetShadowColor(0, 0, 0, 1)
   local c = color or S.text
-  fs:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+  local obj, kind = textObject(size or 12, c)
+  local fs = parent:CreateFontString(nil, "OVERLAY", obj or "GameFontNormal")
+  if obj then
+    if flags and flags ~= "" then
+      local f, sz = fs:GetFont()
+      fs:SetFont(f or FONT, sz or size or 12, flags)
+    end
+    -- (the object's own colour is the one asked for; anything else on top)
+    if not (c == S.gold or c == S.text or c == S.dim or c == S.disabled) then fs:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
+  else
+    fs:SetFont(FONT, size or 12, flags or "")
+    fs:SetShadowOffset(1, -1)
+    fs:SetShadowColor(0, 0, 0, 1)
+    fs:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+  end
   fs:SetJustifyH(justify or "LEFT")
   return fs
 end
@@ -233,10 +268,31 @@ local function flatButton(parent, text, w, onClick, h, style)
   return b
 end
 
+-- Buttons are 22 high in a page's body (UIPanelButtonTemplate), 20 only inside list rows.
+-- style "primary": a page's main action, the red three-slice button the Professions window uses
+-- for Create (SharedButtonSmallTemplate, 28 high), where the client has it.
 function UI.Button(parent, text, w, onClick, h, style)
+  if style == "primary" then
+    local p = make("Button", nil, parent, "SharedButtonSmallTemplate")
+    if p then p:SetText(text or "") end
+    local pfs = p and p.GetFontString and p:GetFontString()
+    if pfs then
+      p:SetSize(w, h or 28)
+      p.label = pfs
+      pfs:SetWordWrap(false)
+      if p.SetMotionScriptsWhileDisabled then p:SetMotionScriptsWhileDisabled(true) end
+      backdropShim(p)
+      if onClick then p:SetScript("OnClick", onClick) end
+      return p
+    end
+    if p then p:Hide() end
+  end
   local b = make("Button", nil, parent, "UIPanelButtonTemplate")
   local fs = b and b.GetFontString and b:GetFontString()
-  if not (fs and b:GetNormalTexture()) then return flatButton(parent, text, w, onClick, h, style) end
+  if not (fs and b:GetNormalTexture()) then
+    if b then b:Hide() end -- (not left behind, shown and unplaced, under the parent)
+    return flatButton(parent, text, w, onClick, h, style)
+  end
   b:SetSize(w, h or 22)
   b:SetText(text or "")
   b.label = fs
@@ -532,11 +588,33 @@ local function flatCheckMenu(parent, text, w, items, onChange)
   return b
 end
 
+-- items.filter = true: a filter menu. Its button then shows the game's red reset X while any
+-- check box differs from its default (item.default, else off), as the Professions Filter does,
+-- instead of a count in its text; the X sets them all back.
+local function atDefaults(items)
+  for _, it in ipairs(items) do
+    if not it.action and (safeGet(it[2]) and true or false) ~= (it.default and true or false) then return false end
+  end
+  return true
+end
 function UI.CheckMenu(parent, text, w, items, onChange)
   local b = make("DropdownButton", nil, parent, "WowStyle1FilterDropdownTemplate")
   if not (b and b.SetupMenu and b.Text) then return flatCheckMenu(parent, text, w, items, onChange) end
-  b.resizeToText = false
-  b:SetSize(w, 22)
+  local resets = items.filter and b.SetIsDefaultCallback and b.SetDefaultCallback and true or false
+  if resets then
+    -- (the template's own size: as wide as its text plus 60)
+    b:SetIsDefaultCallback(function() return atDefaults(items) end)
+    b:SetDefaultCallback(function()
+      for _, it in ipairs(items) do
+        if not it.action and (safeGet(it[2]) and true or false) ~= (it.default and true or false) then it[3](it.default and true or false) end
+      end
+      if onChange then onChange() end
+      b:Refresh()
+    end)
+  else
+    b.resizeToText = false
+    b:SetSize(w, 22)
+  end
   -- built on first show: saved settings aren't loaded when the addon builds its pages
   local built
   local function build()
@@ -559,9 +637,14 @@ function UI.CheckMenu(parent, text, w, items, onChange)
     end
     end)
   end
-  -- the button shows how many are on
+  -- a filter: the reset X says it's on; anything else: the button shows how many are on
   function b:Refresh()
     build()
+    if resets then
+      if self.SetText then pcall(self.SetText, self, text) else self.Text:SetText(text) end
+      if self.ValidateResetState then pcall(self.ValidateResetState, self) end
+      return
+    end
     local n = 0
     for _, it in ipairs(items) do if not it.action and safeGet(it[2]) then n = n + 1 end end
     self.Text:SetText(n > 0 and ("%s (%d)"):format(text, n) or text)
@@ -603,15 +686,78 @@ end
 ------------------------------------------------------------------------
 -- List rows: the recipe list's hover and selected art
 ------------------------------------------------------------------------
+-- As the recipe list's rows (RecipeList.xml:191-204): hover at half alpha on HIGHLIGHT, the
+-- selection on OVERLAY 2, both their atlas's own size centred 1 px down; a selected row shows no
+-- hover. A row wider than the art (most lists outside the Professions window) stretches it instead.
 function UI.RowHighlight(row)
   local hl = row:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetAllPoints()
-  if atlas(hl, "Professions_Recipe_Hover") then hl:SetAlpha(0.5) else hl:SetColorTexture(S.gold[1], S.gold[2], S.gold[3], 0.07) end
-  local sel = row:CreateTexture(nil, "BACKGROUND", nil, 3)
-  sel:SetAllPoints()
-  if not atlas(sel, "Professions_Recipe_Active") then sel:SetColorTexture(unpack(S.select)) end
+  local sel = row:CreateTexture(nil, "OVERLAY", nil, 2)
+  local gameHl = atlas(hl, "Professions_Recipe_Hover", true)
+  if gameHl then hl:SetAlpha(0.5) else hl:SetAllPoints(); hl:SetColorTexture(S.gold[1], S.gold[2], S.gold[3], 0.07) end
+  local gameSel = atlas(sel, "Professions_Recipe_Active", true)
+  if not gameSel then
+    -- (the flat selection stays under the text)
+    sel:SetDrawLayer("BACKGROUND", 3)
+    sel:SetAllPoints()
+    sel:SetColorTexture(unpack(S.select))
+  end
   sel:Hide()
-  function row:SetSelected(on) sel:SetShown(on and true or false) end
+  local info = (gameHl or gameSel) and C_Texture.GetAtlasInfo(gameHl and "Professions_Recipe_Hover" or "Professions_Recipe_Active")
+  local artW = info and info.width or 0
+  local art = {}
+  if gameHl then art[#art + 1] = hl end
+  if gameSel then art[#art + 1] = sel end
+  local function fit(self)
+    local w = self:GetWidth() or 0
+    for _, t in ipairs(art) do
+      t:ClearAllPoints()
+      if artW > 0 and w <= artW + 8 then
+        t:SetPoint("CENTER", 0, -1)
+      else
+        t:SetAllPoints()
+      end
+    end
+  end
+  if gameHl or gameSel then
+    fit(row)
+    row:HookScript("OnSizeChanged", fit)
+  end
+  function row:SetSelected(on)
+    on = on and true or false
+    sel:SetShown(on)
+    hl:SetShown(not on)
+  end
+end
+
+-- A sub-tab inside a page: the game's minimal tab (the Settings panel's tabs, MinimalTabTemplate),
+-- else a panel button with a gold line under it. b.label, b:SetText, b.mark:SetShown(on) work on both.
+function UI.SubTab(parent, text, w, onClick, h)
+  local b = make("Button", nil, parent, "MinimalTabTemplate")
+  if b and b.Text and b.SetSelected then
+    b:SetSize(w, h or 24)
+    b.label = b.Text
+    b.Text:SetText(text or "")
+    b.SetText = function(self, t) self.Text:SetText(t or "") end
+    b.GetText = function(self) return self.Text:GetText() end
+    b.mark = {
+      SetShown = function(_, on) b:SetSelected(on and true or false) end,
+      Show = function() b:SetSelected(true) end, Hide = function() b:SetSelected(false) end,
+    }
+    b:SetScript("OnClick", function(self)
+      if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) end
+      if onClick then onClick(self) end
+    end)
+    return b
+  end
+  if b then b:Hide() end
+  b = UI.Button(parent, text, w, onClick, h)
+  b.mark = b:CreateTexture(nil, "OVERLAY")
+  b.mark:SetPoint("BOTTOMLEFT", 1, 1)
+  b.mark:SetPoint("BOTTOMRIGHT", -1, 1)
+  b.mark:SetHeight(2)
+  b.mark:SetColorTexture(unpack(S.gold))
+  b.mark:Hide()
+  return b
 end
 
 -- The game's lists aren't striped; kept so callers don't change
@@ -631,18 +777,35 @@ function UI.ListHeader(parent, text, onClick)
     bg:SetColorTexture(unpack(S.header))
     h.text = UI.Text(h, 13, S.gold)
     h.text:SetPoint("LEFT", 8, 0)
+    h:SetFontString(h.text) -- (so h:SetText writes the title)
     function h:SetCollapsed() end
   else
     h.text = h.ButtonText or h:GetFontString()
     local icon = h.CollapseButton.Icon
     h.CollapseButton:EnableMouse(false)
+    -- the recipe list's category: ListHeaderMixin (pushed text 1,-1, the +/- held lit under the
+    -- mouse, the whole title on hover when it's cut short), gold title turning white under the mouse
+    local mixed = ListHeaderMixin and h.CheckHighlightTitle and h.SetTitleColor and NORMAL_FONT_COLOR and true or false
+    if mixed then
+      Mixin(h, ListHeaderMixin)
+      h:SetTitleColor(false, NORMAL_FONT_COLOR)
+      h:SetTitleColor(true, HIGHLIGHT_FONT_COLOR)
+      if h.OnLoad then pcall(h.OnLoad, h) end
+      for _, k in ipairs({ "OnEnter", "OnLeave", "OnMouseDown", "OnMouseUp" }) do
+        if h[k] then h:SetScript(k, h[k]) end
+      end
+    end
     function h:SetCollapsed(c)
+      c = c and true or false
+      if self.UpdateCollapsedState and self.CollapseButton.UpdateCollapsedState then
+        pcall(self.UpdateCollapsedState, self, c)
+        return
+      end
       local a = c and "common-button-list-plus" or "common-button-list-minus"
       if icon then atlas(icon, a, true) end
     end
     h:SetCollapsed(false)
-    -- gold title, white under the mouse, as the recipe list's categories
-    if h.SetTitleColor and h.CheckHighlightTitle and NORMAL_FONT_COLOR then
+    if not mixed and h.SetTitleColor and h.CheckHighlightTitle and NORMAL_FONT_COLOR then
       h:SetTitleColor(false, NORMAL_FONT_COLOR)
       h:SetTitleColor(true, HIGHLIGHT_FONT_COLOR)
       h:HookScript("OnEnter", function(self) self:CheckHighlightTitle(true) end)
@@ -655,17 +818,15 @@ function UI.ListHeader(parent, text, onClick)
   return h
 end
 
--- A panel with a header across its top: the game's inset, a category-style
--- header bar with gold text. Returns the panel and the header.
+-- A panel with its caption across the top: the game's inset with a plain gold title, as the
+-- game's static panel captions (no bar art: the list-header bar reads as something to click).
+-- Returns the panel and the header strip (24 high, for anything laid out beside the title).
 function UI.Section(parent, w, h, title)
   local f = UI.Box(parent, w, h)
   local hd = CreateFrame("Frame", nil, f)
   hd:SetPoint("TOPLEFT", 3, -3)
   hd:SetPoint("TOPRIGHT", -3, -3)
   hd:SetHeight(24)
-  local bg = hd:CreateTexture(nil, "BACKGROUND")
-  bg:SetAllPoints()
-  if not atlas(bg, "common-button-list-collapseExpand") then bg:SetColorTexture(unpack(S.header)) end
   hd.text = hd:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   hd.text:SetPoint("LEFT", 10, 0)
   hd.text:SetText(title or "")
@@ -676,6 +837,9 @@ end
 ------------------------------------------------------------------------
 -- Edit box: the game's input box, or its search box (magnifier and clear X)
 ------------------------------------------------------------------------
+-- A search box keeps the game's behaviour: Escape and Enter only drop the focus, the X clears it,
+-- the grey hint (e.Instructions, SEARCH by default) shows while it's empty. Hook OnTextChanged
+-- rather than set it: the template's own handler shows the X and the hint.
 function UI.EditBox(parent, w, h, search)
   local e = make("EditBox", nil, parent, search and "SearchBoxTemplate" or "InputBoxTemplate")
   if not e then
@@ -683,6 +847,16 @@ function UI.EditBox(parent, w, h, search)
     UI.Flat(e, S.sunk, S.edge)
     e:SetFontObject("ChatFontNormal")
     e:SetTextInsets(6, 6, 0, 0)
+    if search then
+      local hint = UI.Text(e, 10, S.disabled)
+      hint:SetPoint("LEFT", 6, 0)
+      hint:SetText(SEARCH or "Search")
+      e.Instructions = hint
+      local function update(self) hint:SetShown((self:GetText() or "") == "" and not self:HasFocus()) end
+      e:SetScript("OnTextChanged", update)
+      e:SetScript("OnEditFocusGained", update)
+      e:SetScript("OnEditFocusLost", update)
+    end
   end
   e:SetSize(w, h or 20)
   e:SetAutoFocus(false)
@@ -830,10 +1004,25 @@ drag:SetScript("OnDragStop", function()
   if NW.db then NW.db.settings.winPos = { p, rp, x, y } end
 end)
 
-win.version = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-win.version:SetPoint("TOPRIGHT", -30, -6)
-win.version:SetJustifyH("RIGHT")
-if GAME then win.version:SetParent(win.TitleContainer) end
+-- the version: no game window shows one in its title bar; it's on the portrait's tooltip
+local function addonVersion()
+  local v = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")
+    or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version"))
+  return (v and not v:find("@")) and ("v" .. v:gsub("^[vV]", "")) or nil
+end
+local portraitHit = CreateFrame("Frame", nil, win)
+portraitHit:SetPoint("TOPLEFT", GAME and -5 or 0, GAME and 7 or 0)
+portraitHit:SetSize(GAME and 62 or 30, GAME and 62 or 22)
+portraitHit:EnableMouse(true)
+portraitHit:SetScript("OnEnter", function(self)
+  local v = addonVersion()
+  if not v then return end
+  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  GameTooltip:SetText("Nodewalker", 1, 1, 1)
+  GameTooltip:AddLine(v, S.gold[1], S.gold[2], S.gold[3])
+  GameTooltip:Show()
+end)
+portraitHit:SetScript("OnLeave", GameTooltip_Hide)
 
 -- the summary: white text at the right of the strip under the title
 win.sub = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -1005,9 +1194,6 @@ function UI.AddTab(key, label, onShow, onHide, onTick, group, hidden)
 end
 
 win:SetScript("OnShow", function()
-  local v = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")
-    or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version"))
-  win.version:SetText((v and not v:find("@")) and ("v" .. v:gsub("^[vV]", "")) or "")
   if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) end
   -- a hidden page opens only when asked for; otherwise the window opens on a tab
   local last = NW.db and NW.db.settings.lastTab

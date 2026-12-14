@@ -5,7 +5,7 @@ local function noop() end
 local NW = {
   On = function(name, fn) events[name] = fn end, Money = tostring,
   db = { settings = {} }, charDB = { known = {} }, STYLE = {},
-  UI = { ProfessionBackground = noop }, ProfSkill = function() return 1 end,
+  UI = { ProfessionBackground = noop, HasAtlas = noop }, ProfSkill = function() return 1 end,
   PROF_BY_KEY = { alchemy = { kind = "craft" }, fishing = {} },
   RECIPES = { alchemy = {} }, CATALOG = {}, currentTradeKey = "alchemy",
 }
@@ -28,6 +28,8 @@ local page = { IsShown = function() return true end, IsVisible = function() retu
 bind(N.Refresh, "page", page)
 bind(N.Refresh, "holder", {})
 bind(N.Refresh, "W").barText = { SetShown = noop }
+bind(N.Refresh, "W").picker = { SetShown = noop, Refresh = noop }
+bind(N.Refresh, "W").scroll = { SetPoint = noop }
 bind(N.Refresh, "view", "profit")
 local draws = 0
 N.Render = function() draws = draws + 1 end

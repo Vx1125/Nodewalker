@@ -494,7 +494,7 @@ place(1, UI.Check(page, "Hunting route on the overlay", function() return s().hu
 heading(2, "Resource filters")
 check(2, "Only my professions", "onlyMyProfessions", "Herbs if you have Herbalism, ore if you have Mining.")
 check(2, "Group nearby spots", "groupSpots", "Spots that would overlap share one icon with a count.")
-local chooseBtn = UI.Button(page, "Herbs and ore...", 170, function() NW.ShowTab("nodes") end, 24)
+local chooseBtn = UI.Button(page, "Herbs and ore...", 170, function() NW.ShowTab("nodes") end, 22)
 place(2, chooseBtn, 30, 2)
 local hiddenCount = UI.Text(page, 11, S.dim)
 hiddenCount:SetPoint("LEFT", chooseBtn, "RIGHT", 10, 0)
@@ -507,7 +507,7 @@ heading(2, "Routes")
 slider(2, "Gathered node cooldown", 1, 20, 1, function(v) return ("%d min"):format(v) end, "respawnMinutes",
   nil, "How long a route skips a stop after you gather it.")
 check(2, "Auto-build routes", "autoRoute", "In a zone with known spots and no route, Nodewalker builds one.")
-local planBtn = UI.Button(page, "Open Routes", 170, function() NW.ShowRoutes() end, 24)
+local planBtn = UI.Button(page, "Open Routes", 170, function() NW.ShowRoutes() end, 22)
 place(2, planBtn, 30, 2)
 UI.Tip(planBtn, "Routes", "Sight range, avoid zones and the map: Item Finder › Routes.")
 defaultsButton(function()
@@ -527,24 +527,9 @@ local SKILL_HEX = { red = "ff4040", orange = "ff8040", yellow = "ffe633", green 
 local NODE_X = COL_X[1]
 local NODE_W = 1020 - NODE_X - 24
 -- search, then a section each for Herbalism and Mining (one open at a time, or every match while searching)
-local nodeSearch = CreateFrame("EditBox", nil, nodesPage, "BackdropTemplate")
-nodeSearch:SetSize(200, 22)
-nodeSearch:SetPoint("TOPLEFT", NODE_X, -10)
-UI.Flat(nodeSearch, S.sunk, S.edge)
-nodeSearch:SetFontObject(ChatFontNormal)
-nodeSearch:SetTextInsets(8, 8, 0, 0)
-nodeSearch:SetAutoFocus(false)
-nodeSearch:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
-nodeSearch:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-nodeSearch:SetScript("OnTextChanged", function() refreshNodes() end)
-local searchHint = UI.Text(nodeSearch, 12, S.dim)
-searchHint:SetPoint("LEFT", 8, 0)
-searchHint:SetText("Search")
-local nodesHelp = UI.Text(nodesPage, 11, S.dim)
-nodesHelp:SetPoint("LEFT", nodeSearch, "RIGHT", 12, 0)
-nodesHelp:SetText("Ticked: shown on the map.  Colour: skill-ups at your skill.  Number: skill needed.")
-nodesHelp:SetWidth(NODE_W - 212)
-nodesHelp:SetWordWrap(false)
+local nodeSearch = UI.EditBox(nodesPage, 200, 20, true)
+nodeSearch:SetPoint("TOPLEFT", NODE_X, -11)
+nodeSearch:HookScript("OnTextChanged", function() refreshNodes() end)
 
 local sections = {}
 local function section(kind, title, ncols)
@@ -645,6 +630,20 @@ local function section(kind, title, ncols)
     cb.icon = icon
     cb.label:ClearAllPoints()
     cb.label:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+    -- the skill it needs, its own column with its own tooltip
+    cb.req = cb:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    cb.req:SetPoint("LEFT", cb.label, "RIGHT", 6, 0)
+    cb.req:SetText(e.req < 999 and tostring(e.req) or "")
+    local hit = CreateFrame("Frame", nil, cb)
+    hit:SetAllPoints(cb.req)
+    hit:EnableMouse(e.req < 999)
+    hit:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText("Skill needed", 1, 1, 1)
+      GameTooltip:AddLine(tostring(e.req), S.gold[1], S.gold[2], S.gold[3])
+      GameTooltip:Show()
+    end)
+    hit:SetScript("OnLeave", GameTooltip_Hide)
     cb.entry, cb.kind = e, kind
     nodeChecks[#nodeChecks + 1] = cb
     sec.checks[#sec.checks + 1] = cb
@@ -659,7 +658,6 @@ section("ore", "Mining", 2)
 refreshNodes = function()
   if not nodesPage:IsVisible() then return end
   local q = (nodeSearch:GetText() or ""):lower()
-  searchHint:SetShown(q == "" and not nodeSearch:HasFocus())
   local open = s().nodesOpen
   if open ~= "herb" and open ~= "ore" then
     open = (NW.GetSkill("herb") == nil and NW.GetSkill("ore") ~= nil) and "ore" or "herb"
@@ -705,15 +703,13 @@ refreshNodes = function()
         local hex = SKILL_HEX[NW.SkillColor(e.req < 999 and e.req or nil, skill)] or SKILL_HEX.unknown
         cb.icon:SetTexture(NW.NodeIcon(e.name, cb.kind))
         cb.icon:SetDesaturated(NW.IsHidden(e.name))
-        cb:SetLabel(("|cff%s%s|r  |cff6f6f74%s|r"):format(hex, e.name, e.req < 999 and e.req or ""))
+        cb:SetLabel(("|cff%s%s|r"):format(hex, e.name))
       end
       y = y - math.ceil(#matches / sec.ncols) * 22 - 10
     end
   end
   NW.SetWindowSubtitle(hidden > 0 and (hidden .. " hidden") or "Showing everything")
 end
-nodeSearch:SetScript("OnEditFocusGained", function() searchHint:Hide() end)
-nodeSearch:SetScript("OnEditFocusLost", function() refreshNodes() end)
 NW.RefreshNodeOptions = function() if nodesPage:IsVisible() then refreshNodes() end end
 
 ------------------------------------------------------------------------
@@ -755,7 +751,18 @@ if NW.SmartFish then
     local b = CreateFrame("Button", nil, slotRow, "BackdropTemplate")
     b:SetSize(32, 32)
     b:SetPoint("TOPLEFT", (i - 1) * 64, 0)
-    UI.Flat(b, S.sunk, S.edge)
+    -- the Professions window's item slot (ProfessionsButtonTemplate's art), else a flat square
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetPoint("TOPLEFT", -2, 2)
+    bg:SetPoint("BOTTOMRIGHT", 2, -2)
+    local fr = b:CreateTexture(nil, "OVERLAY")
+    fr:SetPoint("TOPLEFT", -2, 2)
+    fr:SetPoint("BOTTOMRIGHT", 2, -2)
+    if not (UI.SetAtlas(bg, "Professions-Slot-bg") and UI.SetAtlas(fr, "Professions-Slot-Frame")) then
+      bg:Hide()
+      fr:Hide()
+      UI.Flat(b, S.sunk, S.edge)
+    end
     b.tex = b:CreateTexture(nil, "ARTWORK")
     b.tex:SetPoint("TOPLEFT", 1, -1)
     b.tex:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -830,7 +837,7 @@ if NW.SmartFish then
     refreshAll()
   end, 24)
   place(1, saveBtn, 30, 2)
-  local clearBtn = UI.Button(page, "Clear", 70, function() SF.ClearGear(); refreshAll() end, 24)
+  local clearBtn = UI.Button(page, "Clear", 70, function() SF.ClearGear(); refreshAll() end, 22)
   clearBtn:SetPoint("LEFT", saveBtn, "RIGHT", 6, 0)
   UI.Tip(clearBtn, "Clear", "Forgets the saved set. Smart Fishing then uses your best pole.")
   local eq = SF.Button(page, "equip", 126, 24, "Equip fishing gear") -- (ordinary buttons: out of combat)
@@ -851,7 +858,7 @@ if NW.SmartFish then
   dependsOn(checkBeside(2, "Catch spots", "fishTrackSpots", "Where you stood, to 2% of the map. Needs Record catches."), "fishTrack")
   check(2, "Sessions", "fishSessions", nil, function(v) if not v and NW.FishJournal then NW.FishJournal.SessionsOff() end end)
   dependsOn(checkBeside(2, "Start one when I cast", "fishAutoSession", "A session ends 20 minutes after you last fished. Needs Sessions."), "fishSessions")
-  local jb = UI.Button(page, "Open the Journal", 170, function() NW.OpenFishJournal() end, 24)
+  local jb = UI.Button(page, "Open the Journal", 170, function() NW.OpenFishJournal() end, 22)
   place(2, jb, 30, 2)
   heading(2, "Notices")
   check(2, "New fish", "fishNotifyNew")

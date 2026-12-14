@@ -102,6 +102,7 @@ do
       o.source = body:match('"source"%s*:%s*"([^"]+)"') or o.source
       o.exclude = o.exclude or body:match('"exclude"%s*:%s*true') ~= nil
       o.reagents = body:match('"reagents"%s*:%s*"([%d:,]+)"') or o.reagents -- until One For All has them
+      o.learn = tonumber(body:match('"learn"%s*:%s*(%d+)')) or o.learn -- a reviewed learn level
       OVERRIDES[k] = o
     end
   end
@@ -170,6 +171,7 @@ for _, p in ipairs(PROFS) do
     local r = best[name]
     local fee = fees[r.s]
     local learn, from = learnOf(r, fee)
+    if OVERRIDES[key .. "/" .. r.n] and OVERRIDES[key .. "/" .. r.n].learn then learn, from = OVERRIDES[key .. "/" .. r.n].learn, "override" end
     -- where it comes from (Catalog's codes)
     local src = {}
     if r.start then src[#src + 1] = "B" end

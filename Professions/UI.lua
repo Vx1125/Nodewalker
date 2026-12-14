@@ -562,7 +562,7 @@ local STEP_H, STEP_ROWS, STEP_FRAMES, HEAD_ROW_H = 38, 10, 15, 24
 MS.COL = { range = 8, icon = 62, name = 88, nameW = 150, mat = 244, matW = 150, crafts = -70 }
 MS.ICON, MS.INDENT = 26, 18
 local function reagentCount(stp)
-  local r = stp.recipe or stp.make or (stp.tool and not stp.tool.have and stp.tool.recipe)
+  local r = stp.recipe or stp.makeFirst or (stp.tool and not stp.tool.have and stp.tool.recipe)
   if not r then return 0 end
   return #r.reagents + (stp.needsRecipe and 1 or 0)
 end
@@ -657,6 +657,7 @@ local stepOffset = 0
 local steps = {}
 
 local function colorFor(r, sk)
+  if not (r and r.yellow and r.green and r.grey and sk) then return "e0dbd0" end -- (not a recipe with skill colours)
   if sk < r.yellow then return "ff8040" elseif sk < r.green then return "ffff00"
   elseif sk < r.grey then return "40bf40" else return "808080" end
 end
@@ -810,13 +811,13 @@ for i = 1, STEP_FRAMES do
       GameTooltip:Show()
       return
     end
-    if stp and (stp.make or stp.tool) then
+    if stp and (stp.makeFirst or stp.tool) then
       -- a part or tool for the step under it
-      local id = stp.make and stp.make.item or stp.tool and stp.tool.item
+      local id = stp.makeFirst and stp.makeFirst.item or stp.tool and stp.tool.item
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      if id then pcall(GameTooltip.SetItemByID, GameTooltip, id) else GameTooltip:SetText(stp.make and stp.make.name or "Tool") end
+      if id then pcall(GameTooltip.SetItemByID, GameTooltip, id) else GameTooltip:SetText(stp.makeFirst and stp.makeFirst.name or "Tool") end
       GameTooltip:AddLine(" ")
-      if stp.make then
+      if stp.makeFirst then
         GameTooltip:AddLine(("Make %d first, for %s"):format(stp.crafts, stp.forStep.recipe.name), 0.91, 0.77, 0.42, true)
       else
         GameTooltip:AddLine(("Tool for %s"):format(stp.forStep and stp.forStep.recipe and stp.forStep.recipe.name or "the next step"), 0.91, 0.77, 0.42, true)
@@ -1230,7 +1231,7 @@ for i = 1, SHOP_ROWS do
       end
     end
     local age = e.src == "ah" and NW.PriceAge(e.id)
-    if age then GameTooltip:AddDoubleLine("Last scanned", age == 0 and "today" or (age .. " days ago"), S.dim[1], S.dim[2], S.dim[3], 1, 1, 1) end
+    if age then GameTooltip:AddDoubleLine("Last scanned", age == 0 and "today" or age == 1 and "1 day ago" or (age .. " days ago"), S.dim[1], S.dim[2], S.dim[3], 1, 1, 1) end
     if e.alt then MS.altTip(e) end
     GameTooltip:Show()
   end)
@@ -1450,7 +1451,7 @@ end
 -- the line joins the row above when that's a part or tool of the same step
 function MS.linkFrom(idx)
   local cur, prev = steps[idx], steps[idx - 1]
-  if prev and (prev.make or prev.tool) and cur and prev.forStep == cur.forStep then return 0 end
+  if prev and (prev.makeFirst or prev.tool) and cur and prev.forStep == cur.forStep then return 0 end
   return 12
 end
 local drawShop
@@ -1977,12 +1978,12 @@ drawSteps = function()
           row.cost:SetText(price and NW.Money(price, true) or "")
           MS.toolText(row, "Tool  ·  Trade Supplies vendor")
         end
-      elseif stp.make then
+      elseif stp.makeFirst then
         -- a part to make first, for the step under it
         row.trainBg:Hide()
         row:SetAlpha(1)
         row:SetSelected(false)
-        local r = stp.make
+        local r = stp.makeFirst
         row.range:SetText("")
         MS.layout(row, true, MS.linkFrom(i + stepOffset))
         row.icon:SetTexture(recipeIcon(r))
@@ -2009,7 +2010,7 @@ drawSteps = function()
         MS.fillStrip(row, r, stp.crafts, (not done and searchText == "") and stp or nil, stp.needsRecipe)
         -- its parts and tools hang above it: the line ends at its icon
         local prev = steps[i + stepOffset - 1]
-        if searchText == "" and prev and (prev.make or prev.tool) and prev.forStep == stp then
+        if searchText == "" and prev and (prev.makeFirst or prev.tool) and prev.forStep == stp then
           row.link:ClearAllPoints()
           row.link:SetPoint("TOPLEFT", row, "TOPLEFT", MS.COL.icon + 10, 2)
           row.link:SetPoint("BOTTOMLEFT", row, "TOPLEFT", MS.COL.icon + 10, -2)
@@ -2563,7 +2564,7 @@ local function drawCraft(p)
           list[#list + 1] = { tool = t, forStep = stp, from = stp.from, to = stp.from }
         end
         for _, pp in ipairs(prep[stp] or {}) do
-          list[#list + 1] = { make = pp.recipe, crafts = pp.crafts, forStep = stp, from = stp.from, to = stp.from, pp = pp }
+          list[#list + 1] = { makeFirst = pp.recipe, crafts = pp.crafts, forStep = stp, from = stp.from, to = stp.from, pp = pp }
         end
         list[#list + 1] = stp
       end
@@ -2600,7 +2601,7 @@ local function drawCraft(p)
       if rank and stp.from and not stp.rankHead and rank >= stp.from and rank < stp.to then
         local j = i
         -- with the tools and parts it needs first, and its rank heading
-        while j > 1 and (steps[j - 1].banner or steps[j - 1].rankHead or steps[j - 1].tool or steps[j - 1].make) do j = j - 1 end
+        while j > 1 and (steps[j - 1].banner or steps[j - 1].rankHead or steps[j - 1].tool or steps[j - 1].makeFirst) do j = j - 1 end
         stepOffset = math.max(0, math.min(j - 1, MS.dynMax))
         break
       end
@@ -5930,7 +5931,7 @@ function MS.updated(t)
   if s < 60 then return "Updated just now" end
   if s < 3600 then return ("Updated %d min ago"):format(math.floor(s / 60)) end
   if s < 86400 then return ("Updated %d h ago"):format(math.floor(s / 3600)) end
-  return ("Updated %d days ago"):format(math.floor(s / 86400))
+  return math.floor(s / 86400) == 1 and "Updated 1 day ago" or ("Updated %d days ago"):format(math.floor(s / 86400))
 end
 function MS.myRealm() local r = GetRealmName and GetRealmName() if r and r ~= "" then return r end end
 -- the saved plans, yours first; names without the internal key, a realm only when it tells two apart
