@@ -751,7 +751,18 @@ if NW.SmartFish then
     local b = CreateFrame("Button", nil, slotRow, "BackdropTemplate")
     b:SetSize(32, 32)
     b:SetPoint("TOPLEFT", (i - 1) * 64, 0)
-    UI.Flat(b, S.sunk, S.edge)
+    -- the Professions window's item slot (ProfessionsButtonTemplate's art), else a flat square
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetPoint("TOPLEFT", -2, 2)
+    bg:SetPoint("BOTTOMRIGHT", 2, -2)
+    local fr = b:CreateTexture(nil, "OVERLAY")
+    fr:SetPoint("TOPLEFT", -2, 2)
+    fr:SetPoint("BOTTOMRIGHT", 2, -2)
+    if not (UI.SetAtlas(bg, "Professions-Slot-bg") and UI.SetAtlas(fr, "Professions-Slot-Frame")) then
+      bg:Hide()
+      fr:Hide()
+      UI.Flat(b, S.sunk, S.edge)
+    end
     b.tex = b:CreateTexture(nil, "ARTWORK")
     b.tex:SetPoint("TOPLEFT", 1, -1)
     b.tex:SetPoint("BOTTOMRIGHT", -1, 1)

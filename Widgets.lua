@@ -708,6 +708,37 @@ function UI.RowHighlight(row)
   end
 end
 
+-- A sub-tab inside a page: the game's minimal tab (the Settings panel's tabs, MinimalTabTemplate),
+-- else a panel button with a gold line under it. b.label, b:SetText, b.mark:SetShown(on) work on both.
+function UI.SubTab(parent, text, w, onClick, h)
+  local b = make("Button", nil, parent, "MinimalTabTemplate")
+  if b and b.Text and b.SetSelected then
+    b:SetSize(w, h or 24)
+    b.label = b.Text
+    b.Text:SetText(text or "")
+    b.SetText = function(self, t) self.Text:SetText(t or "") end
+    b.GetText = function(self) return self.Text:GetText() end
+    b.mark = {
+      SetShown = function(_, on) b:SetSelected(on and true or false) end,
+      Show = function() b:SetSelected(true) end, Hide = function() b:SetSelected(false) end,
+    }
+    b:SetScript("OnClick", function(self)
+      if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) end
+      if onClick then onClick(self) end
+    end)
+    return b
+  end
+  if b then b:Hide() end
+  b = UI.Button(parent, text, w, onClick, h)
+  b.mark = b:CreateTexture(nil, "OVERLAY")
+  b.mark:SetPoint("BOTTOMLEFT", 1, 1)
+  b.mark:SetPoint("BOTTOMRIGHT", -1, 1)
+  b.mark:SetHeight(2)
+  b.mark:SetColorTexture(unpack(S.gold))
+  b.mark:Hide()
+  return b
+end
+
 -- The game's lists aren't striped; kept so callers don't change
 function UI.RowStripe(row)
   function row:SetStripe() end
@@ -765,17 +796,15 @@ function UI.ListHeader(parent, text, onClick)
   return h
 end
 
--- A panel with a header across its top: the game's inset, a category-style
--- header bar with gold text. Returns the panel and the header.
+-- A panel with its caption across the top: the game's inset with a plain gold title, as the
+-- game's static panel captions (no bar art: the list-header bar reads as something to click).
+-- Returns the panel and the header strip (24 high, for anything laid out beside the title).
 function UI.Section(parent, w, h, title)
   local f = UI.Box(parent, w, h)
   local hd = CreateFrame("Frame", nil, f)
   hd:SetPoint("TOPLEFT", 3, -3)
   hd:SetPoint("TOPRIGHT", -3, -3)
   hd:SetHeight(24)
-  local bg = hd:CreateTexture(nil, "BACKGROUND")
-  bg:SetAllPoints()
-  if not atlas(bg, "common-button-list-collapseExpand") then bg:SetColorTexture(unpack(S.header)) end
   hd.text = hd:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   hd.text:SetPoint("LEFT", 10, 0)
   hd.text:SetText(title or "")

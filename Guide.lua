@@ -248,7 +248,15 @@ local function heading(parent, text, w)
   local h = UI.Heading(parent, text, w)
   return h
 end
+-- the map's mode buttons: the picked one stays lit (the game's button), a gold line on a flat one
 local function tabMark(b)
+  if b.LockHighlight and b.GetNormalTexture and b:GetNormalTexture() then
+    b.mark = {
+      SetShown = function(_, on) if on then b:LockHighlight() else b:UnlockHighlight() end end,
+      Show = function() b:LockHighlight() end, Hide = function() b:UnlockHighlight() end,
+    }
+    return
+  end
   b.mark = b:CreateTexture(nil, "OVERLAY")
   b.mark:SetPoint("BOTTOMLEFT", 1, 1)
   b.mark:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -640,8 +648,8 @@ W.req.text:SetWordWrap(false)
 W.srcBtns = {}
 local SRC_ORDER = { "nodes", "obj", "fishing", "skin", "loot", "rdrop", "vendor", "craft" }
 for _, k in ipairs(SRC_ORDER) do
-  local b = UI.Button(right, k, 90, function() sel.src = k; sel.zone = nil; W.zoneOffset = 0; refresh() end, 24)
-  tabMark(b)
+  -- (a source's sub-tab: the game's minimal tab)
+  local b = UI.SubTab(right, k, 90, function() sel.src = k; sel.zone = nil; W.zoneOffset = 0; refresh() end, 24)
   W.srcBtns[k] = b
 end
 
