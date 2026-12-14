@@ -575,6 +575,8 @@ local function fillItems(items)
       r.tex:SetTexture(it.icon or (id and NW.ItemIcon(id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
       r.text:SetText(it.text)
       r.price:SetText(it.right or "")
+      -- (one to buy on the auction house: a recipe on the shopping list)
+      if it.buy then W.short[#W.short + 1] = { it.buy, 1 } end
     else
       r.tex:SetTexture(NW.ItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
       local name = NW.ItemName(id)
@@ -1094,20 +1096,27 @@ function detail.leveling(key, rank, row)
         seen[r.name] = true
         local id = r.recipeItem
         local owned = id and (NW.ItemCount(id) or 0) > 0
-        local price = stp.fee or (id and NW.Price(id))
+        local price, psrc = stp.fee, nil
+        if not price and id then price, psrc = NW.Price(id) end
         recipes = recipes + 1
         if price and not owned then rcost = rcost + price end
         local src = NW.RecipeSource and NW.RecipeSource(key, r, rank) or ""
         items[#items + 1] = { id, text = (id and NW.ItemName(id)) or (stp.fee and ("Train: " .. r.name) or ("Recipe: " .. r.name)),
           icon = (id and NW.ItemIcon(id)) or "Interface\\Icons\\INV_Scroll_03",
-          right = owned and "|cff40bf40In bags|r" or (price and NW.Money(price)) or src }
+          right = owned and "|cff40bf40In bags|r" or (price and NW.Money(price)) or src,
+          -- an auction-house recipe goes into Search AH with the materials: one trip buys the lot
+          buy = (not owned and not stp.fee and id and psrc ~= "vendor" and NW.ItemName(id)) or nil }
       end
     end
     for _, e in ipairs(list) do items[#items + 1] = { e.id, e.have or 0, e.need, e.cost } end
     W.reagentsLabel:SetText(recipes > 0 and "Recipes and materials:" or "Materials:")
     fillItems(items)
-    W.stats:SetText((recipes > 0 and rcost > 0 and ("|cffffd100Recipes:|r  %s\n"):format(NW.Money(rcost)) or "")
-      .. ("|cffffd100To buy:|r  %s"):format(NW.Money(total)))
+    if recipes > 0 and rcost > 0 then
+      W.stats:SetText(("|cffffd100Recipes:|r  %s\n|cffffd100Materials:|r  %s\n|cffffd100To buy:|r  %s"):format(
+        NW.Money(rcost), NW.Money(total), NW.Money(rcost + (total or 0))))
+    else
+      W.stats:SetText(("|cffffd100To buy:|r  %s"):format(NW.Money(total)))
+    end
     -- your own profession: keep the list where your other characters see it (Characters)
     local M = MSx()
     if M and M.setTracked and NW.ProfSkill(key) then
