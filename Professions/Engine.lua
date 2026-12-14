@@ -1839,10 +1839,11 @@ end
 --     steps = { { from, to, recipe name, mk = { [part itemID] = recipe name that makes it } } },
 --     seen = { [itemID] = how many you had when the draft was made }   (draft only)
 --     list = { [itemID] = pieces the whole list asked for when it locked },
---     why = "bought" | "crafted" | "asked" | "migrated", lockedAt, skill, legacy }
+--     why = "bought" | "shopped" | "crafted" | "asked" | "migrated", lockedAt, skill, legacy }
 -- A draft is the plan at today's prices and follows them. It locks when you act on it: something
--- on its shopping list (or one of its recipe items) arrives in your bags, your skill goes up, you
--- craft from Nodewalker, or NW.LockPlan is called. It doesn't lock by itself, and not at all while
+-- on its shopping list (or one of its recipe items) arrives in your bags, Auctionator searches
+-- the auction house for something on the list, your skill goes up, you craft from Nodewalker, or
+-- NW.LockPlan is called. It doesn't lock by itself, and not at all while
 -- the profession's recipes haven't been read yet. Once locked, which recipes, which parts you make
 -- and which you buy stay as they are: prices, scans, item info, skill-ups, reloads and addon
 -- updates only change what is left to buy. Your options (how plans are made), Skip, Re-plan and
@@ -2052,6 +2053,22 @@ function NW.KitState(key)
   if not kit.v then return "locked", { why = "migrated", legacy = true, made = tonumber(tostring(kit.made):match("^%d+")) } end
   return kit.state, { waiting = kit.state == "draft" and waitingFor(key) or nil, why = kit.why, lockedAt = kit.lockedAt,
     made = tonumber(tostring(kit.made):match("^%d+")), legacy = kit.legacy }
+end
+-- Auction listings just came in for these items ({ [itemID] = ... }): a draft whose shopping
+-- list has one of them locks as it stands
+function NW.PlanShopped(ids)
+  for key, kit in pairs(NW.charDB.planKit or {}) do
+    if type(kit) == "table" and kit.v and kit.state == "draft" and not kit.waited and kit.seen then
+      for id in pairs(ids) do
+        if kit.seen[id] ~= nil then
+          useCraftTable(key)
+          lockNow(key, kit, "shopped")
+          NW.InvalidatePlans("bags")
+          break
+        end
+      end
+    end
+  end
 end
 -- Lock the plan as it stands (a "Lock plan" button, Search AH, Save for alts). True when it locked now.
 function NW.LockPlan(key)
@@ -2820,6 +2837,9 @@ local function onScanPage(results, gotAll)
     local q = results[1] and results[1].query
     for _, d in pairs(depth) do if d.query == q then d.complete = true end end
   end
+  -- searching the auction house for something on a draft's shopping list is shopping for it
+  -- (what you buy there reaches your bags only through the mailbox, maybe after the next scan)
+  if NW.PlanShopped and next(touched) then NW.PlanShopped(touched) end
   if NW.OnLiveListings then NW.OnLiveListings() end
 end
 

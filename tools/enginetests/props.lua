@@ -372,6 +372,16 @@ function P.lock(c, check)
   NW.RebuildKit(key); M.advance(4); plan(c)
   check("Re-plan gives a draft again", state() == "draft", tostring(state()))
   check("NW.LockPlan locks", NW.LockPlan(key) == true and state() == "locked" and select(2, state()).why == "asked", tostring(state()))
+  -- an Auctionator search returns listings for something on the list
+  H.setup(c); before = H.pointNames(plan(c))
+  NW.LiveListings({ { query = "q", page = 0, info = { [3] = 5, [10] = 500, [14] = "Seller", [17] = 999998 } } }, true)
+  check("auction listings for an item that isn't on the list don't lock", state() == "draft", tostring(state()))
+  for _, e in ipairs((NW.ShoppingList(key, plan(c)))) do
+    if e.buy > 0 then NW.LiveListings({ { query = "q2", page = 0, info = { [3] = 5, [10] = 500, [14] = "Seller", [17] = e.id } } }, true) break end
+  end
+  M.advance(4)
+  s, info = state()
+  check("searching the auction house for a list item locks", s == "locked" and info.why == "shopped" and before == H.pointNames(plan(c)), ("%s %s"):format(s, tostring(info.why)))
   -- crafting
   H.setup(c); plan(c)
   NW.PlanActed(key, "crafted")
