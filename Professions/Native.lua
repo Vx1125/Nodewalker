@@ -64,7 +64,7 @@ local function tradeKey()
   -- what the window shows now; the last scan only when the game doesn't say
   local key = (NW.OpenTradeKey and NW.OpenTradeKey()) or NW.currentTradeKey
   local p = key and NW.PROF_BY_KEY[key]
-  if p and p.kind == "craft" and NW.RECIPES[key] then return key, p end
+  if p and ((p.kind == "craft" and NW.RECIPES[key]) or key == "fishing") then return key, p end
 end
 
 -- The profession the Nodewalker pages show: the open one, or one picked to browse
@@ -112,7 +112,38 @@ end
 ------------------------------------------------------------------------
 local build = {}
 
+-- Fishing: where to fish at each skill, and when to train
+local function fishingRows(rank)
+  local out = {}
+  local F = NW.FISHING
+  if not F then return out, "Not loaded" end
+  local base = rank or 0
+  for bi, b in ipairs(F.BRACKETS) do
+    local r = F.RANKS[bi]
+    local done = base >= b[2]
+    local cur = base >= b[1] and base < b[2] or (bi == 1 and not rank)
+    out[#out + 1] = { header = r.name, id = "h:" .. r.name, right = ("%d-%d"):format(b[1], b[2]) }
+    if not folded(r.name) then
+      if bi > 1 then
+        out[#out + 1] = { id = "ft:" .. bi, ftrain = r, range = tostring(r.skill), label = ("Train %s"):format(r.name), color = S.gold }
+      end
+      for _, z in ipairs(F.sortZones(b.zones)) do
+        local row = { id = "fz:" .. bi .. ":" .. z, fzone = z, bi = bi, range = "", label = z,
+          color = (done or F.hostile(z)) and S.dim or S.text, right = b.best == z and "|cffffd100Best|r" or "" }
+        out[#out + 1] = row
+        if cur and not out.first and not F.hostile(z) and (not b.best or b.best == z) then out.first = row.id end
+      end
+      for _, z in ipairs(b.later or {}) do
+        out[#out + 1] = { id = "fz:" .. bi .. ":" .. z, fzone = z, bi = bi, later = b.laterAt, range = tostring(b.laterAt), label = z,
+          color = done and S.dim or S.text, right = "Lure" }
+      end
+    end
+  end
+  return out
+end
+
 function build.leveling(key, rank)
+  if key == "fishing" then return fishingRows(rank) end
   local out = {}
   rank = rank or 1 -- not learned: the plan from the start
   local to = target(key, rank)
@@ -300,7 +331,7 @@ end
 -- Right side
 ------------------------------------------------------------------------
 local function setDetailShown(on)
-  for _, k in ipairs({ "icon", "name", "sub", "reagentsLabel", "rscroll", "stats", "note", "create", "map", "search" }) do
+  for _, k in ipairs({ "icon", "name", "sub", "reagentsLabel", "rscroll", "stats", "note", "create", "map", "search", "alt" }) do
     if W[k] then W[k]:SetShown(on) end
   end
 end
@@ -359,15 +390,22 @@ local function fillItems(items)
     local r = getItemRow(i)
     local id, have, need = it[1], it[2], it[3]
     r.id = id
-    r.tex:SetTexture(NW.ItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
-    local name = NW.ItemName(id)
-    if not name then wantItem(id) end
-    local count = ("%d/%d"):format(have, need)
-    if have < need then count = "|cffff2020" .. count .. "|r" end
-    r.text:SetText(count .. " " .. (name or ("|cff808080" .. (RETRIEVING_ITEM_INFO or "Retrieving item information") .. "|r")))
-    local buy = math.max(0, need - have)
-    r.price:SetText(buy > 0 and it[4] and NW.Money(it[4]) or "")
-    if buy > 0 and name then W.short[#W.short + 1] = { name, buy } end
+    if it.text then
+      -- a plain line (a fish, a trainer): its own text, icon and right side
+      r.tex:SetTexture(it.icon or (id and NW.ItemIcon(id)) or "Interface\Icons\INV_Misc_QuestionMark")
+      r.text:SetText(it.text)
+      r.price:SetText(it.right or "")
+    else
+      r.tex:SetTexture(NW.ItemIcon(id) or "Interface\Icons\INV_Misc_QuestionMark")
+      local name = NW.ItemName(id)
+      if not name then wantItem(id) end
+      local count = ("%d/%d"):format(have, need)
+      if have < need then count = "|cffff2020" .. count .. "|r" end
+      r.text:SetText(count .. " " .. (name or ("|cff808080" .. (RETRIEVING_ITEM_INFO or "Retrieving item information") .. "|r")))
+      local buy = math.max(0, need - have)
+      r.price:SetText(buy > 0 and it[4] and NW.Money(it[4]) or "")
+      if buy > 0 and name then W.short[#W.short + 1] = { name, buy } end
+    end
     r:Show()
   end
   for i = #items + 1, #W.reagents do W.reagents[i]:Hide() end
@@ -420,7 +458,84 @@ end
 local REAGENTS = (PROFESSIONS_COLUMN_HEADER_REAGENTS or "Reagents") .. ":"
 local detail = {}
 
+local function fishName(id)
+  local n = NW.ItemName(id)
+  if not n then wantItem(id) return "|cff808080" .. (RETRIEVING_ITEM_INFO or "Retrieving item information") .. "|r" end
+  return (n:gsub("^Raw ", ""))
+end
+
+local function fishingDetail(rank, row)
+  local F = NW.FISHING
+  W.alt:Show()
+  W.alt:SetText("Journal")
+  W.alt.go = function() if NW.OpenFishJournal then NW.OpenFishJournal() end end
+  if row.ftrain then
+    local r = row.ftrain
+    setHead(r.item and NW.ItemIcon(r.item) or "Interface\Icons\INV_Misc_Book_09", ("Train %s"):format(r.name), S.gold,
+      r.who and (r.how .. "\n" .. r.who .. ", " .. r.where) or r.how)
+    local items = {}
+    if r.quest then
+      W.reagentsLabel:SetText("Quest fish:")
+      for _, q in ipairs(r.quest) do items[#items + 1] = { text = q[1] .. "  |cff808080" .. q[2] .. "|r", icon = "Interface\Icons\Trade_Fishing" } end
+    elseif not r.who then
+      W.reagentsLabel:SetText("Trainers:")
+      local list = F.TRAINERS[F.faction()] or {}
+      for k = 1, #list do items[#items + 1] = { text = list[k], icon = "Interface\Icons\INV_Misc_Book_09" } end
+      for _, t in ipairs(F.TRAINERS.both or {}) do items[#items + 1] = { text = t, icon = "Interface\Icons\INV_Misc_Book_09" } end
+    end
+    fillItems(items)
+    W.search:Hide()
+    local l = {}
+    if r.skill then l[#l + 1] = ("|cffffd100Skill:|r  %d"):format(r.skill) end
+    if r.level then l[#l + 1] = ("|cffffd100Level:|r  %d"):format(r.level) end
+    if r.item then
+      local p = NW.Price(r.item) or r.price
+      if p then l[#l + 1] = ("|cffffd100Cost:|r  %s"):format(NW.Money(p)) end
+    end
+    W.stats:SetText(table.concat(l, "\n"))
+    if r.note then W.note:SetText("|cff808080" .. r.note .. "|r") end
+    if r.map then
+      W.map:SetText("Show on map")
+      W.map:Show()
+      W.map.go = function() if OpenWorldMap then pcall(OpenWorldMap, r.map) end end
+    end
+    return
+  end
+  local zone, b = row.fzone, F.BRACKETS[row.bi]
+  setHead("Interface\Icons\Trade_Fishing", zone, F.hostile(zone) and S.dim or S.text,
+    ("Fishing %d - %d%s"):format(b[1], b[2], row.later and ("  ·  from %d with a lure"):format(row.later) or ""))
+  if F.hostile(zone) then W.note:SetText("|cffff2020The other faction's city|r") end
+  -- what you may catch: this zone's fish, then others at this skill
+  local here, range = F.fishIn(zone, row.bi)
+  local items = {}
+  for _, id in ipairs(here) do
+    local p = NW.Price(id)
+    items[#items + 1] = { id, text = fishName(id), right = p and NW.Money(p) or "" }
+  end
+  for _, id in ipairs(range) do
+    local p = NW.Price(id)
+    items[#items + 1] = { id, text = fishName(id) .. "  |cff808080at this skill|r", right = p and NW.Money(p) or "" }
+  end
+  W.reagentsLabel:SetText("Fish:")
+  fillItems(items)
+  W.search:Hide()
+  local l = {}
+  if b.lure then l[#l + 1] = ("|cffffd100Lure:|r  %s"):format(fishName(b.lure)) end
+  local base, _, bonus = F.skill()
+  if base then
+    l[#l + 1] = ("|cffffd100Skill:|r  %d%s"):format(base, (bonus or 0) > 0 and ("  |cff20ff20+%d|r"):format(bonus) or "")
+  end
+  W.stats:SetText(table.concat(l, "\n"))
+  local show = F.showZone(zone)
+  if show then
+    W.map:SetText("Show on map")
+    W.map:Show()
+    W.map.go = show
+  end
+end
+
 function detail.leveling(key, rank, row)
+  if row.fzone or row.ftrain then return fishingDetail(rank, row) end
   W.reagentsLabel:SetText(REAGENTS)
   if row.shop then
     setHead("Interface\\Icons\\INV_Misc_Bag_08", "Shopping list", S.gold, ("Whole plan to %d"):format(rows.to or 300))
@@ -631,6 +746,9 @@ function N.Render()
   -- (on Leveling, the first step rather than the shopping list)
   local selIndex
   for i, row in ipairs(rows) do if row.id == sel[view] and not row.header then selIndex = i end end
+  if not selIndex and rows.first then
+    for i, row in ipairs(rows) do if row.id == rows.first then selIndex = i end end
+  end
   if not selIndex then
     for i, row in ipairs(rows) do
       if not row.header and not row.shop then selIndex = i break end
@@ -687,6 +805,7 @@ function N.Render()
     W.note:SetText("")
     W.map:Hide()
     W.create:Hide()
+    W.alt:Hide()
     W.stats:SetText("")
     detail[view](key, rank, rows[selIndex])
   else
@@ -718,16 +837,21 @@ function N.Refresh()
   end
   if W.picker then W.picker:Refresh() end
 
+  local ck = (key == "fishing" and view == "leveling") and "fishing" or view
   for v, list in pairs(controls) do
-    if v ~= view then for _, c in ipairs(list) do c:Hide() end end
+    if v ~= ck then for _, c in ipairs(list) do c:Hide() end end
   end
-  for _, c in ipairs(controls[view] or {}) do
+  for _, c in ipairs(controls[ck] or {}) do
     c:Show()
     if c.Refresh then c:Refresh() end
   end
   if searchBox then searchBox:SetShown(view == "missing" or view == "profit") end
 
-  rows, emptyText = build[view](key, rank)
+  if key == "fishing" and (view == "missing" or view == "profit") then
+    rows, emptyText = {}, "Fishing has no recipes."
+  else
+    rows, emptyText = build[view](key, rank)
+  end
   N.Render()
 end
 
@@ -836,6 +960,14 @@ local function buildControls(list)
   end)
   planOpts:SetPoint("TOPRIGHT", -12, -12)
   controls.leveling = { levelTo, planOpts }
+  -- Fishing's guide: a title where the plan's controls go
+  local fishTitle = CreateFrame("Frame", nil, list)
+  fishTitle:SetPoint("TOPLEFT", 13, -10)
+  fishTitle:SetSize(260, 24)
+  local ft = fs(fishTitle, "GameFontNormal")
+  ft:SetPoint("LEFT", 4, 0)
+  ft:SetText("Where to fish")
+  controls.fishing = { fishTitle }
 
   -- Missing and Profit: the recipe list's search box and Filter button
   local missingFilter = menuButton(list, 90, true, function() return FILTER or "Filter" end, function(root)
@@ -917,13 +1049,13 @@ local function buildPage()
       local rank = NW.ProfSkill(p.key)
       local label = ("|T%s:16:16:0:0:64:64:5:59:5:59|t %s  %s"):format(p.icon, p.name,
         rank and ("|cffffffff%d|r"):format(rank) or "|cff808080Not learned|r")
-      if p.kind ~= "craft" or not NW.RECIPES[p.key] then
+      if p.key ~= "fishing" and (p.kind ~= "craft" or not NW.RECIPES[p.key]) then
         -- gathering has no page here yet: its plan opens in the Nodewalker window
         root:CreateButton(label, function() NW.OpenProfession(p.key) end)
       else
         root:CreateRadio(label, function() return pageKey() == p.key end, function()
           if p.key == tradeKey() then browse = nil; N.Refresh()
-          elseif rank and N.Open(p.key, view) then browse = nil
+          elseif rank and N.Open(p.key, view, true) then browse = nil
           else browse = p.key; sel[view] = nil; N.Refresh() end
         end)
       end
@@ -1075,6 +1207,9 @@ local function buildPage()
       UIErrorsFrame:AddMessage(NW.HasAuctionator and not NW.HasAuctionator() and "Needs Auctionator" or "Open the auction house", 1, 0.1, 0.1)
     end
   end
+  W.alt = bottomButton("Journal", 110)
+  W.alt:SetPoint("RIGHT", W.create, "LEFT", -8, 0)
+  W.alt:Hide()
   W.map = bottomButton("Show vendor", 130)
   W.map:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -9, 7)
   W.map:Hide()
@@ -1103,6 +1238,8 @@ local function sync()
     return
   end
   if wantView then view, wantView = wantView, nil end
+  if key == "fishing" and (view == "missing" or view == "profit") then view = "leveling" end
+  if holder.layout then holder.layout(key) end
   holder:Show()
   if view ~= "recipes" then
     if frame.CraftingPage:IsShown() then frame.CraftingPage:Hide() end
@@ -1136,6 +1273,7 @@ local function buildTabs()
   holder = CreateFrame("Frame", nil, frame)
   holder:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 22, 2)
   holder:SetSize(10, 32)
+  local tabsByView = {}
   local prev
   for i, v in ipairs(VIEWS) do
     local label = v == "recipes" and (PROFESSIONS_RECIPES_TAB_NAME or "Recipes") or LABELS[v]
@@ -1165,6 +1303,27 @@ local function buildTabs()
       t:HookScript("OnLeave", GameTooltip_Hide)
     end
     prev = t
+    tabsByView[v] = t
+  end
+  -- Fishing has no recipes to miss or sell: those tabs go, the rest close up
+  local laidFor
+  holder.layout = function(key)
+    local fishing = key == "fishing"
+    if laidFor == fishing then return end
+    laidFor = fishing
+    local last
+    for _, v in ipairs(VIEWS) do
+      local t = tabsByView[v]
+      if t then
+        local on = not (fishing and (v == "missing" or v == "profit"))
+        t:SetShown(on)
+        if on then
+          t:ClearAllPoints()
+          if last then t:SetPoint("TOPLEFT", last, "TOPRIGHT", 1, 0) else t:SetPoint("TOPLEFT") end
+          last = t
+        end
+      end
+    end
   end
   if not holder.flat then
     holder.numTabs = #VIEWS
@@ -1206,10 +1365,11 @@ end
 
 -- Open a crafting profession you know in the game's window, on a view (default Leveling).
 -- Returns false when it can't (gathering, not learned): the caller falls back.
-function N.Open(key, v)
+function N.Open(key, v, fishingToo)
   key = key or NW.currentTradeKey
   local p = key and NW.PROF_BY_KEY[key]
-  if not (p and p.kind == "craft" and NW.ProfSkill(key)) then return false end
+  -- (Fishing only from this window's own picker: links elsewhere still open its full guide)
+  if not (p and (p.kind == "craft" or (fishingToo and key == "fishing")) and NW.ProfSkill(key)) then return false end
   wantView = (v == "recipes" or LABELS[v]) and v or "leveling"
   local f = _G.ProfessionsFrame
   if f and f:IsShown() and tradeKey() == key and not (f.BookPage and f.BookPage:IsShown()) then
