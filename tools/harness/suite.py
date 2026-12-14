@@ -5,6 +5,28 @@ sys.path.insert(0, HERE)
 import run as R  # noqa: E402
 
 REPORT_DIR = os.environ.get("NW_HARNESS_REPORTS", "/home/claude/reports")
+ALLOWLIST = os.path.join(HERE, "allowlist.json")
+
+
+def load_allowlist(path=ALLOWLIST):
+    """Accepted layout findings: [{kind, path (regex), text (regex, optional), reason}]."""
+    if not os.path.exists(path):
+        return []
+    import re
+    out = []
+    for e in json.load(open(path)):
+        if not e.get("reason", "").strip():
+            raise SystemExit("allowlist entry without a reason: %r" % e)
+        out.append(dict(e, _path=re.compile(e["path"]), _text=re.compile(e["text"]) if e.get("text") else None, hits=0))
+    return out
+
+
+def allowed(allow, f):
+    for e in allow:
+        if e["kind"] == f["kind"] and e["_path"].search(f["path"]) and (e["_text"] is None or e["_text"].search(f["text"] or "")):
+            e["hits"] += 1
+            return e
+    return None
 
 
 def lua_bool(v):
@@ -60,6 +82,10 @@ def _job(j):
 
 
 def run(files, strict=False):
+    global files_run, all_files
+    import glob
+    files_run = files
+    all_files = glob.glob(os.path.join(HERE, "tests", "*.lua"))
     t0 = time.time()
     results = []
     jobs = []
@@ -103,8 +129,23 @@ def run(files, strict=False):
     for (k, _, _) in findings:
         byk[k] = byk.get(k, 0) + 1
     print("distinct layout findings: %d %s" % (len(findings), ", ".join("%s %d" % kv for kv in sorted(byk.items()))))
-    for (k, text, detail), where in sorted(findings.items())[:30]:
+    # findings not on the allowlist fail the run (tools/harness/allowlist.json, each with its reason)
+    allow = load_allowlist()
+    unlisted = {}
+    for r in results:
+        for f in r["findings"]:
+            e = allowed(allow, f)
+            f["allowed"] = e["reason"] if e else None
+            if not e:
+                unlisted.setdefault((f["kind"], f["text"] or "", f["detail"] or ""), []).append("%s / %s  @ %s" % (r["name"], f["step"], f["path"]))
+    nallowed = len(findings) - len(unlisted)
+    print("allowlisted: %d distinct (%d allowlist entries used of %d); UNLISTED: %d" % (
+        nallowed, sum(1 for e in allow if e["hits"]), len(allow), len(unlisted)))
+    for (k, text, detail), where in sorted(unlisted.items())[:40]:
         print("  %-10s %-50s %s  [%s%s]" % (k, ('"%s"' % text[:48]) if text else "", detail[:70], where[0], (" +%d" % (len(where) - 1)) if len(where) > 1 else ""))
+    unused = [e for e in allow if not e["hits"]]
+    if unused and len(files_run) == len(all_files):
+        print("allowlist entries that matched nothing (stale?): %s" % ", ".join(e.get("id", e["path"]) for e in unused))
     top = sorted(um.items(), key=lambda x: -x[1][0])
     nonkey = [x for x in top if x[0][0] not in ("key",)]
     print("top unmocked APIs hit (not counting optional-field reads):")
@@ -113,6 +154,9 @@ def run(files, strict=False):
     os.makedirs(REPORT_DIR, exist_ok=True)
     out = os.path.join(REPORT_DIR, "harness-last-run.json")
     with open(out, "w") as fh:
-        json.dump({"results": results, "findings": [{"kind": k, "text": t, "detail": d, "where": w} for (k, t, d), w in sorted(findings.items())]}, fh, indent=1, default=str)
+        json.dump({"results": results, "findings": [{"kind": k, "text": t, "detail": d, "where": w} for (k, t, d), w in sorted(findings.items())],
+                   "unlisted": [{"kind": k, "text": t, "detail": d, "where": w} for (k, t, d), w in sorted(unlisted.items())]}, fh, indent=1, default=str)
     print("full results: %s" % out)
-    return 1 if nfail else 0
+    if unlisted:
+        print("FAILED: %d layout finding(s) not on the allowlist" % len(unlisted))
+    return 1 if (nfail or unlisted) else 0

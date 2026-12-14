@@ -68,6 +68,18 @@ local function visit(key, rank, label)
           T.layout(key .. " " .. label .. " / " .. name .. " / row " .. i .. " " .. tostring(r.text), SC.page() or f)
         end
       end
+      -- a name cut short shows whole in the row's tooltip (as Blizzard's recipe list does); this
+      -- is why truncated list names are on the allowlist
+      for _, r in ipairs(SC.rows()) do
+        local b = r.button
+        if b.label:IsTruncated() then
+          b:GetScript("OnEnter")(b)
+          local l = GameTooltip.__s.lines and GameTooltip.__s.lines[1]
+          T.eq(l and WOW.stripMarkup(l.left), (WOW.stripMarkup(b.label:GetText() or ""):gsub("^%s+", "")),
+            key .. " " .. name .. ": a cut name shows whole in its tooltip")
+          b:GetScript("OnLeave")(b)
+        end
+      end
       for _, d in ipairs(SC.dropdowns()) do
         local m = SC.openMenu(d.button)
         T.ok(m and #WOW.menuEntries(m) > 0, key .. " " .. name .. ": dropdown " .. tostring(d.text) .. " has entries")
@@ -85,6 +97,9 @@ for _, key in ipairs(PROFS) do
   end
 end
 
--- the flat look (no game templates or atlases): one crafting profession and Fishing
-T.case("tailoring, skill 150, no game templates", { templates = false }, function() visit("tailoring", 150, "skill 150 flat") end)
-T.case("fishing, skill 150, no game templates", { templates = false }, function() visit("fishing", 150, "skill 150 flat") end)
+-- the flat look (no game templates or atlases): every profession at every level, as above
+for _, key in ipairs(PROFS) do
+  for _, lv in ipairs(LEVELS) do
+    T.case(key .. ", " .. lv[1] .. ", no game templates", { templates = false }, function() visit(key, lv[2], lv[1] .. " flat") end)
+  end
+end

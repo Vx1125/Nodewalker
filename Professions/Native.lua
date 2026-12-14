@@ -1663,6 +1663,17 @@ function N.Render()
   local PAD, SPACE, INDENT = 5, 1, 10
   local y, nh, nl = PAD, 0, 0
   local width = W.child:GetWidth()
+  -- the range column as wide as this list's widest range (a skill "265" needs less than "125-150"),
+  -- up to 50: the rest goes to the names
+  if not W.measure then W.measure = fs(page, "GameFontDisableSmall"); W.measure:Hide() end
+  local RANGE_W = 0
+  for _, row in ipairs(rows) do
+    if not row.header and not row.narrow and (row.range or "") ~= "" then
+      W.measure:SetText(row.range)
+      RANGE_W = math.max(RANGE_W, (W.measure.GetUnboundedStringWidth and W.measure:GetUnboundedStringWidth()) or W.measure:GetStringWidth() or 0)
+    end
+  end
+  RANGE_W = math.min(50, math.ceil(RANGE_W) + 6)
   local underHead = false
   for i, row in ipairs(rows) do
     if row.header then
@@ -1682,7 +1693,7 @@ function N.Render()
       nl = nl + 1
       local b = getLine(nl)
       b.id, b.onPick, b.tip = row.id, row.onPick, row.tip
-      local rangeW = row.narrow and 20 or 50
+      local rangeW = row.narrow and 20 or RANGE_W
       b.range:SetWidth(rangeW)
       b.item = (row.prep and row.prep.recipe.item) or (row.step and row.step.recipe and not row.train and row.step.recipe.item)
         or (row.recipe and row.recipe.item) or (row.profit and row.profit.r.item) or nil

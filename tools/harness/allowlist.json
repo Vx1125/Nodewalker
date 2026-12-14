@@ -1,0 +1,15 @@
+[
+ {
+  "id": "list-row-name",
+  "kind": "truncated",
+  "path": "ScrollFrame#\\d+ > Frame#\\d+ > Button#\\d+ > label:FontString$",
+  "reason": "A list row's name cut short to leave room for its range, skill-up icon, [n] and counts. Blizzard's recipe list does the same (Blizzard_ProfessionsRecipeList.lua:347-353 sizes the label to the room left, :390-395 shows the whole name in a tooltip when IsTruncated). Our rows show the whole name in their tooltip; tests/02_professions.lua asserts that for every cut row on every page it visits. The range column is already shrunk to the list's widest range. Widths are the mock's metric (+-15%)."
+ },
+ {
+  "id": "output-count",
+  "kind": "overflow",
+  "path": "Button\\(ProfessionsOutputButtonTemplate\\)#\\d+ > Count:FontString$",
+  "text": "^\\d{3,}$",
+  "reason": "The output button's count (a 3-digit yield, e.g. 200 Hi-Impact Mithril Slugs) hangs a few px past the 47 px button: Blizzard's own template anchors the count's centre 4 px in from the button's bottom-right corner (Blizzard_ProfessionsTemplates.xml:285-288), so the game's recipe page draws it the same way. Nothing else sits there (the title starts 14 px right of the button, centred 17 px higher)."
+ }
+]
