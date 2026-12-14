@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Shopping lists reuse leftover crafted parts across steps, keep preview recipes stable after purchases and subtract mail-ready stock from alt auction searches.
+
 - The profession shopping list uses remaining material costs in both panes. A question mark flags missing prices and a tilde marks estimates. Profit no longer treats unpriced ingredients as free.
 - Recipe scans preserve previous results when the client is still loading. Create uses the open profession's available count, and the skill bar tracks rank changes.
 - Closing Professions stops background tab rebuilds. Filtering fish clears stale selections.

@@ -1975,6 +1975,8 @@ function NW.ShoppingList(key, plan)
     toolsAt[t.step] = toolsAt[t.step] or {}
     table.insert(toolsAt[t.step], t)
   end
+  -- Match PlanPrep: a batch can supply parts for more than one step.
+  local surplus = {}
   local function add(id, n, depth, leaf)
     local r = craftOf and craftOf[id]
     local price, src = NW.Price(id)
@@ -1986,7 +1988,11 @@ function NW.ShoppingList(key, plan)
         if use > 0 then need[id] = (need[id] or 0) + use; n = n - use end
         if n <= 0 then return end
       end
-      local crafts = math.ceil(n / (r.yield or 1))
+      local remaining = n - (surplus[id] or 0)
+      local size = r.yield or 1
+      local crafts = math.max(0, math.ceil(remaining / size))
+      surplus[id] = crafts * size - remaining
+      if crafts == 0 then return end
       -- one step down, never a whole chain
       for _, re in ipairs(r.reagents) do add(re[1], re[2] * crafts, depth + 1, true) end
     else
