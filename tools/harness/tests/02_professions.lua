@@ -7,7 +7,7 @@ for _, k in ipairs(CRAFT) do PROFS[#PROFS + 1] = k end
 PROFS[#PROFS + 1] = "fishing"
 PROFS[#PROFS + 1] = "mining"
 local LEVELS = { { "skill 1", 1 }, { "skill 150", 150 }, { "skill 290", 290 } }
-local MAX_ROWS = 30
+local MAX_ROWS = 25
 
 -- materials for the first few recipes it knows, so "can make" counts and Create show
 local function bags(key)

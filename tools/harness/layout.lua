@@ -86,7 +86,18 @@ function L.path(o)
 end
 
 -- the visible part of the screen a region can draw in (scroll frames and clipping frames cut it)
+local clipGen, clipMemo = -1, {}
+local clipOf0
 local function clipOf(o)
+  local g = WOW.gen()
+  if g ~= clipGen then clipGen, clipMemo = g, {} end
+  local p = o.__s.parent
+  if not p then return nil end
+  local c = clipMemo[p]
+  if c == nil then c = clipOf0(o) or false; clipMemo[p] = c end
+  return c or nil
+end
+clipOf0 = function(o)
   local c
   local p = o.__s.parent
   while p and not p.__s.isRoot do

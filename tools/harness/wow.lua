@@ -199,6 +199,7 @@ function WOW.flush() WOW.runTimers() end
 local GEN = 0 -- bumped on every change that can move or resize anything
 local function bump() GEN = GEN + 1 end
 WOW.bump = bump
+function WOW.gen() return GEN end
 local objSeq = 0
 WOW.all = {}      -- every widget and region, in creation order
 WOW.byName = {}
@@ -234,9 +235,12 @@ local MT = {}
 local function makeMT(typ)
   if MT[typ] then return MT[typ] end
   local mt = {}
+  local cache = {}
   mt.__index = function(self, k)
-    local m = findMethod(typ, k)
+    local m = cache[k]
     if m ~= nil then return m end
+    m = findMethod(typ, k)
+    if m ~= nil then cache[k] = m return m end
     if rawtype(k) ~= "string" then return nil end
     if isReal(typ, k) then
       local key = typ .. ":" .. k
@@ -290,7 +294,15 @@ WOW.isWidget = isWidget
 ------------------------------------------------------------------------
 -- Visibility and scripts
 ------------------------------------------------------------------------
+local isVisible0
 local function isVisible(o)
+  local s = o.__s
+  if s.visGen == GEN then return s.visV end
+  local v = isVisible0(o)
+  s.visGen, s.visV = GEN, v
+  return v
+end
+isVisible0 = function(o)
   local s = o.__s
   while s do
     if not s.shown then return false end
@@ -367,12 +379,15 @@ WOW.HF, WOW.VF = HF, VF
 
 local function relScale(o)
   -- scale relative to UIParent's units
-  local sc, s = 1, o.__s
+  local os_ = o.__s
+  if os_.scaleGen == GEN then return os_.scaleV end
+  local sc, s = 1, os_
   if s.region then s = s.parent and s.parent.__s end
   while s and not s.isRoot do
     sc = sc * (s.scale or 1)
     s = s.parent and s.parent.__s
   end
+  os_.scaleGen, os_.scaleV = GEN, sc
   return sc
 end
 WOW.relScale = relScale
@@ -700,7 +715,20 @@ end
 WOW.stripMarkup = stripMarkup
 
 -- Lay text into lines. maxW nil = unbounded. Returns { lines = { {w=, text=} }, width, natural, height, truncated, lh }
+local layoutMemo, memoN = {}, 0
+local layoutText0
 local function layoutText(text, font, maxW, wrap, maxLines, fixedH, spacing, nonSpaceWrap)
+  local fd = font.__font
+  local key = table.concat({ tostring(text), fd.file or "", fd.size or 12, tostring(maxW), tostring(wrap), tostring(maxLines), tostring(fixedH), tostring(spacing or fd.spacing) }, "\0")
+  local hit = layoutMemo[key]
+  if hit then return hit end
+  hit = layoutText0(text, font, maxW, wrap, maxLines, fixedH, spacing, nonSpaceWrap)
+  memoN = memoN + 1
+  if memoN > 50000 then layoutMemo, memoN = {}, 0 end
+  layoutMemo[key] = hit
+  return hit
+end
+layoutText0 = function(text, font, maxW, wrap, maxLines, fixedH, spacing, nonSpaceWrap)
   local fd = font.__font
   local size, fam = fd.size or 12, familyScale(fd.file)
   local gl = glyphs(text, size, fam)
