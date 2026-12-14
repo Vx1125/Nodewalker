@@ -482,7 +482,8 @@ local function fillItems(items)
       if have < need then count = "|cffff2020" .. count .. "|r" end
       r.text:SetText(count .. " " .. (name or ("|cff808080" .. (RETRIEVING_ITEM_INFO or "Retrieving item information") .. "|r")))
       local buy = math.max(0, need - have)
-      r.price:SetText(buy > 0 and it[4] and NW.Money(it[4]) or "")
+      -- what you'd pay for the part you're short; in grey, what the ones you have are worth
+      r.price:SetText((buy > 0 and it[4] and NW.Money(it[4])) or (buy == 0 and it[5] and ("|cff808080" .. NW.Money(it[5]) .. "|r")) or "")
       if buy > 0 and name then W.short[#W.short + 1] = { name, buy } end
     end
     r:Show()
@@ -503,7 +504,7 @@ local function reagentItems(r, times)
     local id, need = re[1], re[2] * (times or 1)
     local have = NW.ItemCount(id)
     local price = NW.Price(id)
-    items[#items + 1] = { id, have, need, price and price * math.max(0, need - have) }
+    items[#items + 1] = { id, have, need, price and price * math.max(0, need - have), price and price * need }
   end
   return items
 end
