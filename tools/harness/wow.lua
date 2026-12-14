@@ -187,6 +187,7 @@ function WOW.advance(dt, step)
       local fn = f.__s.scripts.OnUpdate
       if fn and f:IsVisible() then WOW.safecall("OnUpdate", fn, f, s) end
     end
+    if WOW.layoutPass then WOW.layoutPass() end
   end
   WOW.runTimers()
 end
