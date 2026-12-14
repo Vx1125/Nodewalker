@@ -258,6 +258,7 @@ function build.leveling(key, rank)
       if not t.have then toolAt[t.step] = toolAt[t.step] or {}; table.insert(toolAt[t.step], t) end
     end
   end
+  local prep = NW.PlanPrep and NW.PlanPrep(key, plan) or {}
   N.saveForAlts(key, rank, to, plan)
   out[#out + 1] = { id = "shop", shop = true, range = "|TInterface\\Icons\\INV_Misc_Bag_08:16:16:0:0:64:64:5:59:5:59|t",
     label = "Shopping list", color = S.gold, right = money(plan.spend or plan.total), gap = 6 }
@@ -277,6 +278,13 @@ function build.leveling(key, rank)
         local tn = NW.ItemName(t.item) or (t.recipe and t.recipe.name) or "tool"
         out[#out + 1] = { id = "tool:" .. t.item, tool = t, toolName = tn, range = tostring(stp.from),
           label = (t.recipe and "Make " or "Get ") .. tn, color = ORANGE }
+      end
+      -- parts of your own profession the step uses and the plan makes rather than buys
+      for pn, e in ipairs(prep[stp] or {}) do
+        local pc = NW.CanCraft(key, e.recipe) or 0
+        out[#out + 1] = { id = "prep:" .. n .. ":" .. e.recipe.name, prep = e, step = stp, range = "",
+          label = e.recipe.name, can = pc > 0 and pc or nil, color = difficulty(e.recipe, math.max(rank, stp.from)),
+          right = ("x%d"):format(e.crafts) }
       end
       local r = stp.recipe
       -- as the game's recipe list: [how many your bags can make] after the name;
@@ -1071,6 +1079,16 @@ function detail.leveling(key, rank, row)
     end
     return
   end
+  if row.prep then
+    local e, pr = row.prep, row.prep.recipe
+    local forName = row.step.recipe and row.step.recipe.name or ""
+    setHead(recipeIcon(pr), pr.name, difficulty(pr, math.max(rank or 0, row.step.from)), "For " .. forName, pr.item, pr.spell)
+    fillItems(reagentItems(pr, e.crafts))
+    W.stats:SetText(("|cffffd100Crafts:|r  %d"):format(e.crafts))
+    local can = NW.CanCraft(key, pr)
+    if can then setCreate(key, pr, math.min(can, e.crafts)); offerRecipe(key, pr) else offerSource(key, pr, rank) end
+    return
+  end
   if row.tool then
     local t = row.tool
     local tr = t.recipe
@@ -1348,7 +1366,7 @@ function N.Render()
       local b = getLine(nl)
       b.id, b.onPick, b.tip = row.id, row.onPick, row.tip
       b.range:SetWidth(row.narrow and 20 or 50)
-      b.item = (row.step and row.step.recipe and not row.train and row.step.recipe.item)
+      b.item = (row.prep and row.prep.recipe.item) or (row.step and row.step.recipe and not row.train and row.step.recipe.item)
         or (row.recipe and row.recipe.item) or (row.profit and row.profit.r.item) or nil
       b.range:SetText(row.range or "")
       b.label:SetText(row.label or "")
@@ -1819,11 +1837,8 @@ local function buildPage()
   local statLines = {}
   for i = 1, 3 do
     local t = fs(det, "GameFontHighlight")
-    t:SetWordWrap(true)
-    t:SetJustifyV("BOTTOM")
-    t:SetPoint("LEFT", det, "LEFT", 28, 0)
-    t:SetPoint("RIGHT", det, "RIGHT", -28, 0)
-    if i == 1 then t:SetPoint("BOTTOM", det, "BOTTOM", 0, 16) else t:SetPoint("BOTTOM", statLines[i - 1], "TOP", 0, 8) end
+    -- (its natural size, as the reagent prices are: coins sit off the line in a sized, wrapping string)
+    if i == 1 then t:SetPoint("BOTTOMLEFT", det, "BOTTOMLEFT", 28, 16) else t:SetPoint("BOTTOMLEFT", statLines[i - 1], "TOPLEFT", 0, 8) end
     statLines[i] = t
   end
   W.stats = { lines = statLines }
@@ -1835,8 +1850,10 @@ local function buildPage()
       local v = l[#l - i + 1]
       -- one line unless it doesn't fit: coins sit above the text's line in wrapping text
       t:SetWordWrap(false)
+      t:SetWidth(0)
       t:SetText(v or "")
-      if v and (t:GetStringWidth() or 0) > (t:GetWidth() or 0) + 1 and (t:GetWidth() or 0) > 0 then t:SetWordWrap(true) end
+      local room = (det:GetWidth() or 0) - 56
+      if v and room > 0 and (t:GetStringWidth() or 0) > room then t:SetWordWrap(true); t:SetWidth(room) end
       if v then h = h + t:GetStringHeight() + 8 end
     end
     rscroll:SetPoint("BOTTOMRIGHT", det, "BOTTOMRIGHT", -34, 16 + math.max(h, 40) + 8)
