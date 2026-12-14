@@ -1335,9 +1335,7 @@ local function loadRow(i)
   r.text:SetPoint("LEFT", 8, 0)
   r.text:SetPoint("RIGHT", -8, 0)
   r.text:SetWordWrap(false)
-  local hl = r:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetAllPoints()
-  hl:SetColorTexture(S.gold[1], S.gold[2], S.gold[3], 0.12)
+  UI.RowHighlight(r) -- (the recipe list's hover)
   r:SetScript("OnEnter", function(self)
     if not self.tip then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT") GameTooltip:SetText(self.tipTitle or "", 1, 1, 1)
@@ -1448,9 +1446,10 @@ local function rowFor(i)
   UI.RowStripe(row)
   UI.RowHighlight(row)
   -- heading parts
+  -- (a heading: the game's list-header bar, ListHeaderVisualTemplate's art)
   row.groupBg = row:CreateTexture(nil, "BACKGROUND")
   row.groupBg:SetAllPoints()
-  row.groupBg:SetColorTexture(unpack(S.header))
+  if not UI.SetAtlas(row.groupBg, "common-button-list-collapseExpand") then row.groupBg:SetColorTexture(unpack(S.header)) end
   row.fold = row:CreateTexture(nil, "ARTWORK")
   row.fold:SetSize(12, 12)
   row.fold:SetPoint("LEFT", 10, 0)
@@ -1475,6 +1474,25 @@ local function rowFor(i)
   row.pick.dot:SetSize(6, 6)
   row.pick.dot:SetPoint("CENTER")
   row.pick.dot:SetColorTexture(S.gold[1], S.gold[2], S.gold[3], 1)
+  -- the game's own boxes where the client has them: a round radio for one of a slot (the
+  -- radio button's file), a minimal check box for one on its own
+  if UI.HasAtlas("checkbox-minimal") and UI.HasAtlas("checkmark-minimal") then
+    local pk = row.pick
+    pk.art = true
+    pk.box = pk:CreateTexture(nil, "ARTWORK")
+    pk.box:SetSize(18, 18)
+    pk.box:SetPoint("CENTER")
+    UI.SetAtlas(pk.box, "checkbox-minimal")
+    pk.check = pk:CreateTexture(nil, "OVERLAY")
+    pk.check:SetSize(18, 18)
+    pk.check:SetPoint("CENTER")
+    UI.SetAtlas(pk.check, "checkmark-minimal")
+    pk.radio = pk:CreateTexture(nil, "ARTWORK")
+    pk.radio:SetSize(16, 16)
+    pk.radio:SetPoint("CENTER")
+    pk.radio:SetTexture("Interface\\Buttons\\UI-RadioButton")
+    pk:SetBackdrop(nil)
+  end
   row.pick:SetScript("OnClick", function(self) local r = self:GetParent() if r.onPick then r.onPick(r) end end)
   row.onPick = function(r)
     local en = r.entry
@@ -1588,11 +1606,10 @@ end
 ------------------------------------------------------------------------
 -- Status bar: what's short, what it costs, and the Auctionator search
 ------------------------------------------------------------------------
-local status = CreateFrame("Frame", nil, page, "BackdropTemplate")
+local status = UI.Box(page) -- (the game's inset)
 status:SetPoint("BOTTOMLEFT", PAD, PAD)
 status:SetPoint("BOTTOMRIGHT", -PAD, PAD)
 status:SetHeight(STATUS_H)
-UI.Flat(status, S.header, S.edge)
 local total = UI.Text(status, 12, S.text)
 total:SetPoint("LEFT", 12, 0)
 total:SetWidth(540)
@@ -1738,9 +1755,7 @@ end)
 -- Craft and Buy side by side; the cheaper one gets the gold edge
 local CMP_W = math.floor((DET_W - IN * 2 - 8) / 2)
 local function cmpBox(label)
-  local b = CreateFrame("Frame", nil, det, "BackdropTemplate")
-  b:SetSize(CMP_W, 50)
-  UI.Flat(b, S.sunk, S.edge)
+  local b = UI.Box(det, CMP_W, 50) -- (the game's inset; "Cheapest" and the green price mark the better one)
   b.label = UI.Text(b, 11, S.dim)
   b.label:SetPoint("TOPLEFT", 8, -7)
   b.label:SetText(label)
@@ -2293,7 +2308,9 @@ refresh = function()
       row:SetSelected(false)
       row:SetStripe(false)
       local f = folded(e.header)
-      row.fold:SetTexture("Interface\\Buttons\\UI-" .. (f and "Plus" or "Minus") .. "Button-Up")
+      if not UI.SetAtlas(row.fold, f and "common-button-list-plus" or "common-button-list-minus") then
+        row.fold:SetTexture("Interface\\Buttons\\UI-" .. (f and "Plus" or "Minus") .. "Button-Up")
+      end
       row.groupName:SetText(e.header)
       row.groupHint:SetText(HINT[e.header] or "")
       row.groupCount:SetText(e.short > 0 and (H.bad .. e.short .. " short|r") or (f and (e.n .. "") or ""))
@@ -2307,11 +2324,22 @@ refresh = function()
       row:SetSelected(e.id == selectedItem)
       row.icon:SetTexture(NW.ItemIcon(e.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
       row.icon:SetAlpha(e.selected and 1 or 0.7)
-      row.pick.tick:SetShown(e.selected and not e.set)
-      -- one of a slot: a gold dot in the box when picked; on its own: a tick
-      row.pick.dot:SetShown(e.set ~= nil and e.selected)
-      UI.Flat(row.pick, e.selected and S.select or S.sunk, e.set and S.gold or S.edge)
-      if e.set then row.pick:SetBackdropBorderColor(S.gold[1], S.gold[2], S.gold[3], 0.45) end
+      local pk = row.pick
+      if pk.art then
+        -- one of a slot: a radio, filled when picked; on its own: a check box, ticked when picked
+        pk.tick:Hide()
+        pk.dot:Hide()
+        pk.box:SetShown(e.set == nil)
+        pk.check:SetShown(e.set == nil and e.selected and true or false)
+        pk.radio:SetShown(e.set ~= nil)
+        if e.selected then pk.radio:SetTexCoord(0.25, 0.5, 0, 1) else pk.radio:SetTexCoord(0, 0.25, 0, 1) end
+      else
+        pk.tick:SetShown(e.selected and not e.set)
+        -- one of a slot: a gold dot in the box when picked; on its own: a tick
+        pk.dot:SetShown(e.set ~= nil and e.selected)
+        UI.Flat(pk, e.selected and S.select or S.sunk, e.set and S.gold or S.edge)
+        if e.set then pk:SetBackdropBorderColor(S.gold[1], S.gold[2], S.gold[3], 0.45) end
+      end
       row.pick:SetAlpha(e.hidden and 0.4 or 1)
       row.name:SetText(itemName(e.id))
       row.name:SetTextColor(unpack(e.selected and S.text or S.dim))

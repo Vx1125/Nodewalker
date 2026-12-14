@@ -248,7 +248,15 @@ local function heading(parent, text, w)
   local h = UI.Heading(parent, text, w)
   return h
 end
+-- the map's mode buttons: the picked one stays lit (the game's button), a gold line on a flat one
 local function tabMark(b)
+  if b.LockHighlight and b.GetNormalTexture and b:GetNormalTexture() then
+    b.mark = {
+      SetShown = function(_, on) if on then b:LockHighlight() else b:UnlockHighlight() end end,
+      Show = function() b:LockHighlight() end, Hide = function() b:UnlockHighlight() end,
+    }
+    return
+  end
   b.mark = b:CreateTexture(nil, "OVERLAY")
   b.mark:SetPoint("BOTTOMLEFT", 1, 1)
   b.mark:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -271,33 +279,18 @@ end
 -- Left: search, category, filters, the materials
 ------------------------------------------------------------------------
 local ROUTES_W = 72
-local search = CreateFrame("EditBox", nil, page, "BackdropTemplate")
-search:SetSize(L_W - ROUTES_W - 6, 24)
-search:SetPoint("TOPLEFT", 16, -8)
-UI.Flat(search, S.sunk, S.edge)
-search:SetFont(UI.FONT, 12, "")
-search:SetTextColor(unpack(S.text))
-search:SetTextInsets(22, 8, 0, 0)
-search:SetAutoFocus(false)
+local search = UI.EditBox(page, L_W - ROUTES_W - 6, 20, true)
+search:SetPoint("TOPLEFT", 16, -10)
 search:SetMaxLetters(40)
+-- (the hint says what it finds: items and recipes)
+if search.Instructions then search.Instructions:SetText("Search items and recipes") end
 -- Routes: your saved routes and the one you're on, no material needed
-W.routes = UI.Button(page, "Routes", ROUTES_W, function() if NW.ShowRoutes then NW.ShowRoutes(false) end end, 24)
+W.routes = UI.Button(page, "Routes", ROUTES_W, function() if NW.ShowRoutes then NW.ShowRoutes(false) end end, 22)
 W.routes:SetPoint("LEFT", search, "RIGHT", 6, 0)
 UI.Tip(W.routes, "Routes", "Saved routes, the route where you are, and the editor.")
-local sIcon = search:CreateTexture(nil, "ARTWORK")
-sIcon:SetSize(13, 13)
-sIcon:SetPoint("LEFT", 6, 0)
-sIcon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
-sIcon:SetVertexColor(unpack(S.dim))
-local sHint = UI.Text(search, 12, S.disabled)
-sHint:SetPoint("LEFT", 22, 0)
-sHint:SetText("Search items and recipes")
 local searchText = ""
-search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
-search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-search:SetScript("OnTextChanged", function(self, userInput)
+search:HookScript("OnTextChanged", function(self, userInput)
   local t = self:GetText() or ""
-  sHint:SetShown(t == "")
   if t ~= searchText then
     searchText = t
     -- typed by you: a new browse (code clears the search through clearSearch)
@@ -312,14 +305,12 @@ local function clearSearch()
   if searchText == "" and (search:GetText() or "") == "" then return end
   searchText = ""
   search:SetText("")
-  sHint:Show()
 end
 -- put a search back (Back to where a reagent link came from)
 function W.setSearch(t)
   t = t or ""
   searchText = t
   search:SetText(t)
-  sHint:SetShown(t == "")
 end
 
 -- Category: a button that opens the list of categories
@@ -396,6 +387,7 @@ W.filters = UI.CheckMenu(page, "Filters", 100, {
   { "Sort by name", function() return st().matSort == "name" end, sortSet("name") },
   { "Sort by price", function() return st().matSort == "price" or st().matSort == "priceAsc" end, sortSet("price") },
   { "Sort by owned", function() return st().matSort == "have" end, sortSet("have") },
+  filter = true,
 }, function() W.listOffset = 0; refresh() end)
 W.filters:SetPoint("TOPRIGHT", page, "TOPLEFT", 16 + L_W, -38)
 
@@ -656,8 +648,8 @@ W.req.text:SetWordWrap(false)
 W.srcBtns = {}
 local SRC_ORDER = { "nodes", "obj", "fishing", "skin", "loot", "rdrop", "vendor", "craft" }
 for _, k in ipairs(SRC_ORDER) do
-  local b = UI.Button(right, k, 90, function() sel.src = k; sel.zone = nil; W.zoneOffset = 0; refresh() end, 24)
-  tabMark(b)
+  -- (a source's sub-tab: the game's minimal tab)
+  local b = UI.SubTab(right, k, 90, function() sel.src = k; sel.zone = nil; W.zoneOffset = 0; refresh() end, 24)
   W.srcBtns[k] = b
 end
 
