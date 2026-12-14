@@ -2923,8 +2923,15 @@ function NW.ShoppingList(key, plan)
   end
   c.total = c.materials + c.tools + c.questItems + c.recipes + c.trainerFees + c.rankFees
   -- the list's two trips: what vendors sell, and the rest (the auction house)
-  c.vendor = 0
-  for _, e in ipairs(list) do if e.src == "vendor" and e.cost then c.vendor = c.vendor + e.cost end end
+  c.vendor, c.unpricedMaterials, c.estimatedMaterials = 0, 0, 0
+  for _, e in ipairs(list) do
+    if e.src == "vendor" and e.cost then
+      c.vendor = c.vendor + e.cost
+    elseif e.buy > 0 then
+      if not e.cost then c.unpricedMaterials = c.unpricedMaterials + 1
+      elseif e.src == "est" then c.estimatedMaterials = c.estimatedMaterials + 1 end
+    end
+  end
   c.auction = math.max(0, c.materials + c.tools + c.questItems - c.vendor)
   c.list, c.listTotal = list, total
   plan.costs, plan.spend = c, c.total

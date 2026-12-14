@@ -115,6 +115,12 @@ end
 local function MSx() return NW.ProfMS end -- the old page's helpers (Professions/UI.lua)
 
 local function money(c) return NW.Money(c, "mid") end
+-- An unknown price is not a free purchase. Keep numeric totals for sorting.
+local function shoppingQuote(value, missing, estimated, compact)
+  if missing and value == 0 then return HEX.red .. "?|r" end
+  return (estimated and "~" or "") .. NW.Money(value, compact and "mid" or nil)
+    .. (missing and (" " .. HEX.red .. "+?|r") or "")
+end
 local function signed(c)
   if c >= 0 then return HEX.green .. "+|r" .. money(c) end
   return HEX.red .. "-|r" .. money(-c)
@@ -296,7 +302,8 @@ function build.leveling(key, rank)
   local hidden = NW.charDB.prepSkip
   N.saveForAlts(key, rank, to, plan)
   out[#out + 1] = { id = "shop", shop = true, range = "|TInterface\\Icons\\INV_Misc_Bag_08:16:16:0:0:64:64:5:59:5:59|t",
-    label = "Shopping list", color = S.recipe, right = money(costs and costs.total or plan.spend or plan.total), gap = 6,
+    label = "Shopping list", color = S.recipe, right = costs and shoppingQuote(costs.total,
+      costs.unpricedMaterials + costs.unpricedRecipes > 0, costs.estimatedMaterials > 0, true) or money(plan.spend or plan.total), gap = 6,
     tag = planTag(plan, state) }
   local cur
   for n, stp in ipairs(plan.steps) do
@@ -671,7 +678,15 @@ local function fillItems(items)
       r.text:SetText(count .. " " .. (name or (HEX.dim .. (RETRIEVING_ITEM_INFO or "Retrieving item information") .. "|r")))
       local buy = it.remaining or math.max(0, need - have)
       -- what you'd pay for the part you're short; in grey, what the ones you have are worth
-      r.price:SetText((buy > 0 and it[4] and NW.Money(it[4])) or (buy == 0 and it[5] and (HEX.dim .. NW.Money(it[5]) .. "|r")) or "")
+      local amount = ""
+      if buy > 0 and it.shopping then
+        amount = shoppingQuote(it[4] or 0, not it[4], it.estimated)
+      elseif buy > 0 and it[4] then
+        amount = NW.Money(it[4])
+      elseif buy == 0 and it[5] then
+        amount = HEX.dim .. NW.Money(it[5]) .. "|r"
+      end
+      r.price:SetText(amount)
       -- (what a vendor sells isn't searched for on the auction house)
       if buy > 0 and name and not NW.IsVendor(id) then W.short[#W.short + 1] = { name, buy } end
     end
@@ -1275,7 +1290,7 @@ function detail.leveling(key, rank, row)
     local nAH, nVendor = 0, 0
     for _, e in ipairs(c.list or {}) do if e.src == "vendor" then nVendor = nVendor + 1 else nAH = nAH + 1 end end
     if nAH > 0 and nVendor > 0 then items[#items + 1] = { header = "Auction house" } end
-    for _, e in ipairs(c.list or {}) do if e.src ~= "vendor" then items[#items + 1] = { e.id, e.have or 0, e.need, e.cost } end end
+    for _, e in ipairs(c.list or {}) do if e.src ~= "vendor" then items[#items + 1] = { e.id, e.have or 0, e.need, e.cost, shopping = true, estimated = e.src == "est" } end end
     if nVendor > 0 then items[#items + 1] = { header = "Vendor" } end
     for _, e in ipairs(c.list or {}) do if e.src == "vendor" then items[#items + 1] = { e.id, e.have or 0, e.need, e.cost } end end
     W.reagentsLabel:SetText(nRecipes > 0 and "Recipes and materials" or "Materials")
@@ -1286,9 +1301,12 @@ function detail.leveling(key, rank, row)
     if nRecipes > 0 and (c.recipes > 0 or unpriced ~= "") then l[#l + 1] = ("|cffffd100Recipes:|r  %s%s"):format(NW.Money(c.recipes), unpriced) end
     local train = (c.trainerFees or 0) + (c.rankFees or 0)
     if train > 0 then l[#l + 1] = ("|cffffd100Training:|r  %s"):format(NW.Money(train)) end
-    if (c.auction or 0) > 0 then l[#l + 1] = ("|cffffd100Auction:|r  %s"):format(NW.Money(c.auction)) end
+    local missing, estimated = c.unpricedMaterials > 0, c.estimatedMaterials > 0
+    if c.auction > 0 or missing then
+      l[#l + 1] = "|cffffd100Auction:|r  " .. shoppingQuote(c.auction, missing, estimated)
+    end
     if (c.vendor or 0) > 0 then l[#l + 1] = ("|cffffd100Vendor:|r  %s"):format(NW.Money(c.vendor)) end
-    l[#l + 1] = ("|cffffd100To buy:|r  %s%s"):format(NW.Money(c.total), unpriced)
+    l[#l + 1] = "|cffffd100To buy:|r  " .. shoppingQuote(c.total, missing or c.unpricedRecipes > 0, estimated)
     W.stats:SetText(table.concat(l, "\n"))
     -- the plan's state: a draft follows prices until you act on it; locked, it stays as it is
     local state, info = rows.state, rows.info or {}

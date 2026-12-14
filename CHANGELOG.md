@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Shopping lists flag missing prices with ? and estimates with ~ on materials and totals. Fully stocked materials no longer affect these warnings.
+
 - The map overlay frames the player arrow, marks the next stop and active leg in gold, and reverses arrows on the return trip. The compass shares the destination.
 - Map & Overlay settings now offer a Slate terrain tint and an optional next-stop distance label. Zone art retries if it was unavailable during loading.
 
