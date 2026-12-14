@@ -1377,7 +1377,8 @@ function NW.BuildPlan(key, from, to)
   local function canMake(r)
     if isKnown(key, r) then return true end
     if r.src == "known" then return false end
-    if r.src ~= "trainer" and r.src ~= "rank" then return true end
+    -- a pattern, plan or formula you don't own (Fine Leather Gloves: a world drop) isn't yours to make
+    if r.src ~= "trainer" and r.src ~= "rank" then return false end
     local req = r.orange or r.yellow or 0
     if not NW.ProfSkill(key) and req <= from then return true end
     for _, rk in ipairs(NW.RANKS) do
@@ -1398,6 +1399,8 @@ function NW.BuildPlan(key, from, to)
   craftOf = {}
   for _, r in ipairs(recipes) do if r.item and not craftOf[r.item] and not onCooldown(r) and canMake(r) then craftOf[r.item] = r end end
 
+  local madeHere = {} -- what this profession's recipes make, known or not
+  for _, r in ipairs(recipes) do if r.item then madeHere[r.item] = true end end
   local costOf, unknownOf = {}, {}
   for i, r in ipairs(recipes) do costOf[i], unknownOf[i] = craftCost(r, sell) end
 
@@ -1718,6 +1721,13 @@ function NW.BuildPlan(key, from, to)
       local i = byName[ks[3]]
       local r = i and recipes[i]
       -- the same gates as above: can't be learned yet, no skill-ups, reputation or Favor too low
+      -- a part of this profession it uses that you can't make (its pattern isn't yours): the
+      -- locked plan counted on making it, so the fresh pick decides instead
+      if r then
+        for _, re in ipairs(r.reagents) do
+          if madeHere[re[1]] and not craftOf[re[1]] then r = nil break end
+        end
+      end
       if r and (onceOf[i] >= 1e9 or NW.NO_LEVEL[r.name]
         or (not isKnown(key, r) and ((NW.FavorBlocked and NW.FavorBlocked(r)) or NW.CentaurRecipe(r) == false))) then r = nil end
       if r then
