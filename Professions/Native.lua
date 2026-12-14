@@ -1833,7 +1833,10 @@ local function buildPage()
     local h = 0
     for i, t in ipairs(self.lines) do
       local v = l[#l - i + 1]
+      -- one line unless it doesn't fit: coins sit above the text's line in wrapping text
+      t:SetWordWrap(false)
       t:SetText(v or "")
+      if v and (t:GetStringWidth() or 0) > (t:GetWidth() or 0) + 1 and (t:GetWidth() or 0) > 0 then t:SetWordWrap(true) end
       if v then h = h + t:GetStringHeight() + 8 end
     end
     rscroll:SetPoint("BOTTOMRIGHT", det, "BOTTOMRIGHT", -34, 16 + math.max(h, 40) + 8)
