@@ -234,7 +234,7 @@ local function allDetail()
     R[#R + 1] = { head = "All lots" }
     R[#R + 1] = { "Bought", countMoney(s.bought, s.paid) }
     R[#R + 1] = { "Disenchanted", ("%d of %d"):format(s.de, s.de + s.gearLeft) }
-    R[#R + 1] = { "Sold", countMoney(s.soldN, s.net, s.est > 0 and "~" or nil) }
+    R[#R + 1] = { "Sold", countMoney(s.soldN, s.gross, s.est > 0 and "~" or nil) }
     R[#R + 1] = "gap"
     R[#R + 1] = { head = "Lots" }
     for i = #lots, 1, -1 do
