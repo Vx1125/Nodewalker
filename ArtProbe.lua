@@ -33,6 +33,8 @@ local ATLASES = {
   "Options_HorizontalDivider", "Options_ListExpand_Right", "Options_ListExpand_Right_Expanded",
   "Options_ListExpand_Down", "UI-Frame-Bar-Fill-Blue", "common-dropdown-a-button", "common-dropdown-textholder",
   "checkbox-minimal", "checkmark-minimal", "common-search-border", "common-search-magnifyingglass",
+  -- (the UI polish pass: each one has a flat fallback; /nw art says which this client has)
+  "Profession-Background-Template2",
 }
 
 local ADDONS = { "Blizzard_Professions", "Blizzard_ProfessionsTemplates", "Blizzard_ProfessionsBook", "Blizzard_Menu" }

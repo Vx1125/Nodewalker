@@ -1380,7 +1380,9 @@ local function getLine(i)
         local link = select(2, NW.ItemInfo(self.item))
         if link and HandleModifiedItemClick and HandleModifiedItemClick(link) then return end
       end
-      if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
+      -- the recipe list's click (Blizzard_ProfessionsRecipeList.lua: every recipe row)
+      local kit = SOUNDKIT and (SOUNDKIT.UI_90_BLACKSMITHING_TREEITEMCLICK or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+      if PlaySound and kit then PlaySound(kit) end
       if self.onPick then self.onPick() return end
       sel[view] = self.id
       N.Render()
@@ -1524,10 +1526,11 @@ function N.Refresh()
     shownFor = now
     local info = not browsing and Professions and Professions.GetProfessionInfo and Professions.GetProfessionInfo()
     if W.bar then W.bar:SetShown(not browsing and not wide) end
-    W.barText:SetShown((browsing or wide) and true or false)
+    -- (Cooldowns and Characters: the selected tab names the page; the bar's slot stays empty)
+    W.barText:SetShown((browsing and not wide) and true or false)
     if W.picker then W.picker:SetShown(not wide) end
     if wide then
-      W.barText:SetText(wide)
+      W.barText:SetText("")
     elseif browsing then
       W.barText:SetText(("%s  |cff808080%s|r"):format(prof.name, rank and ("%d"):format(rank) or "Not learned"))
     elseif W.bar and W.bar.Update and info then
@@ -1815,6 +1818,9 @@ local function buildPage()
   page:SetAllPoints()
   page:SetFrameLevel(frame.CraftingPage:GetFrameLevel())
   page:Hide()
+  -- the recipe page's own background (a child of CraftingPage, so it goes when that page hides)
+  local pageBg = page:CreateTexture(nil, "BACKGROUND", nil, -3)
+  if UI.SetAtlas(pageBg, "Profession-Background-Template2", true) then pageBg:SetPoint("TOPLEFT", 3, -21) else pageBg:Hide() end
 
   -- the rank bar, where the recipe page has it
   local bar = UI.TryTemplate("Frame", nil, page, "ProfessionsRankBarTemplate")
