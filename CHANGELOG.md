@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.13.0
+Leveling plans now follow the WoW Forever guides at wow-professions.com, the shopping list is a buy-once list that stays put, and Enchanting gets a disenchanting ledger.
+
+**Leveling**
+- Guide plans: each crafting profession follows the wow-professions.com Forever route and its craft counts, so the shopping list matches the guide's. Options: Guide or Cheapest (the old price-based plan).
+- A recipe you can't get (skipped, not on the auction house, reputation) gives way to the guide's alternative, then to the cheapest recipe for that range.
+- A plan is a Draft that follows prices until you buy from it; then it locks and keeps its recipes and quantities. Lock plan locks it yourself.
+- Your bags no longer change which recipes the plan picks.
+- Keep N on steps whose products a later step uses; rows for the parts to make first, each with its own Create.
+- Right-click a step: Skip recipe. A step you can't do shows why, with Replace.
+- Create counts what you can make now, including reagents in the bank.
+- The rank bar follows a new rank as soon as you train it.
+
+**Shopping list**
+- Recipes and patterns to buy are on the list and in Search AH.
+- Vendor items have their own group at vendor price; totals show Auction and Vendor apart.
+- Auction prices older than 2 days are not planned on.
+- Recipes sold only for reputation or by limited vendors are left out unless you know them.
+
+**Enchanting: Disenchanting ledger (Profit tab)**
+- Gear bought on the auction house is tracked in lots: what you paid, what it disenchanted into, what is posted, sold and still in your bags, profit so far and expected profit.
+- Disenchant: one bought item per click.
+- Items: the lot's purchases, with what each cost.
+- At the auction house, Sell materials puts the next dust, essence or shard on the Sell tab.
+
+**Missing**
+- Recipe names in their quality colour.
+
+**Look**
+- More of the game's own templates and fonts across the window; fixes for cut-off and overlapping text.
+
 ## 1.12.0
 Professions now live inside the game's own Professions window. Open any profession and Nodewalker's pages are tabs along the bottom, built from the game's own frames, buttons and art, so they read and behave like the rest of the window. Item Finder, Consumes, Routes and Settings stay in the Nodewalker window, now in the game's own window frame.
 
