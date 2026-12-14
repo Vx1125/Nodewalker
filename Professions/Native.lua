@@ -768,15 +768,46 @@ local function buildControls(list)
     local key = pageKey()
     if not key then return end
     local rank = NW.ProfSkill(key) or 0
+    local function set(v)
+      st().planTarget = st().planTarget or {}
+      st().planTarget[key] = v < 300 and v or nil
+      N.Refresh()
+    end
+    local cur, listed = target(key, rank), false
     for _, rk in ipairs(NW.RANKS) do
       if rk.cap > rank then
-        root:CreateRadio(tostring(rk.cap), function() return target(key, rank) == rk.cap end, function()
-          st().planTarget = st().planTarget or {}
-          st().planTarget[key] = rk.cap < 300 and rk.cap or nil
-          N.Refresh()
-        end)
+        if rk.cap == cur then listed = true end
+        root:CreateRadio(tostring(rk.cap), function() return target(key, rank) == rk.cap end, function() set(rk.cap) end)
       end
     end
+    -- your own number, shown while it's the target
+    if not listed then root:CreateRadio(tostring(cur), function() return target(key, rank) == cur end, function() set(cur) end) end
+    root:CreateDivider()
+    root:CreateButton("Custom", function()
+      if not (StaticPopupDialogs and StaticPopup_Show) then return end
+      local function box(self) return self.EditBox or self.editBox or (self.GetEditBox and self:GetEditBox()) end
+      local function accept(self)
+        local n = tonumber(box(self):GetText())
+        if n then set(math.max(rank + 1, math.min(300, math.floor(n)))) end
+      end
+      StaticPopupDialogs.NODEWALKER_LEVEL_TO = {
+        text = ("Level to (%d - 300)"):format(rank + 1), button1 = ACCEPT or "Accept", button2 = CANCEL or "Cancel",
+        hasEditBox = true, maxLetters = 3, timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+        OnShow = function(self)
+          local e = box(self)
+          if e then
+            if e.SetNumeric then e:SetNumeric(true) end
+            e:SetText(tostring(target(key, rank)))
+            e:HighlightText()
+            e:SetFocus()
+          end
+        end,
+        OnAccept = accept,
+        EditBoxOnEnterPressed = function(e) local d = e:GetParent(); accept(d); d:Hide() end,
+        EditBoxOnEscapePressed = function(e) e:GetParent():Hide() end,
+      }
+      StaticPopup_Show("NODEWALKER_LEVEL_TO")
+    end)
   end)
   levelTo:SetPoint("TOPLEFT", 21, -10)
   local planOpts = menuButton(list, 100, true, function() return "Options" end, function(root)
