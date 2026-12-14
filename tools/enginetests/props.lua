@@ -37,7 +37,8 @@ local function legacyKeep(p, i)
   if n > 0 then return math.min(n, (a.crafts or n) * (a.recipe.yield or 1)) end
 end
 local function keepOf(p, i)
-  if hasKitV2() then local k = p.steps[i].keep; return k and k[1] or nil end
+  -- an engine with NW.PlanCosts says what to keep itself (step.keep); before that the page worked it out
+  if NW.PlanCosts then local k = p.steps[i].keep; return k and k[1] or nil end
   return legacyKeep(p, i)
 end
 
@@ -236,7 +237,8 @@ function P.totals(c, check)
   local row0 = three("empty bags", p)
   -- one of the plan's recipe items is already in the bags: it costs nothing anywhere
   local rec
-  for _, r in ipairs(H.planRecipes(p)) do if r.recipeItem and M.ah[r.recipeItem] then rec = r break end end
+  -- (one with a current listing, so the plan had a price to charge for it)
+  for _, r in ipairs(H.planRecipes(p)) do if r.recipeItem and M.ah[r.recipeItem] and (M.age[r.recipeItem] or 0) < 2 then rec = r break end end
   if rec then
     M.bags[rec.recipeItem] = 1
     M.bagsChanged()

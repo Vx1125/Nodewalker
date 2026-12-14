@@ -674,6 +674,9 @@ local function scanMerchant()
     local price, quantity, numAvailable, extendedCost = NW.MerchantItem(i)
     if id and price and price > 0 and not extendedCost and (numAvailable == -1) then
       NW.db.vendorPrices[id] = math.floor(price / math.max(1, quantity or 1))
+      -- (prices are kept account-wide; that this character stood at the vendor is kept per character)
+      NW.charDB.vendorSeen = NW.charDB.vendorSeen or {}
+      NW.charDB.vendorSeen[id] = true
       learnItemLink(link)
     end
   end
@@ -866,6 +869,8 @@ local function auctionator(id)
   if not st then return nil end
   return st.flag and st.typical or st.today
 end
+
+function NW.AuctionPrice(id) return auctionator(id) end
 
 -- Not obtainable yet: these recipes come from Zandalar Tribe reputation, and
 -- Zul'Gurub isn't open. Empty this table when it is.
@@ -1294,18 +1299,30 @@ function NW.GatedVendorOnly(r)
   end
   return any
 end
-function NW.SlowRecipe(r)
-  if NW.CentaurRecipe(r) == false or NW.GatedVendorOnly(r) then return true end
+-- Winter Veil sellers (the Copperpinch and Jinglepocket families, as in the original game; not
+-- confirmed for WoW Forever): there a few weeks a year, so not shops to plan on
+NW.SEASONAL_VENDOR = { "Copperpinch", "Jinglepocket" }
+local function seasonalName(name)
+  for _, n in ipairs(NW.SEASONAL_VENDOR) do if name:find(n, 1, true) then return true end end
+  return false
+end
+-- why a recipe is too slow to get for a leveling plan, or nil
+local function slowWhy(r)
+  local cent, what = NW.CentaurRecipe(r)
+  if cent == false then return what end
+  if NW.GatedVendorOnly(r) then return "Seller can't be reached" end
   if not NW.db.settings.planFavor and r.where then
-    for tok in r.where:gmatch("[^;]+") do if tok == "F" then return true end end
+    for tok in r.where:gmatch("[^;]+") do if tok == "F" then return "Merchant's Favor recipes are off" end end
   end
   local n = r.recipeItem and NW.RECIPE_REP and NW.RECIPE_REP[r.recipeItem]
   if n and n[2] and n[2] >= 5 then
-    local have = NW.FactionStanding and select(2, NW.FactionStanding(n[1]))
-    if not have or have < n[2] then return true end
+    local name, have = nil, nil
+    if NW.FactionStanding then name, have = NW.FactionStanding(n[1]) end
+    if not have or have < n[2] then return "Reputation too low" .. (name and (": " .. name) or "") end
   end
-  return false
+  return nil
 end
+function NW.SlowRecipe(r) return slowWhy(r) ~= nil end
 
 -- a vendor of your faction, or a neutral one, sells the recipe item (Catalog "V" codes)
 function NW.OwnVendor(r)
@@ -1314,10 +1331,68 @@ function NW.OwnVendor(r)
   local fac = (UnitFactionGroup and UnitFactionGroup("player")) == "Alliance" and "A" or "H"
   for tok in w:gmatch("[^;]+") do
     if tok == "F" then return true end -- Merchant's Favor: your faction's vendor
-    if tok:sub(1, 1) == "V" and (tok:sub(2, 2) == "*" or tok:sub(2, 2) == fac)
-      and not (NW.GATED_VENDOR and NW.GATED_VENDOR[tok:sub(3):match("^([^,]+)") or ""]) then return true end
+    if tok:sub(1, 1) == "V" and (tok:sub(2, 2) == "*" or tok:sub(2, 2) == fac) then
+      local name = tok:sub(3):match("^([^,]+)") or ""
+      if not (NW.GATED_VENDOR and NW.GATED_VENDOR[name]) and not seasonalName(name) then return true end
+    end
   end
   return false
+end
+
+local function hasCode(r, codes)
+  for tok in (r.where or ""):gmatch("[^;]+") do if codes:find(tok:sub(1, 1), 1, true) then return true end end
+  return false
+end
+-- The quest a recipe waits behind (NW.QUEST_GATED, below), or nil
+function NW.QuestGate(r)
+  return r and r.item and NW.QUEST_GATED and NW.QUEST_GATED[r.item] or nil
+end
+
+-- Can this character get the recipe? The one answer the planner, the locked plan and the pages
+-- go by. Returns ok, why not (text), what it costs once (copper; nil: no price known), how
+-- ("known" | "rank" | "trainer" | "owned" | "vendor" | "ah").
+--   a recipe item in your bags or bank is yours: no cost, whatever the auction house says
+--   a vendor counts only for your faction (or neutral), not gated, not seasonal; a vendor price
+--     an alt saw at the other faction's vendor is not a price for this character
+--   an auction price counts while Auctionator saw the item within the last two days
+--   a trainer recipe needs a trainer in the data, or a trainer you opened that listed it
+function NW.Obtainable(key, r)
+  if not r then return false, "No recipe" end
+  if NW.charDB.known[key] and NW.charDB.known[key][r.name] then return true, nil, 0, "known" end
+  local skip = NW.charDB.planSkip and NW.charDB.planSkip[key]
+  if skip and skip[r.name] then return false, "Skipped" end
+  if NW.NotYet(r) then return false, "Not available yet" end
+  local q = NW.QuestGate(r)
+  if q then return false, q == "a quest" and "Quest reward" or ("Quest: " .. q) end
+  if r.src == "known" then return false, "No known source" end
+  if r.src == "rank" then return true, nil, 0, "rank" end
+  if r.src == "trainer" then
+    local seen = NW.db.trainerSeen and NW.db.trainerSeen[key]
+    if not (seen and seen.names[r.name]) then
+      if NW.NotAtTrainer(key, r) then return false, "Not taught by trainers" end
+      if not hasCode(r, "TB") then return false, "No trainer known" end
+    end
+    return true, nil, r.fee or 0, "trainer"
+  end
+  local id = r.recipeItem
+  if id and (NW.ItemCount(id) or 0) > 0 then return true, nil, 0, "owned" end
+  if NW.FavorBlocked and NW.FavorBlocked(r) then return false, "Reputation too low" end
+  local slow = slowWhy(r)
+  if slow then return false, slow end
+  local ah = id and NW.AuctionPrice(id) or nil
+  local age = ah and NW.PriceAge(id)
+  local fresh = ah and not (age and age >= 2)
+  local seenHere = id and NW.charDB.vendorSeen and NW.charDB.vendorSeen[id]
+  if NW.OwnVendor(r) or seenHere then
+    local v = id and NW.db.vendorPrices[id]
+    if v and fresh and ah < v then return true, nil, ah, "ah" end
+    if v then return true, nil, v, "vendor" end
+    if fresh then return true, nil, ah, "ah" end
+    return true, nil, nil, "vendor"
+  end
+  if fresh then return true, nil, ah, "ah" end
+  if ah then return false, ("Not listed for %d days"):format(age) end
+  return false, "Not on the auction house"
 end
 
 -- The skill caps where you must train the next rank before going on
@@ -1387,6 +1462,12 @@ NW.QUEST_GATED = {
   -- quest rewards, not trainer recipes (warcraft.wiki.gg Forever leatherworking/tailoring pattern lists, 2026-12-14)
   [279978] = "a quest", [279972] = "a quest", -- Camp Tent, Faction Banner
 }
+-- (Alliance reaches the Discolored line through the Odd Child's quests in Westfall: Wowhead's
+-- WoW Forever Alchemy guide, read 2026-12-14; the quest name itself wasn't confirmed)
+table.insert(NW.OnLoad, function()
+  if (UnitFactionGroup and UnitFactionGroup("player")) ~= "Alliance" then return end
+  for id, q in pairs(NW.QUEST_GATED) do if q == "Wild Eyes" then NW.QUEST_GATED[id] = "the Odd Child's quests" end end
+end)
 
 function NW.BuildPlan(key, from, to)
   local s = NW.db.settings
@@ -1435,6 +1516,7 @@ function NW.BuildPlan(key, from, to)
 
   local _, maxSkill = NW.ProfSkill(key)
   craftOf = {}
+  priceMemo = {} -- "cheaper to make" prices belong to the table they were worked out with
   for _, r in ipairs(recipes) do if r.item and not craftOf[r.item] and not onCooldown(r) and canMake(r) then craftOf[r.item] = r end end
 
   local madeHere = {} -- what this profession's recipes make, known or not
@@ -1463,34 +1545,15 @@ function NW.BuildPlan(key, from, to)
     end
     return true
   end
-  local onceOf, buyOf = {}, {} -- buyOf: a recipe item with a real price
-  local skipped = NW.charDB.planSkip and NW.charDB.planSkip[key] or {}
+  local onceOf, buyOf, ownedItem = {}, {}, {} -- buyOf: a recipe item with a real price
   for i, r in ipairs(recipes) do
-    if skipped[r.name] then
-      onceOf[i] = 1e9 -- you took it out of the plan (Options: Skip)
-    elseif isKnown(key, r) then
-      onceOf[i] = 0
-    elseif NW.NotYet(r) then
-      onceOf[i] = 1e9 -- can't be learned yet
-    elseif r.item and NW.QUEST_GATED[r.item] then
-      onceOf[i] = 1e9 -- behind a quest: not a guide step
-    elseif r.src == "known" then
-      onceOf[i] = 1e9 -- a specialization's, or no source in the data: only once you know it
-    elseif r.src == "trainer" or r.src == "rank" then
-      onceOf[i] = r.fee or 0
+    local ok, _, cost, how = NW.Obtainable(key, r)
+    if not ok then
+      onceOf[i] = 1e9 -- skipped, not open yet, behind a quest or a reputation, no source, or a drop nobody lists
     else
-      local price, src = nil, nil
-      if r.recipeItem then price, src = NW.Price(r.recipeItem) end
-      -- an auction price Auctionator hasn't seen for two days is a memory, not a listing
-      -- (Pattern: Barbaric Gloves, none for sale): not a price to plan on
-      local age = price and src == "ah" and NW.PriceAge and NW.PriceAge(r.recipeItem)
-      local priced = price and (src == "vendor" or (src == "ah" and not (age and age >= 2)))
-      onceOf[i] = priced and price or 10000 -- unpriced: assume about 1g
-      if priced then buyOf[i] = price end
-      -- not on the auction house: plan it only if a vendor on your side (or a neutral one) sells it; a drop,
-      -- the other faction's vendor or no source at all (seasonal, removed, unknown) isn't a plan step
-      -- (a recipe the game lists but the data has no item for stays in: its source is unknown, not a drop)
-      if not priced and not NW.OwnVendor(r) and (r.recipeItem or not r.scanned) then onceOf[i] = 1e9 end
+      onceOf[i] = cost or 10000 -- a vendor's recipe you haven't seen the price of: assume about 1g
+      if cost and (how == "vendor" or how == "ah") then buyOf[i] = cost end
+      ownedItem[i] = how == "owned"
     end
   end
   local owned = {}
@@ -1524,13 +1587,12 @@ function NW.BuildPlan(key, from, to)
   -- what doesn't change from one skill point to the next, worked out once (the
   -- loop below runs for every point, pass and recipe: in game, asking the
   -- reputation and trainer checks there ran past the client's script limit)
-  local knownI, trainerI, reqI, offI, favI = {}, {}, {}, {}, {}
+  local knownI, trainerI, reqI, offI = {}, {}, {}, {}
   for i, r in ipairs(recipes) do
     knownI[i] = isKnown(key, r)
     trainerI[i] = r.src == "rank" or r.src == "trainer"
     reqI[i] = required(key, r)
-    offI[i] = NW.NO_LEVEL[r.name] or (trainerI[i] and not knownI[i] and NW.NotAtTrainer(key, r)) or false
-    favI[i] = (not knownI[i] and ((NW.FavorBlocked and NW.FavorBlocked(r)) or NW.SlowRecipe(r))) or false
+    offI[i] = NW.NO_LEVEL[r.name] or false
   end
   -- only recipes you could use at this point and that still give skill-ups can be
   -- picked: the list (in recipe order) changes only where one comes in or goes grey
@@ -1550,7 +1612,7 @@ function NW.BuildPlan(key, from, to)
       for i, r in ipairs(recipes) do if reqI[i] <= sk and sk < r.grey then active[#active + 1] = i end end
     end
     local best, bestCost, bestNeeds
-    local here, here2 = {}, {} -- here2: recipes to buy weighed beside a trainer pick
+    local here = {}
     costAt[sk] = here
     -- Known recipes: the trainer's are fair game once nothing you know is still
     -- likely to give a point (under half a chance), not only once it's grey
@@ -1570,7 +1632,6 @@ function NW.BuildPlan(key, from, to)
     -- passes: what you can learn now, then recipes to buy, both while they
     -- still give a point at least a quarter of the time; only then anything.
     -- Otherwise the plan rides the last trainer recipe nearly to grey.
-    local b2, b2C -- the best recipe to buy, weighed in pass 1
     for pass = 1, 3 do
       local floor = pass < 3 and 0.25 or 0
       for _, i in ipairs(active) do
@@ -1585,12 +1646,12 @@ function NW.BuildPlan(key, from, to)
         end
         if offI[i] then avail = nil end
         if allow and avail ~= nil and not allow(r, sk) then avail = nil end
-        -- a recipe your reputation can't buy yet: Merchant's Favor or the recipe item's faction (unless you know it)
-        if avail ~= nil and favI[i] then avail = nil end
+        -- "Include purchasable recipes" off: none is planned (one already in your bags isn't a purchase)
+        if avail == false and not s.planRecipeItems and not ownedItem[i] then avail = nil end
         if gone[i] and pass < 3 then avail = nil end
         local needsRecipe = not avail
         -- pass 1 also weighs the recipes to buy (in their own best, b2): no second pass over everything
-        if avail ~= nil and (avail or pass >= 1 or s.planRecipeItems) and reqI[i] <= sk then
+        if avail ~= nil and reqI[i] <= sk then
           local p = NW.SkillUpChance(r, sk)
           if p > 0 and p >= floor and onceOf[i] < 1e9 and not (r.cooldownMat and pass < 3) then -- (1e9: can't be learned yet)
             -- unknown prices count as expensive (10g each) so priced options win
@@ -1602,22 +1663,11 @@ function NW.BuildPlan(key, from, to)
               local once = onceOf[i] + (tripAt(i, sk) and TRIP or 0)
               if once > 0 then c = c + once / math.max(1, math.min(r.green + (r.grey - r.green) / 2, to) - sk) end
             end
-            if pass == 1 and needsRecipe and not s.planRecipeItems then
-              if not b2 or c < b2C then b2, b2C = i, c end
-              if not here2[i] then here2[i] = { c, true, p } end
-            else
-              if not here[i] then here[i] = { c, needsRecipe, p } end
-              if not best or c < bestCost then best, bestCost, bestNeeds = i, c, needsRecipe end
-            end
+            if not here[i] then here[i] = { c, needsRecipe, p } end
+            if not best or c < bestCost then best, bestCost, bestNeeds = i, c, needsRecipe end
             if stickyOn and r.name == sticky then stickyI, stickyC, stickyNeeds = i, c, needsRecipe end
           end
         end
-      end
-      -- a trainer recipe first, but a recipe to buy wins when it costs less than half
-      -- (Arcanite Skeleton Key at 250 costs ten times what Ebon Shiv does)
-      if pass == 1 and b2 and (not best or b2C < bestCost * 0.5) then
-        best, bestCost, bestNeeds = b2, b2C, true
-        if not here[b2] then here[b2] = { b2C, true, NW.SkillUpChance(recipes[b2], sk) } end
       end
       if best then break end
     end
@@ -1636,7 +1686,7 @@ function NW.BuildPlan(key, from, to)
     -- that's still orange or yellow takes over if it costs about the same.
     -- (At half again the cost, riding added 2-10% to whole plans.)
     local prev = sk > from and pick[sk - 1]
-    local cur = prev and (here[prev.i] or here2[prev.i])
+    local cur = prev and here[prev.i]
     if cur and best ~= prev.i and sk < recipes[prev.i].green and cur[3] >= 0.25 and cur[1] <= bestCost * 1.1 then
       best, bestCost, bestNeeds = prev.i, cur[1], cur[2]
     end
@@ -1765,17 +1815,16 @@ function NW.BuildPlan(key, from, to)
     for _, ks in ipairs(kit.steps) do
       local i = byName[ks[3]]
       local r = i and recipes[i]
-      -- the same gates as above: can't be learned yet, no skill-ups, reputation or Favor too low
-      -- a part of this profession it uses that you can't make (its pattern isn't yours): the
-      -- locked plan counted on making it, so the fresh pick decides instead
+      -- the same gates as above: can't be got (NW.Obtainable), never a leveling recipe.
+      -- A part of this profession it uses that nobody sells and you can't make (its pattern isn't
+      -- yours): the locked plan counted on making it, so the fresh pick decides instead. A part
+      -- that is simply bought doesn't unlock the step.
       if r then
         for _, re in ipairs(r.reagents) do
-          if madeHere[re[1]] and not craftOf[re[1]] then r = nil break end
+          if madeHere[re[1]] and not craftOf[re[1]] and not NW.BuyPrice(re[1]) then r = nil break end
         end
       end
-      if r and (onceOf[i] >= 1e9 or NW.NO_LEVEL[r.name]
-        or (not isKnown(key, r) and ((NW.FavorBlocked and NW.FavorBlocked(r)) or NW.CentaurRecipe(r) == false
-          or NW.GatedVendorOnly(r)))) then r = nil end
+      if r and (onceOf[i] >= 1e9 or NW.NO_LEVEL[r.name]) then r = nil end
       if r then
         for sk = math.max(from, ks[1]), math.min(to, ks[2]) - 1 do
           -- (a trainer trip included: the locked plan already weighed it. The fresh pick bends
@@ -1834,7 +1883,7 @@ function NW.BuildPlan(key, from, to)
       end
     end
   end
-  local fees, paid, spend = 0, {}, 0
+  local fees, paid = 0, {}
   local rankFee = NW.RANK_FEE[key] or {}
   -- spare crafts, enough for about 19 runs in 20, so bad luck doesn't mean
   -- another trip to the auction house; none while it's orange.
@@ -1869,64 +1918,140 @@ function NW.BuildPlan(key, from, to)
       if st.rankUp then st.rankFee = rankFee[st.rankUp.name] end
       st.train = (st.fee or 0) + (st.rankFee or 0)
       st.cost = st.cost + st.train
-      -- what you pay; st.cost is that minus the sale value you chose to count
-      -- a recipe you have to buy is paid for once, the first time it's used
-      local recipeCost = 0
-      if buyOf[st.idx] and not paid[r.name] then
+      -- a recipe you have to buy is paid for once, the first time it's used (nothing for one in your bags)
+      if st.needsRecipe and not paid[r.name] then
         paid[r.name] = true
-        recipeCost = buyOf[st.idx]
-        st.cost = st.cost + recipeCost
+        st.recipeFirst = true
+        st.cost = st.cost + (buyOf[st.idx] or 0)
       end
-      st.spend = (r.matCost or st.costEach) * st.crafts + st.train + recipeCost
-      spend = spend + st.spend
       fees = fees + st.train
       total = total + st.cost
       if st.unknown > 0 then unknownTotal = unknownTotal + 1 end
       st.mats = {}
       for _, re in ipairs(st.recipe.reagents) do st.mats[#st.mats + 1] = { re[1], re[2] * st.crafts } end
+      -- its parts you make yourself rather than buy (and their own parts, one level down): the
+      -- recipe is yours by this step, and making is cheaper or nobody sells the part
+      local mk = {}
+      local function consider(id, depth)
+        local pr = craftOf[id]
+        if not pr or mk[id] or pr == r then return end
+        if not (isKnown(key, pr) or required(key, pr) <= st.from) then return end
+        local _, src = NW.Price(id)
+        if src == "craft" or not NW.BuyPrice(id) then
+          mk[id] = pr
+          if depth < 2 then for _, re in ipairs(pr.reagents) do consider(re[1], depth + 1) end end
+        end
+      end
+      for _, re in ipairs(r.reagents) do consider(re[1], 1) end
+      st.make = mk
     end
   end
-  local plan = { steps = steps, total = total, spend = spend, fees = fees, unknown = unknownTotal, gaps = gaps, from = from, to = to, kit = kit }
+  local plan = { steps = steps, total = total, fees = fees, unknown = unknownTotal, gaps = gaps, from = from, to = to, kit = kit }
+  NW.PlanCosts(key, plan) -- plan.spend, plan.costs and each step's spend: the one total every page shows
   planCache[cacheKey] = plan
   return plan
+end
+
+-- Does what a step makes stay with you for later steps? (Resell and Disenchant sell it; Cooking
+-- has no resale choice on its page, so it always keeps)
+local function keepsProducts(key) return key == "cooking" or not NW.db.settings.planSellBack end
+
+-- One walk over a plan in the order you craft it: the shopping list, the make-first rows, Keep
+-- and each step's share of the cost all come from here, so they can't disagree.
+--   A step's reagent comes, in this order, from: what earlier steps are sure to leave (one craft
+--   per skill point: spare and unlucky crafts aren't counted on), your bags and bank ("Use what's
+--   in my bags"), a part the plan has you make first (st.make: that part's own parts the same
+--   way, one level further and no deeper), and the rest is bought.
+-- Returns { need = { [id] = pieces to have in all }, steps = { [n] = { mats, tools, quest: { [id] = pieces
+-- bought for step n } } }, prep = { [step] = { { recipe, crafts } } }, quest = { [id] = rank name } }
+local function walkPlan(key, plan)
+  local useBags = NW.db.settings.planUseBags and true or false
+  local keep = keepsProducts(key)
+  local stock, made, need, forQuest = {}, {}, {}, {}
+  local W = { need = need, steps = {}, prep = {}, quest = forQuest, useBags = useBags }
+  local toolsAt = {}
+  for _, t in ipairs(NW.PlanTools(key, plan)) do
+    toolsAt[t.step] = toolsAt[t.step] or {}
+    table.insert(toolsAt[t.step], t)
+  end
+  local function owned(id)
+    if not useBags then return 0 end
+    if stock[id] == nil then stock[id] = NW.ItemCount(id) or 0 end
+    return stock[id]
+  end
+  for n, st in ipairs(plan.steps) do
+    local a = { mats = {}, tools = {}, quest = {} }
+    W.steps[n] = a
+    st.keep = nil
+    local prep = {}
+    local make = st.make or {}
+    local function want(id, cnt, depth, into)
+      -- what earlier steps left, oldest first; each remembers how much of its output is spoken for
+      local q = keep and made[id]
+      while q and q[1] and cnt > 0 do
+        local e = q[1]
+        local use = math.min(e.n, cnt)
+        e.n, cnt = e.n - use, cnt - use
+        if e.step then
+          e.step.keep = e.step.keep or { 0, st.recipe and st.recipe.name or "" }
+          e.step.keep[1] = e.step.keep[1] + use
+        end
+        if e.n <= 0 then table.remove(q, 1) end
+      end
+      if cnt <= 0 then return end
+      local have = owned(id)
+      local r = depth < 2 and make[id] or nil
+      if r then
+        if have > 0 then
+          local use = math.min(have, cnt)
+          stock[id], need[id], cnt = have - use, (need[id] or 0) + use, cnt - use
+          if cnt <= 0 then return end
+        end
+        local crafts = math.ceil(cnt / (r.yield or 1))
+        for _, re in ipairs(r.reagents) do want(re[1], re[2] * crafts, depth + 1, into) end -- (powder before dynamite)
+        prep[#prep + 1] = { recipe = r, crafts = crafts }
+        local left = crafts * (r.yield or 1) - cnt
+        if left > 0 then made[id] = made[id] or {}; table.insert(made[id], { n = left }) end
+      else
+        need[id] = (need[id] or 0) + cnt
+        local use = math.min(have, cnt)
+        if use > 0 then stock[id] = have - use end
+        if cnt > use then into[id] = (into[id] or 0) + (cnt - use) end
+      end
+    end
+    local r = st.recipe
+    if r and st.crafts then
+      for _, m in ipairs(st.mats or {}) do want(m[1], m[2], 0, a.mats) end
+      if #prep > 0 then W.prep[st] = prep end
+      if r.item and not st.blocked then
+        made[r.item] = made[r.item] or {}
+        table.insert(made[r.item], { n = (st.to - st.from) * (r.yield or 1), step = st })
+      end
+    end
+    -- a tool: made from its materials when the plan has you make it (Runed Copper Rod), else bought
+    for _, t in ipairs(toolsAt[st] or {}) do
+      if not t.have then
+        if t.recipe then for _, re in ipairs(t.recipe.reagents) do want(re[1], re[2], 0, a.tools) end
+        else want(t.item, 1, 2, a.tools) end
+      end
+    end
+    -- what the next rank's quest asks for
+    if st.rankUp then
+      local _, _, _, _, _, needs = NW.RankWhere(key, st.rankUp.name)
+      for _, it in ipairs(needs or {}) do
+        want(it[1], it[2], 2, a.quest)
+        forQuest[it[1]] = st.rankUp.name
+      end
+    end
+  end
+  return W
 end
 
 -- What to make before each step: its own-profession parts (Handful of Copper
 -- Bolts for Rough Copper Bombs) that the plan makes rather than buys, less
 -- what's in your bags and what earlier steps made. [step] = { { recipe, crafts } }
 function NW.PlanPrep(key, plan)
-  NW.BuildPlan(key, plan.from, plan.to) -- makes sure craftOf is this profession's
-  local out = {}
-  local avail = {}
-  local keep = key == "cooking" or not NW.db.settings.planSellBack
-  local function have(id)
-    if avail[id] == nil then avail[id] = NW.ItemCount(id) or 0 end
-    return avail[id]
-  end
-  local function need(list, id, n, depth)
-    local r = craftOf and craftOf[id]
-    if not r then return end
-    local _, src = NW.Price(id)
-    if src ~= "craft" then return end -- bought, not made: it's on the shopping list
-    local use = math.min(have(id), n)
-    avail[id] = avail[id] - use
-    n = n - use
-    if n <= 0 then return end
-    local crafts = math.ceil(n / (r.yield or 1))
-    -- its own parts first (powder before dynamite)
-    if depth < 2 then for _, re in ipairs(r.reagents) do need(list, re[1], re[2] * crafts, depth + 1) end end
-    list[#list + 1] = { recipe = r, crafts = crafts }
-    avail[id] = avail[id] + crafts * (r.yield or 1) - n
-  end
-  for _, st in ipairs(plan.steps) do
-    if st.recipe and st.crafts then
-      local list = {}
-      for _, re in ipairs(st.recipe.reagents) do need(list, re[1], re[2] * st.crafts, 0) end
-      if #list > 0 then out[st] = list end
-      if keep and st.recipe.item then avail[st.recipe.item] = have(st.recipe.item) + st.crafts * (st.recipe.yield or 1) end
-    end
-  end
-  return out
+  return walkPlan(key, plan).prep
 end
 
 -- Tools a profession's recipes need, from the skill they're first needed:
@@ -1998,77 +2123,20 @@ function NW.PlanTools(key, plan)
   return out
 end
 
--- Everything to buy for a plan. Things you can make cheaper than buy are
--- broken down into what they're made from. Counts what's in your bags.
+-- Everything to buy for a plan. Parts the plan has you make are broken down into what they're
+-- made from. Counts what's in your bags. Also fills in plan.costs, plan.spend and each step's
+-- spend (NW.PlanCosts), so the list and every total come from the same walk.
 function NW.ShoppingList(key, plan)
-  local need = {}
-  local useBags = NW.db.settings.planUseBags
-  local toolsAt = {}
-  for _, t in ipairs(NW.PlanTools(key, plan)) do
-    toolsAt[t.step] = toolsAt[t.step] or {}
-    table.insert(toolsAt[t.step], t)
-  end
-  local function add(id, n, depth, leaf)
-    local r = craftOf and craftOf[id]
-    local price, src = NW.Price(id)
-    if r and src == "craft" and depth < 3 and not leaf then
-      -- the ones already in your bags first; only the rest are made from scratch
-      if useBags then
-        local spare = math.max(0, NW.ItemCount(id) - (need[id] or 0))
-        local use = math.min(spare, n)
-        if use > 0 then need[id] = (need[id] or 0) + use; n = n - use end
-        if n <= 0 then return end
-      end
-      local crafts = math.ceil(n / (r.yield or 1))
-      -- one step down, never a whole chain
-      for _, re in ipairs(r.reagents) do add(re[1], re[2] * crafts, depth + 1, true) end
-    else
-      need[id] = (need[id] or 0) + n
-    end
-  end
-  NW.BuildPlan(key, plan.from, plan.to) -- makes sure craftOf is this profession's
-  local forQuest = {}
-  -- what earlier steps make (bolts from the first steps) feeds later ones,
-  -- unless you chose to sell what you craft
-  local keep = not NW.db.settings.planSellBack
-  local made = {}
-  for _, st in ipairs(plan.steps) do
-    for _, m in ipairs(st.mats or {}) do
-      local n = m[2]
-      local have = keep and made[m[1]] or 0
-      if have > 0 then
-        local use = math.min(have, n)
-        made[m[1]] = have - use
-        n = n - use
-      end
-      if n > 0 then add(m[1], n, 0) end
-    end
-    local r = st.recipe
-    if keep and r and r.item and st.crafts then made[r.item] = (made[r.item] or 0) + st.crafts * (r.yield or 1) end
-    -- a tool: made from its materials when the plan has you make it (Runed Copper Rod), else bought
-    for _, t in ipairs(toolsAt[st] or {}) do
-      if not t.have then
-        if t.recipe then for _, re in ipairs(t.recipe.reagents) do add(re[1], re[2], 0) end
-        else add(t.item, 1, 0) end
-      end
-    end
-    -- what the next rank's quest asks for
-    if st.rankUp then
-      local _, _, _, _, _, needs = NW.RankWhere(key, st.rankUp.name)
-      for _, it in ipairs(needs or {}) do
-        need[it[1]] = (need[it[1]] or 0) + it[2]
-        forQuest[it[1]] = st.rankUp.name
-      end
-    end
-  end
-  local list, total = {}, 0
-  for id, n in pairs(need) do
+  local W = walkPlan(key, plan)
+  local useBags = W.useBags
+  local list, total, unit = {}, 0, {}
+  for id, n in pairs(W.need) do
     local have = useBags and NW.ItemCount(id) or 0
     local buy = math.max(0, n - have)
     local price, src = NW.Price(id)
     local cost = price and price * buy or nil
     if cost then total = total + cost end
-    local e = { id = id, need = n, have = have, buy = buy, price = price, src = src, cost = cost, quest = forQuest[id] }
+    local e = { id = id, need = n, have = have, buy = buy, price = price, src = src, cost = cost, quest = W.quest[id] }
     -- priced from the listings you just searched, when there are any
     if src == "ah" and buy > 0 then
       local fill, got, complete, seen = NW.FillCost(id, buy)
@@ -2090,10 +2158,50 @@ function NW.ShoppingList(key, plan)
         if e.live then e.scarce = e.live.complete and e.live.got < buy or false end
       end
     end
+    if buy > 0 and e.cost then unit[id] = e.cost / buy end
     list[#list + 1] = e
   end
-  table.sort(list, function(a, b) return (a.cost or -1) > (b.cost or -1) end)
+  table.sort(list, function(a, b)
+    if (a.cost or -1) ~= (b.cost or -1) then return (a.cost or -1) > (b.cost or -1) end
+    return a.id < b.id
+  end)
+  -- the costs: each step pays for what is bought for it, its recipe and its training, once
+  local c = { materials = 0, tools = 0, questItems = 0, recipes = 0, trainerFees = 0, rankFees = 0, unpricedRecipes = 0, recipeList = {} }
+  local function sum(t) local v = 0 for id, n in pairs(t) do v = v + n * (unit[id] or 0) end return v end
+  for n, st in ipairs(plan.steps) do
+    local a = W.steps[n]
+    st.matSpend, st.toolSpend, st.questSpend = sum(a.mats), sum(a.tools), sum(a.quest)
+    st.recipeCost, st.recipeHow, st.recipeOwned = nil, nil, nil
+    local r = st.recipe
+    if r and st.needsRecipe and st.recipeFirst then
+      local ok, why, cost, how = NW.Obtainable(key, r)
+      st.recipeHow, st.recipeOwned = how, how == "owned" or nil
+      if ok and how ~= "known" and how ~= "owned" then
+        if cost then st.recipeCost = cost else c.unpricedRecipes = c.unpricedRecipes + 1 end
+      end
+      c.recipeList[#c.recipeList + 1] = { recipe = r, step = st, item = r.recipeItem, cost = st.recipeCost, how = how, owned = how == "owned",
+        blocked = not ok and why or nil }
+    elseif r and st.fee then
+      c.recipeList[#c.recipeList + 1] = { recipe = r, step = st, fee = st.fee, how = "trainer" }
+    end
+    c.materials, c.tools, c.questItems = c.materials + st.matSpend, c.tools + st.toolSpend, c.questItems + st.questSpend
+    c.recipes, c.trainerFees, c.rankFees = c.recipes + (st.recipeCost or 0), c.trainerFees + (st.fee or 0), c.rankFees + (st.rankFee or 0)
+    st.spend = st.matSpend + st.toolSpend + st.questSpend + (st.recipeCost or 0) + (st.fee or 0) + (st.rankFee or 0)
+  end
+  c.total = c.materials + c.tools + c.questItems + c.recipes + c.trainerFees + c.rankFees
+  c.list, c.listTotal = list, total
+  plan.costs, plan.spend = c, c.total
   return list, total
+end
+
+-- What the plan still costs you, every part of it once: { materials, tools, questItems, recipes,
+-- trainerFees, rankFees, total, recipeList = { { recipe, step, item, cost, how, owned, fee, blocked } },
+-- list, listTotal (the shopping list and its own total: materials + tools + questItems) }.
+-- Bags count when "Use what's in my bags" is on. The same numbers are on the plan (plan.costs,
+-- plan.spend) and on its steps (step.spend = matSpend + toolSpend + questSpend + recipeCost + fee + rankFee).
+function NW.PlanCosts(key, plan)
+  NW.ShoppingList(key, plan)
+  return plan.costs
 end
 
 -- Money text: 12g 34s 56c, shortened for big numbers
