@@ -1830,6 +1830,13 @@ function N.Refresh()
   -- no controls on this tab: the list starts at the top
   W.scroll:SetPoint("TOPLEFT", 8, (searching or #(controls[ck] or {}) > 0) and -35 or -8)
 
+  -- prices of what this profession makes are its own plan's (made, not bought): set them before
+  -- every page, whichever profession another tab or window planned last (Engine keeps one at a time)
+  if not guide and not gather and NW.RECIPES[key] and NW.BuildPlan then
+    local r1 = rank or 1
+    local to = target(key, r1)
+    if r1 < to then pcall(NW.BuildPlan, key, r1, to) end
+  end
   if guide then
     rows, emptyText = fishDrive(view)
   elseif gather then
