@@ -665,15 +665,47 @@ end
 ------------------------------------------------------------------------
 -- List rows: the recipe list's hover and selected art
 ------------------------------------------------------------------------
+-- As the recipe list's rows (RecipeList.xml:191-204): hover at half alpha on HIGHLIGHT, the
+-- selection on OVERLAY 2, both their atlas's own size centred 1 px down; a selected row shows no
+-- hover. A row wider than the art (most lists outside the Professions window) stretches it instead.
 function UI.RowHighlight(row)
   local hl = row:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetAllPoints()
-  if atlas(hl, "Professions_Recipe_Hover") then hl:SetAlpha(0.5) else hl:SetColorTexture(S.gold[1], S.gold[2], S.gold[3], 0.07) end
-  local sel = row:CreateTexture(nil, "BACKGROUND", nil, 3)
-  sel:SetAllPoints()
-  if not atlas(sel, "Professions_Recipe_Active") then sel:SetColorTexture(unpack(S.select)) end
+  local sel = row:CreateTexture(nil, "OVERLAY", nil, 2)
+  local gameHl = atlas(hl, "Professions_Recipe_Hover", true)
+  if gameHl then hl:SetAlpha(0.5) else hl:SetAllPoints(); hl:SetColorTexture(S.gold[1], S.gold[2], S.gold[3], 0.07) end
+  local gameSel = atlas(sel, "Professions_Recipe_Active", true)
+  if not gameSel then
+    -- (the flat selection stays under the text)
+    sel:SetDrawLayer("BACKGROUND", 3)
+    sel:SetAllPoints()
+    sel:SetColorTexture(unpack(S.select))
+  end
   sel:Hide()
-  function row:SetSelected(on) sel:SetShown(on and true or false) end
+  local info = (gameHl or gameSel) and C_Texture.GetAtlasInfo(gameHl and "Professions_Recipe_Hover" or "Professions_Recipe_Active")
+  local artW = info and info.width or 0
+  local art = {}
+  if gameHl then art[#art + 1] = hl end
+  if gameSel then art[#art + 1] = sel end
+  local function fit(self)
+    local w = self:GetWidth() or 0
+    for _, t in ipairs(art) do
+      t:ClearAllPoints()
+      if artW > 0 and w <= artW + 8 then
+        t:SetPoint("CENTER", 0, -1)
+      else
+        t:SetAllPoints()
+      end
+    end
+  end
+  if gameHl or gameSel then
+    fit(row)
+    row:HookScript("OnSizeChanged", fit)
+  end
+  function row:SetSelected(on)
+    on = on and true or false
+    sel:SetShown(on)
+    hl:SetShown(not on)
+  end
 end
 
 -- The game's lists aren't striped; kept so callers don't change
