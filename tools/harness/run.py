@@ -6,7 +6,7 @@
   python3 tools/harness/run.py --strict        unmocked methods and unknown globals are errors
   python3 tools/harness/run.py --all           run the test suite (tools/harness/tests/*.lua)
   python3 tools/harness/run.py tests/x.lua     run some test files
-  python3 tools/harness/run.py --shots DIR     render every page to PNG wireframes
+  python3 tools/harness/run.py --shots DIR     render every page to PNG wireframes (--labels: atlas names)
 
 Exit status: non-zero on any Lua error (or a failed test).
 """
@@ -123,13 +123,14 @@ def main():
     ap.add_argument("--no-templates", action="store_true")
     ap.add_argument("--all", action="store_true", help="run every test in tests/")
     ap.add_argument("--shots", metavar="DIR")
+    ap.add_argument("--labels", action="store_true", help="--shots: write atlas and file names on the art")
     ap.add_argument("--top", type=int, default=25)
     ap.add_argument("--json", metavar="FILE", help="write the load report as JSON")
     ap.add_argument("tests", nargs="*")
     a = ap.parse_args()
     if a.shots:
         import shots
-        sys.exit(shots.main(a.shots))
+        sys.exit(shots.main(a.shots, labels=a.labels))
     if a.all or a.tests:
         import suite
         files = a.tests or sorted(glob.glob(os.path.join(HERE, "tests", "*.lua")))

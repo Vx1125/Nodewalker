@@ -56,12 +56,30 @@ WOW.uncached = {}     -- [id] = true: GetItemInfo returns nil until loaded (GET_
 WOW.itemLoadDelay = 0.2
 WOW.itemNameHook = nil -- function(id) -> name: set by load.lua from the addon's data (names only)
 local QHEX = { [0] = "ff9d9d9d", "ffffffff", "ff1eff00", "ff0070dd", "ffa335ee", "ffff8000", "ffe6cc80", "ff00ccff" }
+-- Real names of common gathered materials the addon's data lists only by ID (ores, herbs,
+-- leather), so lists and pictures show names of a real length instead of "Item 2770"
+local REAL_NAMES = {
+  [2770] = "Copper Ore", [2771] = "Tin Ore", [2775] = "Silver Ore", [2772] = "Iron Ore", [2776] = "Gold Ore",
+  [3858] = "Mithril Ore", [7911] = "Truesilver Ore", [10620] = "Thorium Ore", [2835] = "Rough Stone", [2836] = "Coarse Stone",
+  [2838] = "Heavy Stone", [7912] = "Solid Stone", [12365] = "Dense Stone",
+  [765] = "Silverleaf", [2447] = "Peacebloom", [2449] = "Earthroot", [785] = "Mageroyal", [2450] = "Briarthorn",
+  [2452] = "Swiftthistle", [2453] = "Bruiseweed", [3820] = "Stranglekelp", [3355] = "Wild Steelbloom", [3369] = "Grave Moss",
+  [3356] = "Kingsblood", [3357] = "Liferoot", [3818] = "Fadeleaf", [3821] = "Goldthorn", [3358] = "Khadgar's Whisker",
+  [3819] = "Wintersbite", [4625] = "Firebloom", [8831] = "Purple Lotus", [8836] = "Arthas' Tears", [8838] = "Sungrass",
+  [8839] = "Blindweed", [8845] = "Ghost Mushroom", [8846] = "Gromsblood", [13464] = "Golden Sansam", [13463] = "Dreamfoil",
+  [13465] = "Mountain Silversage", [13466] = "Plaguebloom", [13467] = "Icecap", [13468] = "Black Lotus",
+  [2318] = "Light Leather", [2319] = "Medium Leather", [4234] = "Heavy Leather", [4304] = "Thick Leather", [8170] = "Rugged Leather",
+  [6308] = "Raw Bristle Whisker Catfish", [8365] = "Raw Mithril Head Trout", [4603] = "Raw Spotted Yellowtail",
+  [13759] = "Raw Nightfin Snapper", [159] = "Refreshing Spring Water", [2604] = "Red Dye", [4291] = "Silken Thread",
+  [12820] = "Winterfall Firewater",
+  [2934] = "Ruined Leather Scraps", [783] = "Light Hide", [4232] = "Medium Hide", [4235] = "Heavy Hide", [8169] = "Thick Hide", [8171] = "Rugged Hide",
+}
 local function itemRec(id)
   id = tonumber(id)
   if not id then return nil end
   local it = WOW.items[id]
   if not it then
-    local name = WOW.itemNameHook and WOW.itemNameHook(id)
+    local name = WOW.itemNameHook and WOW.itemNameHook(id) or REAL_NAMES[id]
     it = { name = name or ("Item " .. id), quality = 1, icon = 134400, ilvl = 1, type = "Trade Goods", subType = "Trade Goods",
       equipLoc = "", stack = 20, sell = 0, classID = 7, subclassID = 0, bind = 0, guessed = not name }
     WOW.items[id] = it

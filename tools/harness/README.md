@@ -17,16 +17,26 @@ python3 tools/harness/run.py --no-templates    # the same with every game templa
 python3 tools/harness/run.py --strict          # unmodelled methods and unknown globals are errors
 python3 tools/harness/run.py --all             # the test suite: tools/harness/tests/*.lua
 python3 tools/harness/run.py tools/harness/tests/04_actions.lua   # some test files
-python3 tools/harness/run.py --shots /tmp/shots # one wireframe PNG per page
+python3 tools/harness/run.py --shots /tmp/shots # one wireframe PNG per page (--labels: atlas names on the art)
 ```
 
 `--all` runs each case in a fresh mock (its own character and addon load), two at a time
 (`NW_HARNESS_JOBS=1` for one), prints one line per case, then a summary: cases passed/failed,
 distinct layout findings, and the unmocked APIs the run hit most. Full results go to
 `/home/claude/reports/harness-last-run.json` (`NW_HARNESS_REPORTS` to move it). The exit status is
-non-zero when a case fails; a case fails on a failed check, any Lua error, or an "error in EVENT"
-line the addon printed. Layout findings are reported, not failures (the text metric is
-approximate).
+non-zero when a case fails (a failed check, any Lua error, or an "error in EVENT" line the addon
+printed) **or when any layout finding is not on the allowlist**.
+
+### The allowlist (`allowlist.json`)
+
+Accepted layout findings, each with a written reason: `{ "id", "kind", "path" (a regex on the
+finding's frame path), "text" (optional regex on its text), "reason" }`. A finding that matches
+no entry fails the run and is listed under `UNLISTED`; an entry with no reason is refused; with
+the whole suite run, entries that matched nothing are printed as stale. Put a finding here only
+when it is how the game itself does it or it cannot be fixed, never to make a run pass, and back
+the reason with a check where one is possible (e.g. `list-row-name`: every cut row name is asserted
+to show whole in its tooltip by `tests/02_professions.lua`). In the pictures, allowlisted
+findings are outlined amber with "(allowed)", the rest bright red.
 
 The load report lists:
 - **Lua errors**, each with its origin: `addon`, `blizzard` (Blizzard code the mock runs: a mock
@@ -54,7 +64,8 @@ The load report lists:
 | `layout.lua` | `LAYOUT`: checks over every visible region |
 | `t.lua`, `suite.py` | the test API and runner |
 | `dump.lua`, `render.py`, `shots.py` | the scene as JSON, the wireframe renderer, `--shots` |
-| `tests/` | `00_mock` (the mock checks itself), `01_load`, `02_professions`, `03_overview`, `04_actions` |
+| `allowlist.json` | accepted layout findings, each with its reason (see above) |
+| `tests/` | `00_mock` (the mock checks itself), `01_load`, `02_professions` (every profession, three skills, both template modes), `03_overview`, `04_actions`, `05_picker` (every profession in two clicks from every tab and state), `06_controls` (each row kind shows only its own controls, whatever was selected before), `07_window` (the Nodewalker window's pages, Routes, the route editor), `08_regressions` (what the owner reported in game, one case each) |
 
 ## Writing a scenario
 
@@ -86,11 +97,19 @@ T.case("tailoring 120: Leveling, then craft", function()
 end)
 ```
 
-Also: `SC.overview()` (the Professions window with no profession open), `SC.close()`,
+Also: `SC.picker()` (the profession picker shown: the rank bar's arrow or the dropdown at the top
+right), `SC.browse(name)` (pick a profession through it, returns the clicks it took: 0 if shown, else 2),
+`SC.shown()` (the profession key the pages show), `SC.openMenu(button)` (a dropdown's menu as a click
+opens it, also the flat look's plain menu buttons), `SC.overview()` (the Professions window with no profession open), `SC.close()`,
 `SC.page()`, `SC.tabs()`, `SC.headers()`, `SC.dropdowns()`, `SC.button(text)`,
 `SC.give(id, n, "bank")`, `SC.skill(key)`, and the mock itself: `WOW.fire(event, ...)`,
 `WOW.advance(sec)`, `WOW.setCombat(true)`, `WOW.openMenu(button)`, `WOW.acceptPopup(name)`,
-`WOW.slash("/nw prof")`, `WOW.items[id] = {...}`, `WOW.ah[id] = {...}`, `WOW.char`.
+`WOW.slash("/nw prof")`, `WOW.items[id] = {...}`, `WOW.ah[id] = {...}`, `WOW.char`,
+`WOW.trade.numAvailable[recipeID] = n` (the count the game reports, whatever the bags say),
+`WOW.trade.cooldowns[recipeID] = seconds` (`C_TradeSkillUI.GetRecipeCooldown`).
+The addon's page state for assertions: `SC.NW.Native.Debug()` returns `{ W, rows, view, sel, key,
+browse, onBook, trade }` (W: the page's pieces: create, map, search, alt, alt2, altCheck, note, cd,
+stats, bar, barText, picker, reagents, grows ...). Read it; don't drive the UI through it.
 `SC.plan` returns plain tables: `steps = { {recipe, from, to, crafts, spare, cost, mats = {{id, name, n}}, rankUp} }`,
 `shopping = { {id, name, need, have, buy, price, src, cost} }`, `prep = { {step, recipe, crafts} }`,
 `tools = { {item, name, recipe, step, have} }`.
@@ -107,6 +126,9 @@ Also: `SC.overview()` (the Professions window with no profession open), `SC.clos
   fixing a size, `SetScale`, anchors to self or to a dependent region are errors. Rects in
   UIParent units; UIParent is 1365.3 x 768 (1920 x 1080 at the default UI scale, effective scale
   1.40625; `WOW.setScreen(w, h, scale)` to change it).
+- Layout checks (`layout.lua`): a check box's label beside the box (CheckboxWithLabelTemplate's
+  `.Text` at the box's RIGHT +3) is not "text wider than its button"; it is checked against the
+  box's panel instead (overflow) and counts as that panel's text for overlaps.
 - Text: `|c`/`|r`, `|H`/`|h` stripped for measurement; `|T`/`|A` icons count as their size;
   word wrap, max lines, fixed heights, `IsTruncated`, `GetStringWidth` (the widest drawn line),
   `GetUnboundedStringWidth`, `GetNumLines`.
@@ -168,8 +190,9 @@ Each of these is a place where a passing check could still be wrong in the game:
    game lists, names or prices differently isn't caught. `GetRecipeSourceText` text is made up
    from the data in the game's style. Crafting is instant per cast time, never interrupted;
    skill-ups are deterministic ((grey - skill) / (grey - yellow) as a running share).
-6. **Item names** come from the addon's material data and recipe outputs; any other item reads
-   "Item <id>" (its length is not the real name's). Icons, qualities and stack sizes are
+6. **Item names** come from the addon's material data and recipe outputs, plus a short list of real
+   names for common ores, herbs, leather and fish (`REAL_NAMES` in `wow_api.lua`); any other item
+   reads "Item <id>" (its length is not the real name's). Icons, qualities and stack sizes are
    defaults unless a test sets them.
 7. **Secure and protected behaviour is not modelled.** No taint, no protected functions, no
    restrictions in combat beyond `InCombatLockdown()` returning `WOW.inCombat`; secure templates
@@ -189,19 +212,27 @@ Each of these is a place where a passing check could still be wrong in the game:
 
 ## The pictures (`--shots`)
 
-`run.py --shots DIR` walks Tailoring, Fishing and Mining at skill 150 (each tab, with the second
-row selected), the overview, and every page of the Nodewalker window, in game-template mode, plus
-Tailoring in the flat mode, and writes one PNG per page (about 4 s). Each picture is a
-**labelled wireframe, not game art** (stamped so): frames and textures are outlined or tinted
-boxes with a short atlas or file name, text is drawn glyph by glyph where the mock's metric
-placed it (in its `|c` colours; `|T` icons as small boxes), disabled buttons are greyed,
-truncated text is clipped with a red underline, and layout-check offenders are outlined in red
-with their kind.
+`run.py --shots DIR` walks every profession at skill 150 (crafting ones and Fishing open, Mining and
+Herbalism browsed from the overview): each tab with its second row selected, and Leveling's
+Shopping list; the overview; every page of the Nodewalker window, Routes and the route editor, in
+game-template mode; and Tailoring in the flat mode. One PNG per page (about 15 s).
+
+Each picture is a **wireframe styled to read like the game, not game art** (stamped so): the window
+near-black, panels dark brown, 1 px muted-bronze outlines; list headers lighter bars; the selected
+row a soft gold highlight; push buttons rounded boxes, dark red when enabled and grey when disabled,
+with their text; dropdowns dark boxes with a small arrow; check boxes small squares (gold tick when
+checked); the bottom tabs dark tabs (the selected one lighter); skill-up icons small diamonds in
+their colour; coins small discs in gold, silver and copper on the text's line; other icons small
+neutral squares; the rank bar's fill blue. Text is drawn glyph by glyph where the mock's metric
+placed it, in its real colour; cut text ends in "..." with a thin red underline. Layout offenders
+are outlined bright red with a caption saying what is wrong; allowlisted ones amber with
+"(allowed)". Atlas and file names are off; `--labels` writes them on the art.
 
 What a picture can show: where every region is, what overlaps, what is cut or runs out of its
 panel, which text is where, in what colour, at what size, under the mock's rules. What it cannot
 show: the game's art, fonts, glyph shapes, real text widths (+-15%), anything the mock doesn't
-lay out (menus, tooltips, Blizzard's recipe list), hover and highlight states, animations.
+lay out (menus, tooltips, Blizzard's recipe list), hover states, animations.
 
-`dump.lua` gives the same scene as JSON (`WOW.dumpJSON(root, LAYOUT.check(root))`) and
-`render.py scene.json out.png` draws one.
+`dump.lua` gives the same scene as JSON (`WOW.dumpJSON(root, LAYOUT.check(root))`, with each
+frame's role: row, header, tab, dropdown, check, icon, button) and `render.py scene.json out.png
+[--labels]` draws one.

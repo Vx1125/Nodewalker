@@ -39,6 +39,32 @@ WOW.json = enc
 
 local function frameOf(o) local s = o.__s if s.region then return s.parent end return o end
 
+-- What a frame is, for the renderer: row (a list row; selected when its selection art shows),
+-- header (a collapsible list header), tab (the window's bottom tabs), dropdown, check, icon (an
+-- item or output button), button (a push button with text), or nil.
+local function roleOf(o, tabs)
+  local s = o.__s
+  if s.region then return nil end
+  if tabs[o] then return "tab" end
+  if s.type == "CheckButton" then return "check" end
+  if s.type == "DropdownButton" or rawget(o, "menuGenerator") or rawget(o, "nwMenu") then return "dropdown" end
+  if not o:IsObjectType("Button") then return nil end
+  if rawget(o, "label") and rawget(o, "range") then return "row" end
+  if rawget(o, "foldKey") ~= nil or rawget(o, "CollapseButton") then return "header" end
+  local t = s.template or ""
+  if t:find("Tab") then return "tab" end
+  if s.type == "ItemButton" or t:find("ItemButton") or t:find("OutputButton") or rawget(o, "tex") or rawget(o, "Icon") then return "icon" end
+  local fs = s.fontString
+  if fs and fs.__s.text and fs.__s.text ~= "" then return "button" end
+  return nil
+end
+local function selectedRow(o)
+  for _, r in ipairs(o.__s.regions) do
+    if r.__s.shown and (r.__s.layer == "OVERLAY" or r.__s.layer == "BACKGROUND") and ((r.__s.atlas or ""):find("Active") or (r.__s.sublevel == 3 and r.__s.color)) then return true end
+  end
+  return false
+end
+
 function WOW.dumpScene(root, findings)
   root = root or WOW.UIParent
   local flagged = {}
@@ -52,6 +78,8 @@ function WOW.dumpScene(root, findings)
   local out = {}
   local function px(l, b, w, h) return { l * scale, (H - b - h) * scale, w * scale, h * scale } end
   local seen = {}
+  local tabs = {}
+  if rawget(_G, "SC") and SC.tabs then for _, t in ipairs(SC.tabs()) do tabs[t.button] = true end end
   local function emit(o, clip)
     local s = o.__s
     if s.dead then return end
@@ -87,7 +115,7 @@ function WOW.dumpScene(root, findings)
         local gl = {}
         local gx = x
         for _, g in ipairs(line.glyphs or {}) do
-          gl[#gl + 1] = { g.icon and "" or g.ch, gx * scale, g.w * scale, g.col, g.icon and true or nil }
+          gl[#gl + 1] = { g.icon and "" or g.ch, gx * scale, g.w * scale, g.col, g.icon and (g.tex and tostring(g.tex) or true) or nil }
           gx = gx + g.w
         end
         lines[#lines + 1] = { y = (H - y) * scale, glyphs = gl }
@@ -105,6 +133,11 @@ function WOW.dumpScene(root, findings)
     else
       e.kind = o:IsObjectType("Button") and "button" or (s.type == "EditBox" and "editbox") or (s.type == "ScrollFrame" and "scroll") or "frame"
       e.enabled = o.IsEnabled and o:IsEnabled() or nil
+      if e.enabled == nil and o.IsEnabled then e.enabled = false end
+      e.role = roleOf(o, tabs)
+      if e.role == "row" then e.selected = selectedRow(o) or nil end
+      if e.role == "check" then e.checked = o.GetChecked and o:GetChecked() and true or nil end
+      if e.role == "tab" then e.selected = (o.GetID and rawget(o:GetParent() or {}, "selectedTab") == o:GetID()) or nil end
       if s.type == "EditBox" then e.text = s.text end
       e.backdrop = s.backdrop and { bg = s.bdColor, border = s.bdBorder } or nil
       e.clips = (s.type == "ScrollFrame" or s.clips) or nil
@@ -115,7 +148,12 @@ function WOW.dumpScene(root, findings)
     if seen[f] or not f:IsVisible() then return end
     seen[f] = true
     emit(f, clip)
-    for _, r in ipairs(f.__s.regions) do if r.__s.shown and not (r.__s.stateTexture and r.__s.stateTexture ~= "texChecked") then emit(r, clip) end end
+    -- (state textures: only the checked one, and only while checked)
+    local checked = f.GetChecked and f:GetChecked()
+    for _, r in ipairs(f.__s.regions) do
+      local st = r.__s.stateTexture
+      if r.__s.shown and (not st or (st == "texChecked" and checked)) then emit(r, clip) end
+    end
     local s = f.__s
     if s.type == "ScrollFrame" or s.clips then
       local l, b, w, h = WOW.rectOf(f)
