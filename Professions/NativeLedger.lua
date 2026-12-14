@@ -26,7 +26,8 @@ local function money(c)
   return #parts > 0 and table.concat(parts, " ") or ("0" .. COIN[3])
 end
 local function signed(c)
-  if c >= 0 then return HEX.green .. "+|r" .. money(c) end
+  if c == 0 then return money(0) end -- (nothing yet is not a gain)
+  if c > 0 then return HEX.green .. "+|r" .. money(c) end
   return HEX.red .. "-|r" .. money(-c)
 end
 local function icon(tex) return ("|T%s:16:16:0:0:64:64:5:59:5:59|t"):format(tostring(tex)) end
@@ -220,9 +221,19 @@ local function lotDetail(id)
   local s = LG.Summary(id)
   local d = { icon = ICON, title = l.name, sub = lotSub(l), head = "", rows = {}, sum = totals(s) }
   pipeline(d.rows, s, "lot")
-  d.b1 = not l.closed and { "Close lot", function() LG.CloseLot(id); N.Refresh() end } or nil
-  d.b2 = { "Rename", function() NV.Rename(id) end }
-  d.rows[#d.rows + 1] = { button = { DELETE or "Delete", function() NV.Delete(id) end } }
+  -- Where Create sits: Disenchant, one bought item per click (the game needs your click for each).
+  -- Then Close lot and Items (the list of what the lot bought, with Rename and Delete).
+  local _, _, _, left = LG.NextGear(id)
+  left = left or 0
+  if not l.closed then
+    d.b1 = { left > 0 and ("%s [%d]"):format(LG.DisenchantName(), left) or LG.DisenchantName(), left > 0 and function() end or nil }
+    d.b2 = { "Close lot", function() LG.CloseLot(id); N.Refresh() end }
+  else
+    d.b1 = { DELETE or "Delete", function() NV.Delete(id) end }
+  end
+  d.rows[#d.rows + 1] = { button = { ITEMS or "Items", function() NV.Items(id) end } }
+  NV.PlaceDisenchant(not l.closed and left > 0 and id or nil)
+  if NV.win and NV.win:IsShown() then NV.Items(id, true) end
   return d
 end
 
@@ -290,8 +301,151 @@ local function allDetail()
   return d
 end
 
+------------------------------------------------------------------------
+-- Disenchant: the game only casts from your own click on a secure button, so one sits exactly
+-- over the page's button and is aimed at the lot's next item just before each click.
+------------------------------------------------------------------------
+local deBtn
+local function hideDE()
+  if deBtn and deBtn:IsShown() and not (InCombatLockdown and InCombatLockdown()) then deBtn:Hide() end
+end
+N.ext.onRender = hideDE
+function NV.PlaceDisenchant(lotID)
+  if not lotID then return hideDE() end
+  -- (after the page has laid its buttons out)
+  C_Timer.After(0, function()
+    if InCombatLockdown and InCombatLockdown() then return end
+    local slot = N.ext.W and N.ext.W.map
+    if not (slot and slot:IsShown()) then return end
+    if not deBtn then
+      local ok, b = pcall(CreateFrame, "Button", "NodewalkerDisenchantButton", slot, "SecureActionButtonTemplate")
+      if not ok or not b then return end
+      deBtn = b
+      b:SetAllPoints(slot)
+      b:SetFrameLevel(slot:GetFrameLevel() + 5)
+      b:RegisterForClicks("AnyUp", "AnyDown")
+      b:SetAttribute("type", "spell")
+      local hl = b:CreateTexture(nil, "HIGHLIGHT")
+      hl:SetAllPoints()
+      hl:SetColorTexture(1, 1, 1, 0.08)
+      b:SetScript("PreClick", function(self)
+        if InCombatLockdown and InCombatLockdown() then return end
+        local bag, bslot = LG.NextGear(self.lot)
+        self:SetAttribute("spell", LG.DisenchantName())
+        self:SetAttribute("target-bag", bag)
+        self:SetAttribute("target-slot", bslot)
+      end)
+      b:SetScript("OnEnter", function(self)
+        local _, _, link = LG.NextGear(self.lot)
+        if not link then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetHyperlink(link)
+        GameTooltip:Show()
+      end)
+      b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      -- never clickable in a fight (it couldn't be re-aimed there)
+      NW.On("PLAYER_REGEN_DISABLED", function() if deBtn then deBtn:Hide() end end)
+    end
+    deBtn.lot = lotID
+    deBtn:Show()
+  end)
+end
+
+------------------------------------------------------------------------
+-- Items: what the lot bought, in a window beside the Professions window
+------------------------------------------------------------------------
+local UI = NW.UI
+function NV.Items(lotID, keepOpen)
+  local l = LG.Lot(lotID)
+  if not l or not UI then return end
+  local win = NV.win
+  if not win then
+    win = UI.Panel("NodewalkerLotItems", ProfessionsFrame or UIParent, 310, 430)
+    NV.win = win
+    win:SetPoint("TOPLEFT", ProfessionsFrame or UIParent, "TOPRIGHT", 64, -18)
+    win:SetFrameStrata("HIGH")
+    win:EnableMouse(true)
+    win.title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    win.title:SetPoint("TOPLEFT", 18, -16)
+    win.title:SetPoint("RIGHT", -40, 0)
+    win.title:SetJustifyH("LEFT")
+    win.title:SetWordWrap(false)
+    win.sub = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    win.sub:SetPoint("TOPLEFT", win.title, "BOTTOMLEFT", 0, -4)
+    local close = UI.Close(win, function() win:Hide() end)
+    close:SetPoint("TOPRIGHT", -6, -6)
+    local sf = CreateFrame("ScrollFrame", nil, win)
+    sf:SetPoint("TOPLEFT", 16, -54)
+    sf:SetPoint("BOTTOMRIGHT", -30, 46)
+    local child = CreateFrame("Frame", nil, sf)
+    child:SetSize(260, 1)
+    sf:SetScrollChild(child)
+    local bar = UI.ScrollBar(sf, 6)
+    if bar and bar.SetHideIfUnscrollable then bar:SetHideIfUnscrollable(true) end
+    sf:EnableMouseWheel(true)
+    sf:SetScript("OnMouseWheel", function(self, dlt)
+      local max = math.max(0, child:GetHeight() - self:GetHeight())
+      self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - dlt * 40)))
+    end)
+    win.sf, win.child, win.rows = sf, child, {}
+    win.rename = UI.Button(win, "Rename", 100, function() NV.Rename(win.lot) end)
+    win.rename:SetPoint("BOTTOMLEFT", 16, 14)
+    win.delete = UI.Button(win, DELETE or "Delete", 100, function() NV.Delete(win.lot); win:Hide() end)
+    win.delete:SetPoint("BOTTOMRIGHT", -16, 14)
+  elseif win:IsShown() and win.lot == lotID and not keepOpen then
+    win:Hide()
+    return
+  end
+  win.lot = lotID
+  local buys = LG.Buys(lotID)
+  local done = 0
+  for _, b in ipairs(buys) do if b[3] then done = done + 1 end end
+  win.title:SetText(l.name)
+  win.sub:SetText(("%d bought  ·  %d disenchanted"):format(l.bought or #buys, done))
+  for i, b in ipairs(buys) do
+    local r = win.rows[i]
+    if not r then
+      r = CreateFrame("Button", nil, win.child)
+      r:SetSize(260, 20)
+      r:SetPoint("TOPLEFT", 0, -(i - 1) * 20)
+      r.icon = r:CreateTexture(nil, "ARTWORK")
+      r.icon:SetSize(16, 16)
+      r.icon:SetPoint("LEFT", 0, 0)
+      r.price = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      r.price:SetPoint("RIGHT", 0, 0)
+      r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+      r.name:SetPoint("RIGHT", r.price, "LEFT", -6, 0)
+      r.name:SetJustifyH("LEFT")
+      r.name:SetWordWrap(false)
+      r:SetScript("OnEnter", function(self)
+        if not self.id then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetHyperlink("item:" .. self.id)
+        if self.done then GameTooltip:AddLine("Disenchanted", 0.5, 0.5, 0.5) end
+        GameTooltip:Show()
+      end)
+      r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      win.rows[i] = r
+    end
+    local id = b[1]
+    r.id, r.done = id, b[3]
+    r.icon:SetTexture(NW.ItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
+    r.icon:SetDesaturated(b[3] and true or false)
+    local q = C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)
+    local c = not b[3] and q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+    r.name:SetText(NW.ItemName(id) or ("item " .. id))
+    if c then r.name:SetTextColor(c.r, c.g, c.b) else r.name:SetTextColor(0.5, 0.5, 0.5) end
+    r.price:SetText(money(b[2]))
+    r:Show()
+  end
+  for i = #buys + 1, #win.rows do win.rows[i]:Hide() end
+  win.child:SetHeight(math.max(1, #buys * 20))
+  win:Show()
+end
+
 local function detail(key, rank, row)
-  if row.id == "led:all" then return allDetail() end
+  if row.id == "led:all" then NV.PlaceDisenchant(nil) return allDetail() end
   if row.lot then return lotDetail(row.lot) end
 end
 

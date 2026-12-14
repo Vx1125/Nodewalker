@@ -259,7 +259,12 @@ local function story(mode)
   T.eq(statMoney(d, "Unsold value"), inBagsVal + onAHVal + gearVal, "page: Unsold value")
   T.eq(statMoney(d, "Expected profit"), expected, "page: Expected profit")
   T.ok(d.stats[4]:find(("(%s%d%%)"):format(margin > 0 and "+" or "", margin), 1, true) ~= nil, "page: margin: " .. tostring(d.stats[4]))
-  T.ok(d.buttons["Close lot"] and d.buttons["Rename"] and d.buttons["Delete"], "Close lot, Rename, Delete")
+  T.ok(d.buttons["Close lot"] and d.buttons["Items"], "Close lot, Items")
+  local deB = d.buttons[LG.DisenchantName()]
+  T.ok(deB ~= nil, "Disenchant")
+  T.ok(deB and (deB:GetText() or ""):find("[40]", 1, true) ~= nil, "Disenchant [40]")
+  local _, _, _, left = LG.NextGear(LG.Lots()[1].id)
+  T.eq(left, 40, "40 bought items still in the bags")
   -- the list: the lot's row shows its profit so far
   local lotRow
   for _, r in ipairs(SC.rows()) do if r.text and r.text:find("Lot 1", 1, true) then lotRow = r end end

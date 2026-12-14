@@ -239,7 +239,14 @@ T.case("ledger: a lot closed mid-pipeline keeps what it bought; deleting a lot l
   T.ok(d.sub:find("^Closed") ~= nil, "Closed ... : " .. d.sub)
   T.ok(d.buttons["Close lot"] == nil, "no Close lot on a closed lot")
   -- rename
-  d.buttons["Rename"]:Click()
+  T.ok(d.buttons["Delete"] ~= nil, "a closed lot: Delete")
+  d.buttons["Items"]:Click()
+  local win = SC.NW.Native.Ledger and SC.NW.Native.Ledger.win or rawget(_G, "NodewalkerLotItems")
+  T.ok(win and win:IsShown(), "Items opens the lot's list")
+  local shownRows = 0
+  for _, r in ipairs(win.rows) do if r:IsShown() then shownRows = shownRows + 1 end end
+  T.eq(shownRows, #LG.Buys(LG.Lots()[1].id), "one row per purchase")
+  win.rename:Click()
   WOW.popupFrame.editBox:SetText("Morning greens")
   WOW.acceptPopup("NODEWALKER_LOT_RENAME")
   SC.settle(0.5)
@@ -480,5 +487,44 @@ T.case("ledger: an auction posted elsewhere shows as up, not tracked; an invoice
   T.eq(s.onAH, 1, "1 still up")
   T.eq(LG.Profit(LG.Lots()[1].id), s.profit, "the list's profit is the page's")
   T.eq(LG.Profit(), LG.Summary().profit, "and for every lot")
+  T.eq(#T.errorsSince(), 0, "no Lua errors")
+end)
+
+-- The real client (1.60.1): the cast names no item and no bag click is seen. What the bags did says it.
+T.case("ledger: a disenchant seen only in the bags (cast, then item gone, then loot) is the lot's", function()
+  local NW, LG = setup()
+  LM.buy(A, 20000); LM.buy(B, 30000); LM.buy(C, 10000)
+  LM.collect()
+  local lot = LG.Lots()[1].id
+  -- 1: a Disenchant cast with nothing else known
+  WOW.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3-0-0-13262-900", LM.DE_SPELL)
+  WOW.giveItem(A, -1); WOW.settle()
+  WOW.advance(1)
+  WOW.giveItem(DUST, 1); WOW.giveItem(ESS, 2); WOW.settle()
+  local s = LG.Summary(lot)
+  T.eq(s.de, 1, "1 disenchanted")
+  T.eq(s.deCost, 20000, "at what it cost")
+  T.eq(s.inBags, 3, "1 dust and 2 essence are the lot's")
+  -- 2: no cast event at all: the item goes, the materials follow
+  WOW.advance(20)
+  WOW.giveItem(B, -1); WOW.settle()
+  WOW.advance(2)
+  WOW.giveItem(ESS, 1); WOW.settle()
+  s = LG.Summary(lot)
+  T.eq(s.de, 2, "2 disenchanted")
+  T.eq(s.inBags, 4, "its essence too")
+  -- 3: a bought item sold to a vendor is not a disenchant, and later materials are not the lot's
+  WOW.advance(20)
+  WOW.giveItem(C, -1); WOW.settle()
+  WOW.advance(30)
+  WOW.giveItem(DUST, 5); WOW.settle()
+  s = LG.Summary(lot)
+  T.eq(s.de, 2, "still 2")
+  T.eq(s.inBags, 4, "bought dust is not the lot's")
+  local buys = LG.Buys(lot)
+  T.eq(#buys, 3, "Items: 3 purchases")
+  local done = 0
+  for _, b in ipairs(buys) do if b[3] then done = done + 1 end end
+  T.eq(done, 2, "2 marked disenchanted")
   T.eq(#T.errorsSince(), 0, "no Lua errors")
 end)

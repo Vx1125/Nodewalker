@@ -1717,6 +1717,7 @@ end
 -- Draw the rows already built: what a click on a row needs (no re-planning, no re-pricing)
 function N.Render()
   if not (page and page:IsShown()) then return end
+  if N.ext and N.ext.onRender then N.ext.onRender() end -- (an extension's own pieces go away with its page)
   local key = pageKey()
   if not key then return end
   local rank = NW.ProfSkill(key)

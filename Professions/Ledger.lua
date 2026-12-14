@@ -30,6 +30,7 @@ LG.CUT = 0.05               -- the auction house's cut, for what hasn't sold yet
 LG.MAX_LOTS = 40            -- lots kept; the oldest closed ones go first
 LG.MAX_RUNS = 3000          -- queued gear runs (a run: same lot and price, consecutive)
 LG.MAX_POSTS = 1000         -- open posts kept
+LG.MAX_BUYS = 600           -- purchases listed per lot (its totals count every one)
 LG.LOOT_WINDOW = 60         -- seconds after a disenchant in which its loot is taken as its own
 LG.SETTLE = 5               -- seconds without a change before bags are reconciled
 
@@ -252,6 +253,12 @@ function LG.Bought(link, price, how)
   end
   lot.bought = lot.bought + 1
   lot.paid = lot.paid + price
+  -- the lot's own list of what was bought (id, price, 0 = not disenchanted yet), for its Items window
+  lot.buys = lot.buys or {}
+  if #lot.buys < LG.MAX_BUYS * 3 then
+    local b = lot.buys
+    b[#b + 1], b[#b + 2], b[#b + 3] = id, price, 0
+  end
   if how == "ah" then
     local name = linkName(link) or nameOf(id)
     if name then d.waitMail[name] = (d.waitMail[name] or 0) + 1 end
@@ -337,6 +344,35 @@ local function lockedItem()
   end
 end
 
+-- One item disenchanted: its cost goes to the lot it came from (the untracked lot when none)
+function LG.BookDisenchant(id, suffix, anySuffix)
+  local d = db()
+  local lotID, price
+  if id then lotID, price = takeGear(id, suffix) end
+  if id and not lotID and anySuffix then
+    -- (seen only as "one fewer in the bags": whichever copy of that item is queued)
+    for k in pairs(d.gear) do
+      if tonumber(k:match("^(%d+):")) == id then
+        local s2 = k:match(":(.*)$")
+        lotID, price = takeGear(id, s2 ~= "?" and (tonumber(s2) or s2) or nil)
+        if lotID then break end
+      end
+    end
+  end
+  local lot = lotByID(lotID or 0)
+  lot.de = lot.de + 1
+  lot.deCost = lot.deCost + (price or 0)
+  -- what our tables expect it to give (hundredths, to keep the saved numbers whole)
+  local outs = id and NW.DisenchantOutcomes and NW.DisenchantOutcomes(id)
+  for _, o in ipairs(outs or {}) do
+    lot.exp[o[1]] = (lot.exp[o[1]] or 0) + floor(o[2] * (o[3] + o[4]) / 2 * 100 + 0.5)
+  end
+  for i = 1, #(lot.buys or {}), 3 do
+    if lot.buys[i] == id and lot.buys[i + 2] == 0 then lot.buys[i + 2] = 1 break end
+  end
+  return lot
+end
+
 local function isDisenchant(spellID, spellName)
   if spellID == LG.DISENCHANT then return true end
   if type(spellName) == "string" then
@@ -387,17 +423,10 @@ NW.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, guid, spellID)
   if d.pend.guid and type(guid) == "string" and d.pend.guid ~= guid then return end
   if type(spellID) == "number" and spellID ~= LG.DISENCHANT then return end
   local p = d.pend
+  -- (which item it was isn't known: the bags will say, below)
+  if not p.link then d.pend = nil return end
   local id, suffix = LG.ParseLink(p.link)
-  local lotID, price
-  if id then lotID, price = takeGear(id, suffix) end
-  local lot = lotByID(lotID or 0)
-  lot.de = lot.de + 1
-  lot.deCost = lot.deCost + (price or 0)
-  -- what our tables expect it to give (hundredths, to keep the saved numbers whole)
-  local outs = id and NW.DisenchantOutcomes and NW.DisenchantOutcomes(id)
-  for _, o in ipairs(outs or {}) do
-    lot.exp[o[1]] = (lot.exp[o[1]] or 0) + floor(o[2] * (o[3] + o[4]) / 2 * 100 + 0.5)
-  end
+  local lot = LG.BookDisenchant(id, suffix)
   p.stage, p.t, p.lot = "done", now(), lot.id
   changed()
 end)
@@ -475,6 +504,139 @@ NW.On("CHAT_MSG_LOOT", function(text)
     changed()
   end
 end)
+
+------------------------------------------------------------------------
+-- The same, read from the bags. The way above needs the client to say which spell was cast on
+-- which item; where it doesn't (WoW Forever: nothing was counted), a Disenchant cast followed by
+-- one fewer of a bought item and more materials in the bags is a disenchant all the same.
+------------------------------------------------------------------------
+local snap, deUntil, deLot, deHeld = nil, 0, nil, {}
+local function bagCount(id)
+  if C_Item and C_Item.GetItemCount then return C_Item.GetItemCount(id) or 0 end
+  return GetItemCount and GetItemCount(id) or 0
+end
+local function takeSnap()
+  local d = db()
+  if not d then return nil end
+  local s = {}
+  for k in pairs(d.gear) do
+    local id = tonumber(k:match("^(%d+):"))
+    if id and s[id] == nil then s[id] = bagCount(id) end
+  end
+  for _, m in ipairs(LG.Mats()) do s[m] = bagCount(m) end
+  return s
+end
+local function flushHeld(lotID)
+  for m, n in pairs(deHeld) do received(lotID or 0, m, n) end
+  deHeld = {}
+end
+local function spellName(id)
+  if C_Spell and C_Spell.GetSpellName then return C_Spell.GetSpellName(id) end
+  return GetSpellInfo and (GetSpellInfo(id)) or nil
+end
+function LG.DisenchantName() return spellName(LG.DISENCHANT) or "Disenchant" end
+NW.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
+  if unit ~= "player" or not active() or type(spellID) ~= "number" then return end
+  if issecretvalue and issecretvalue(spellID) then return end
+  local name = spellName(spellID)
+  if spellID ~= LG.DISENCHANT and name ~= LG.DisenchantName() and name ~= "Disenchant" then return end
+  local d = db()
+  local p = d and d.pend
+  if p and p.stage == "done" and now() - p.t <= 2 then return end -- (counted above, with its loot window)
+  if next(deHeld) then flushHeld(deLot) end
+  deUntil, deLot = clock() + 8, nil
+  snap = snap or takeSnap()
+end)
+local lostHeld, lostT = {}, 0
+NW.On("BAG_UPDATE_DELAYED", function()
+  if not active() then return end
+  local d = db()
+  if not d then return end
+  local cur = takeSnap()
+  local p = d.pend
+  -- (the cast on a known item is counted above, with its loot window)
+  if p and p.link and now() - (p.t or 0) <= 10 then snap = cur return end
+  if snap and cur then
+    local t = clock()
+    local inWin = t <= deUntil
+    local lost, gains
+    for id, was in pairs(snap) do
+      local is = cur[id]
+      if is and is < was and not isMat(id) then lost = lost or {}; lost[id] = was - is end
+    end
+    for _, m in ipairs(LG.Mats()) do
+      local inc = (cur[m] or 0) - (snap[m] or cur[m] or 0)
+      if inc > 0 then gains = gains or {}; gains[m] = inc end
+    end
+    if next(lostHeld) and t - lostT > 6 then lostHeld = {} end -- (sold, mailed, banked: not a disenchant)
+    local any = false
+    local function book(list)
+      for id, n in pairs(list) do
+        for _ = 1, n do deLot = LG.BookDisenchant(id, nil, true).id end
+      end
+      any = true
+    end
+    if lost then
+      if inWin or gains then book(lost)
+      else
+        -- no cast seen: a bought item went; if materials follow, it was disenchanted
+        for id, n in pairs(lost) do lostHeld[id] = (lostHeld[id] or 0) + n end
+        lostT = t
+      end
+    end
+    if gains and (inWin or any or next(lostHeld)) then
+      if next(lostHeld) then
+        book(lostHeld)
+        lostHeld = {}
+        deUntil = t + 3 -- (the rest of its loot)
+      end
+      for m, inc in pairs(gains) do deHeld[m] = (deHeld[m] or 0) + inc end
+      any = true
+    end
+    if deLot and next(deHeld) then flushHeld(deLot) end
+    if not any and next(deHeld) and not inWin then
+      -- materials after a Disenchant, and no bought item went: not a lot's
+      flushHeld(deLot)
+      any = true
+    end
+    if any then changed() end
+  end
+  snap = cur
+end)
+
+-- The next bought item still in the bags (for the Disenchant button): bag, slot, link, how many
+function LG.NextGear(lotID)
+  local d = db()
+  local info = C_Container and C_Container.GetContainerItemInfo
+  local nslots = C_Container and C_Container.GetContainerNumSlots
+  if not (d and info and nslots) then return nil end
+  local want = {}
+  for k, q in pairs(d.gear) do
+    local id = tonumber(k:match("^(%d+):"))
+    for i = 1, #q, 3 do if id and (not lotID or q[i] == lotID) then want[id] = (want[id] or 0) + q[i + 2] end end
+  end
+  local bag1, slot1, link1, n = nil, nil, nil, 0
+  for bag = 0, NUM_BAG_SLOTS or 4 do
+    for slot = 1, nslots(bag) or 0 do
+      local ok, it = pcall(info, bag, slot)
+      if ok and type(it) == "table" and it.itemID and (want[it.itemID] or 0) > 0 and not it.isLocked then
+        local c = math.min(want[it.itemID], it.stackCount or 1)
+        want[it.itemID] = want[it.itemID] - c
+        n = n + c
+        if not bag1 then bag1, slot1, link1 = bag, slot, it.hyperlink end
+      end
+    end
+  end
+  return bag1, slot1, link1, n
+end
+
+-- What a lot bought, newest last: { { id, price, done }, ... }
+function LG.Buys(lotID)
+  local out = {}
+  local l = lotByID(lotID)
+  for i = 1, #(l and l.buys or {}), 3 do out[#out + 1] = { l.buys[i], l.buys[i + 1], l.buys[i + 2] == 1 } end
+  return out
+end
 
 ------------------------------------------------------------------------
 -- Posting (the auction house's own calls, watched after they're made)
