@@ -1231,7 +1231,7 @@ for i = 1, SHOP_ROWS do
       end
     end
     local age = e.src == "ah" and NW.PriceAge(e.id)
-    if age then GameTooltip:AddDoubleLine("Last scanned", age == 0 and "today" or (age .. " days ago"), S.dim[1], S.dim[2], S.dim[3], 1, 1, 1) end
+    if age then GameTooltip:AddDoubleLine("Last scanned", age == 0 and "today" or age == 1 and "1 day ago" or (age .. " days ago"), S.dim[1], S.dim[2], S.dim[3], 1, 1, 1) end
     if e.alt then MS.altTip(e) end
     GameTooltip:Show()
   end)
@@ -5931,7 +5931,7 @@ function MS.updated(t)
   if s < 60 then return "Updated just now" end
   if s < 3600 then return ("Updated %d min ago"):format(math.floor(s / 60)) end
   if s < 86400 then return ("Updated %d h ago"):format(math.floor(s / 3600)) end
-  return ("Updated %d days ago"):format(math.floor(s / 86400))
+  return math.floor(s / 86400) == 1 and "Updated 1 day ago" or ("Updated %d days ago"):format(math.floor(s / 86400))
 end
 function MS.myRealm() local r = GetRealmName and GetRealmName() if r and r ~= "" then return r end end
 -- the saved plans, yours first; names without the internal key, a realm only when it tells two apart
