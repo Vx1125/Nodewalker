@@ -113,6 +113,14 @@ def node(el, src):
             kids = [node(f, src) for f in c if strip(f.tag) in FRAME_TAGS]
             if kids:
                 n["scrollChild"] = kids[0]
+        elif ct == "Animations":
+            groups = []
+            for g in c:
+                if strip(g.tag) != "AnimationGroup":
+                    continue
+                anims = [{"tag": strip(a.tag), "parentKey": a.get("parentKey"), "childKey": a.get("childKey")} for a in g]
+                groups.append({"parentKey": g.get("parentKey"), "looping": g.get("looping"), "inherits": g.get("inherits"), "anims": anims})
+            n["anims"] = groups
         elif ct == "Color":
             n["color"] = [num(c.get(k)) if c.get(k) else (1 if k == "a" else 0) for k in ("r", "g", "b", "a")]
         elif ct == "TextInsets":

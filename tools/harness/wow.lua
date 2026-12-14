@@ -55,7 +55,9 @@ local function site(level)
 end
 WOW.site = site
 
+local QUIET_WHILE_BUILDING = { mixin = true, template = true, anchorKey = true, anchorName = true, anchorFailed = true, scriptMethod = true, atlasUnverified = true, key = true }
 local function record(kind, name, lvl)
+  if WOW.building == "blizzard" and QUIET_WHILE_BUILDING[kind] then return end
   local s0 = (kind == "key" or kind == "atlasUnverified") and site(lvl or 4)
   if s0 and s0:find("^Blizzard:") then return end -- (Blizzard code reading its own optional fields)
   local key = kind .. " " .. name
@@ -76,11 +78,24 @@ local function classify(trace)
   local t = tostring(trace)
   if t:find(MOCK_TAG, 1, true) then return "mock" end
   local first = t:match("^[^\n]*") or ""
-  if first:find("BlizzardInterfaceCode", 1, true) or first:find("Blizzard_", 1, true) or first:find("Blizzard:", 1, true) then return "blizzard" end
+  if first:find("[xml ", 1, true) or first:find("BlizzardInterfaceCode", 1, true) or first:find("Blizzard_", 1, true) or first:find("Blizzard:", 1, true) then return "blizzard" end
   if first:find("tools/harness", 1, true) then return "harness" end
   return "addon"
 end
+local lastOrigin
 local function onError(err)
+  -- where it broke: the first Lua frame (the function that raised it)
+  lastOrigin = nil
+  for l = 2, 6 do
+    local info = debug.getinfo(l, "S")
+    if not info then break end
+    if info.what ~= "C" then
+      local src = info.source or ""
+      if src:find("BlizzardInterfaceCode", 1, true) or src:find("^=%[xml ") then lastOrigin = "blizzard"
+      elseif src:find("tools/harness/", 1, true) then lastOrigin = "harness" end
+      break
+    end
+  end
   return debug.traceback(tostring(err), 2)
 end
 function WOW.safecall(ctx, fn, ...)
@@ -88,7 +103,9 @@ function WOW.safecall(ctx, fn, ...)
   local res = WOW.pack(rawxpcall(function() return fn(unpack(args, 1, args.n)) end, onError))
   if not res[1] then
     local trace = res[2]
-    WOW.errors[#WOW.errors + 1] = { msg = (tostring(trace):match("^[^\n]*")), trace = trace, ctx = ctx or WOW.ctx, origin = classify(trace) }
+    local origin = classify(trace)
+    if origin == "addon" and lastOrigin then origin = lastOrigin end
+    WOW.errors[#WOW.errors + 1] = { msg = (tostring(trace):match("^[^\n]*")), trace = trace, ctx = ctx or WOW.ctx, origin = origin }
     return false, trace
   end
   return true, unpack(res, 2, res.n)
@@ -954,6 +971,7 @@ function Region:GetEffectiveAlpha()
   return a
 end
 function Region:GetScale() return self.__s.scale or 1 end
+function Region:SetScale(sc) if self.__s.region then self.__s.scale = tonumber(sc) or 1 else self.__s.scale = tonumber(sc) or 1; bump() end end
 function Region:GetEffectiveScale() return relScale(self) * WOW.uiScale end
 function Region:IsMouseOver() return WOW.mouseFocus == self end
 function Region:IsMouseMotionFocus() return WOW.mouseFocus == self end
@@ -1323,6 +1341,23 @@ Button.SetHighlightTexture, Button.GetHighlightTexture = texSlot("texHighlight",
 Button.SetDisabledTexture, Button.GetDisabledTexture = texSlot("texDisabled", "ARTWORK"), texGet("texDisabled")
 Check.SetCheckedTexture, Check.GetCheckedTexture = texSlot("texChecked", "OVERLAY"), texGet("texChecked")
 Check.SetDisabledCheckedTexture, Check.GetDisabledCheckedTexture = texSlot("texDisabledChecked", "OVERLAY"), texGet("texDisabledChecked")
+local function atlasSlot(slot, layer)
+  return function(self, name)
+    local s = self.__s
+    local tex = s[slot]
+    if not tex then tex = self:CreateTexture(nil, layer); tex:SetAllPoints(); s[slot] = tex end
+    tex:SetAtlas(name)
+  end
+end
+Button.SetNormalAtlas = atlasSlot("texNormal", "ARTWORK")
+Button.SetPushedAtlas = atlasSlot("texPushed", "ARTWORK")
+Button.SetHighlightAtlas = atlasSlot("texHighlight", "HIGHLIGHT")
+Button.SetDisabledAtlas = atlasSlot("texDisabled", "ARTWORK")
+Check.SetCheckedAtlas = atlasSlot("texChecked", "OVERLAY")
+function Button:ClearNormalTexture() self.__s.texNormal = nil end
+function Button:ClearHighlightTexture() self.__s.texHighlight = nil end
+function Button:ClearPushedTexture() self.__s.texPushed = nil end
+function Button:ClearDisabledTexture() self.__s.texDisabled = nil end
 function Button:Enable() self:SetEnabled(true) end
 function Button:Disable() self:SetEnabled(false) end
 function Button:SetEnabled(on)
@@ -1661,7 +1696,14 @@ local function typedValue(kv)
   if t == "number" then return tonumber(v) end
   if t == "boolean" then return v == "true" end
   if t == "global" then
-    local g = rawget(_G, v)
+    local g
+    if v:find(".", 1, true) then
+      g = _G
+      for part in v:gmatch("[^%.]+") do g = rawtype(g) == "table" and g[part] or nil end
+      if g == nil then record("global", v, 6) end
+      return g
+    end
+    g = rawget(_G, v)
     if g == nil then record("global", v, 6) end
     return g
   end
@@ -1756,6 +1798,18 @@ local function applyRegionDef(r, def, ctx)
   end
   if def.keyvalues then for _, kv in ipairs(def.keyvalues) do rawset(r, kv.key, typedValue(kv)) end end
   if def.anchors or a.setAllPoints == "true" then ctx.anchors[#ctx.anchors + 1] = { r, def.anchors, a.setAllPoints == "true" } end
+  WOW.applyAnims(r, def)
+end
+function WOW.applyAnims(o, def)
+  for _, g in ipairs(def.anims or {}) do
+    local ag = o:CreateAnimationGroup()
+    if g.looping then ag:SetLooping(g.looping) end
+    for _, an in ipairs(g.anims or {}) do
+      local a = ag:CreateAnimation(an.tag)
+      if an.parentKey then rawset(ag, an.parentKey, a) end
+    end
+    if g.parentKey then rawset(o, g.parentKey, ag) end
+  end
 end
 
 local function addRegion(o, item, layer, sub, ctx)
@@ -1817,6 +1871,7 @@ applyDef = function(o, def, ctx, skipInherits)
     if def.size[2] then s.height = def.size[2] end
   end
   if def.keyvalues then for _, kv in ipairs(def.keyvalues) do rawset(o, kv.key, typedValue(kv)) end end
+  WOW.applyAnims(o, def)
   for _, layer in ipairs(def.layers or {}) do
     for _, item in ipairs(layer.items) do addRegion(o, item, layer.level, layer.sub, ctx) end
   end
@@ -1874,7 +1929,8 @@ applyDef = function(o, def, ctx, skipInherits)
     ctx.texts[#ctx.texts + 1] = { o, tostring(rawget(_G, a.text) or a.text) }
   end
   if def.anchors or a.setAllPoints == "true" then ctx.anchors[#ctx.anchors + 1] = { o, def.anchors, a.setAllPoints == "true" } end
-  for _, sc in ipairs(def.scripts or {}) do
+  -- (the Blizzard frames the mock builds itself run no XML scripts: their Lua isn't loaded)
+  for _, sc in ipairs(WOW.building ~= "blizzard" and def.scripts or {}) do
     local h = scriptHandler(o, sc)
     if h then
       local old = s.scripts[sc.name]
@@ -1936,6 +1992,16 @@ function WOW.applyTemplate(o, name, ctx)
     o.__s.template = name
     applyDef(o, def, ctx)
     o.__s.template = prev or name
+    -- a template's own parentKey / parentArray put the new frame on its parent
+    local p = o.__s.parent
+    if p and def.parentArray then
+      local arr = rawget(p, def.parentArray) or {}
+      rawset(p, def.parentArray, arr)
+      local dup = false
+      for _, x in ipairs(arr) do if x == o then dup = true end end
+      if not dup then arr[#arr + 1] = o end
+    end
+    if p and def.parentKey and rawget(p, def.parentKey) == nil then rawset(p, def.parentKey, o) end
   end
   if hand then hand(o, ctx) end
   if not def and not hand then
@@ -1961,7 +2027,12 @@ function WOW.finishTemplates(ctx)
   resolveAnchors(ctx)
 end
 
+local TYPE_CASE = {}
 CreateFrameRaw = function(typ, name, parent, template, ctx)
+  if rawtype(typ) == "string" and not WOW.FRAME_TYPES[typ] then
+    if not next(TYPE_CASE) then for k in pairs(WOW.FRAME_TYPES) do TYPE_CASE[k:lower()] = k end end
+    typ = TYPE_CASE[typ:lower()] or typ
+  end
   if not WOW.FRAME_TYPES[typ] then rawerror("CreateFrame: Unknown frame type '" .. tostring(typ) .. "'", 3) end
   if rawtype(parent) == "string" then parent = WOW.byName[parent] end
   if parent ~= nil and not isWidget(parent) then rawerror("CreateFrame: parent is not a frame", 3) end

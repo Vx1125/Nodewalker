@@ -532,8 +532,9 @@ function WOW.craft(id, n)
     local s = WOW.char.profs[key]
     local d = difficultyOf(r, s.rank)
     local up = 0
-    if d <= 1 then up = 1
-    elseif d == 2 then
+    -- orange: always; yellow and green: (grey - skill) / (grey - yellow), as a running share (deterministic)
+    if d == 0 then up = 1
+    elseif d <= 2 then
       local acc = (WOW.trade.greenAcc[id] or 0) + (r.grey - s.rank) / max(1, r.grey - r.yellow)
       if acc >= 1 then up = 1; acc = acc - 1 end
       WOW.trade.greenAcc[id] = acc

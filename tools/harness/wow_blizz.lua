@@ -714,6 +714,7 @@ function WOW.ensureProfessionsLoaded()
     f.BookPage = WOW.CreateFrame("Frame", nil, f); f.BookPage:SetAllPoints(); f.BookPage:Hide()
     for k, v in pairs(ProfessionsMixin) do f[k] = v end
   end
+  f:HookScript("OnHide", ProfessionsMixin.OnHide)
   f:SetWidth(G.professionsFrameWidthOverride or 750)
   f:SetHeight(594)
   if #f.__s.pointOrder == 0 then f:SetPoint("TOPLEFT", G.UIParent, "TOPLEFT", 16, -116) end
