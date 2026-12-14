@@ -165,13 +165,38 @@ function UI.FitText(fs, text, size, min)
   end
 end
 
+-- Text in the game's own font objects: the size picks the object (10 Small, 11 Small2,
+-- 12 plain, 13-14 Med2, 15 and up Large), the colour its kind (gold Normal, white Highlight,
+-- grey Disable); any other colour is set on top. flags (OUTLINE) keep the object's font and size.
+-- A client without the object: the old way, the standard font at that size.
+local function textObject(size, c)
+  local kind = (c == S.gold and "Normal") or ((c == S.dim or c == S.disabled) and "Disable") or "Highlight"
+  local n
+  if size <= 10 then n = "GameFont%sSmall"
+  elseif size <= 11 then n = "GameFont%sSmall2"
+  elseif size <= 12 then n = "GameFont%s"
+  elseif size <= 14 then n = "GameFont%sMed2"
+  else n = "GameFont%sLarge" end
+  n = n:format(kind)
+  return _G[n] and n or nil, kind
+end
 function UI.Text(parent, size, color, justify, flags)
-  local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  fs:SetFont(FONT, size or 12, flags or "")
-  fs:SetShadowOffset(1, -1)
-  fs:SetShadowColor(0, 0, 0, 1)
   local c = color or S.text
-  fs:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+  local obj, kind = textObject(size or 12, c)
+  local fs = parent:CreateFontString(nil, "OVERLAY", obj or "GameFontNormal")
+  if obj then
+    if flags and flags ~= "" then
+      local f, sz = fs:GetFont()
+      fs:SetFont(f or FONT, sz or size or 12, flags)
+    end
+    -- (the object's own colour is the one asked for; anything else on top)
+    if not (c == S.gold or c == S.text or c == S.dim or c == S.disabled) then fs:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
+  else
+    fs:SetFont(FONT, size or 12, flags or "")
+    fs:SetShadowOffset(1, -1)
+    fs:SetShadowColor(0, 0, 0, 1)
+    fs:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+  end
   fs:SetJustifyH(justify or "LEFT")
   return fs
 end
