@@ -39,6 +39,10 @@ def cases(prop, quick):
             for p in ps4:
                 for r in LEARNED: add(key, r, True, p)
                 for r in UNLEARNED: add(key, r, False, p)
+        elif prop == "walk":
+            for p in ps4:
+                for r in [(1, 300), (130, 300), (160, 225)]: add(key, r, True, p)
+                add(key, (1, 300), False, p)
         elif prop == "stable":
             for p in ps4:
                 for r in [(1, 300), (130, 300), (230, 300), (160, 225)]: add(key, r, True, p)
@@ -76,6 +80,8 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--json", default="")
     ap.add_argument("--examples", type=int, default=1)
+    ap.add_argument("--spare-z", type=float, default=None, help="P-sim: try another cover (NW.SPARE_Z)")
+    ap.add_argument("--spares", default=None, help='P-sim: settings.planSpares ("few")')
     a = ap.parse_args()
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
     g = lua.globals()
@@ -87,7 +93,7 @@ def main():
       local ok, err = xpcall(function() P[name](c, function(sub, pass, detail, metric) sink(sub, pass and true or false, detail and tostring(detail) or "", metric) end) end, debug.traceback)
       if not ok then sink("runs without a Lua error", false, tostring(err):sub(1, 600)) end
     end""")
-    props = [p for p in ("buy", "stable", "sim", "gate", "aba", "parts", "totals", "options", "idem", "lock", "blocked", "migrate", "perf") if g.P[p]]
+    props = [p for p in ("buy", "stable", "walk", "sim", "gate", "aba", "parts", "totals", "options", "idem", "lock", "blocked", "migrate", "perf") if g.P[p]]
     if a.only:
         props = [p for p in props if p in a.only.split(",")]
     allres, failed = {}, 0
@@ -99,6 +105,8 @@ def main():
         t0 = time.time()
         for c in cs:
             rep = {id_: 8 for id_ in (92, 93)} if c.get("repAll") else None
+            if prop == "sim" and a.spare_z: c["spareZ"] = a.spare_z
+            if prop == "sim" and a.spares: c["spares"] = a.spares
             lc = lua.table_from({k: v for k, v in c.items() if k != "repAll"})
             if rep is not None:
                 lua.execute("REPALL = REPALL or (function() local t = { [92] = 8, [93] = 8 }; for _, n in pairs(NW.RECIPE_REP or {}) do t[n[1]] = 8 end; return t end)()")
@@ -122,8 +130,10 @@ def main():
         if metrics and prop == "sim":
             for key, ms in metrics.items():
                 short = sum(m["short"] for m in ms); runs = sum(m["runs"] for m in ms)
-                print("          %-15s short in %4d of %5d simulated levelings (%.2f%%); crafts %d of which spare %d" % (
-                    key, short, runs, 100.0 * short / runs, sum(m["crafts"] for m in ms), sum(m["spare"] for m in ms)))
+                cost = sum(m.get("cost", 0) for m in ms); few = sum(m.get("costFew", 0) for m in ms)
+                print("          %-15s short in %4d of %5d simulated levelings (%.2f%%); crafts %d of which spare %d; cost %.0fg (%+.1f%% over the old spares)" % (
+                    key, short, runs, 100.0 * short / runs, sum(m["crafts"] for m in ms), sum(m["spare"] for m in ms), cost / 10000.0,
+                    100.0 * (cost - few) / few if few else 0))
             tot = sum(m["short"] for ms in metrics.values() for m in ms); runs = sum(m["runs"] for ms in metrics.values() for m in ms)
             print("          overall short in %d of %d (%.2f%%)" % (tot, runs, 100.0 * tot / runs))
         if metrics and prop == "perf":

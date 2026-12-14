@@ -2102,6 +2102,27 @@ end
 ------------------------------------------------------------------------
 -- From recipes per skill point to steps with crafts, spares and costs
 ------------------------------------------------------------------------
+-- How many spare crafts a run of one recipe gets, from how much the crafts it needs can vary
+-- (variance and third moment of the sum of its points' tries) and how many it needs on average.
+--   "Buy once" (the default): enough that a whole 1-300 plan runs short somewhere in fewer than
+--   1 leveling in 50 (measured by simulation: tools/enginetests, P-sim). Each run is covered to
+--   about 3 standard deviations, with the lopsided tail of near-green recipes counted in.
+--   settings.planSpares == "few": the old rule, about 19 runs in 20 each, never more than a
+--   third of the run; about 1 plan in 5 then runs short somewhere.
+NW.SPARE_Z = 3.0
+function NW.SpareCrafts(var, crafts, skew)
+  if var <= 0 then return 0 end
+  local sd = math.sqrt(var)
+  if NW.db.settings.planSpares == "few" then
+    return math.max(1, math.min(math.ceil(1.65 * sd), math.floor(crafts / 3)))
+  end
+  local z = NW.SPARE_Z
+  -- (Cornish-Fisher: the quantile of a skewed sum, one term past the normal one)
+  local q = z * sd + (z * z - 1) * (skew or 0) / (6 * var)
+  -- the count is rounded up before spares are added, so that fraction is cover already
+  return math.max(1, math.ceil(q - (math.ceil(crafts - 0.05) - crafts)))
+end
+
 -- at[sk] = { r = recipe, ks = the kit step it comes from (nil for a fresh pick), needs = bool } or false
 local function stepsFrom(key, from, to, at, kit)
   local s = NW.db.settings
@@ -2115,7 +2136,7 @@ local function stepsFrom(key, from, to, at, kit)
     local rankUp = RANK_AT[sk]
     if rankUp and maxSkill and maxSkill >= rankUp.cap then rankUp = nil end -- already trained
     if not cur or cur.recipe ~= r or rankUp then
-      cur = { from = sk, to = sk + 1, crafts = 0, var = 0, recipe = r, rankUp = rankUp, ks = e and e.ks or nil }
+      cur = { from = sk, to = sk + 1, crafts = 0, var = 0, skew = 0, recipe = r, rankUp = rankUp, ks = e and e.ks or nil }
       steps[#steps + 1] = cur
     else
       cur.to = sk + 1
@@ -2125,6 +2146,7 @@ local function stepsFrom(key, from, to, at, kit)
       if p > 0 then
         cur.crafts = cur.crafts + 1 / p
         cur.var = cur.var + (1 - p) / (p * p) -- luck: how much the crafts needed can vary
+        cur.skew = cur.skew + (1 - p) * (2 - p) / (p * p * p) -- and how lopsided (a long unlucky tail)
       else
         cur.blocked = cur.blocked or ("No skill-ups from %d"):format(sk)
       end
@@ -2135,22 +2157,20 @@ local function stepsFrom(key, from, to, at, kit)
   end
   local total, unknownTotal, fees, paid, blocked = 0, 0, 0, {}, 0
   local rankFee = NW.RANK_FEE[key] or {}
-  -- spare crafts, enough for about 19 runs in 20, so bad luck doesn't mean
-  -- another trip to the auction house; none while it's orange.
-  -- Worked out over a whole run of one recipe (a rank split doesn't double
-  -- them), at least 1 and never more than a third of the run.
-  local runVar, runCrafts = 0, 0
+  -- Spare crafts, so bad luck doesn't mean another trip to the auction house; none while a
+  -- recipe is orange. Worked out over a whole run of one recipe (a rank split doesn't double them).
+  local runVar, runCrafts, runSkew = 0, 0, 0
   for n, st in ipairs(steps) do
     st.spare = 0
     if st.recipe then
-      runVar, runCrafts = runVar + st.var, runCrafts + st.crafts
+      runVar, runCrafts, runSkew = runVar + st.var, runCrafts + st.crafts, runSkew + st.skew
       local nx = steps[n + 1]
       if not (nx and nx.recipe == st.recipe) then
-        if runVar > 0 then st.spare = math.max(1, math.min(math.ceil(1.65 * math.sqrt(runVar)), math.floor(runCrafts / 3))) end
-        runVar, runCrafts = 0, 0
+        if runVar > 0 then st.spare = NW.SpareCrafts(runVar, runCrafts, runSkew) end
+        runVar, runCrafts, runSkew = 0, 0, 0
       end
     else
-      runVar, runCrafts = 0, 0
+      runVar, runCrafts, runSkew = 0, 0, 0
     end
   end
   local byName = byNameOf(key)

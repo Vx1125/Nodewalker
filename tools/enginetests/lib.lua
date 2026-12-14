@@ -315,3 +315,24 @@ function H.feasible(key, id, sk, depth)
   end
   return false
 end
+
+-- Craft n of a step's recipe out of the bags, making its parts the way the plan says; products go
+-- into the bags. Returns nil, or the item the bags ran out of.
+function H.craftStep(key, st, n)
+  local pool = M.bags
+  local function take(id, cnt, depth)
+    local have = pool[id] or 0
+    if have >= cnt then pool[id] = have - cnt return nil end
+    local r = depth < 5 and H.partRecipe(key, st, id)
+    if not r then return id end
+    local crafts = math.ceil((cnt - have) / (r.yield or 1))
+    for _, re in ipairs(r.reagents) do local short = take(re[1], re[2] * crafts, depth + 1); if short then return short end end
+    pool[id] = (pool[id] or 0) + crafts * (r.yield or 1) - cnt
+    return nil
+  end
+  local r = st.recipe
+  for _ = 1, n do
+    for _, re in ipairs(r.reagents) do local short = take(re[1], re[2], 0); if short then return short end end
+    if r.item then pool[r.item] = (pool[r.item] or 0) + (r.yield or 1) end
+  end
+end

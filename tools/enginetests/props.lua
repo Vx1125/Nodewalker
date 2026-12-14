@@ -114,7 +114,20 @@ end
 function P.sim(c, check)
   H.setup(c)
   local key = c.key
-  H.buyAll(key, plan(c))
+  if c.spareZ and NW.SPARE_Z then NW.SPARE_Z = c.spareZ end
+  if c.spares then NW.db.settings.planSpares = c.spares end
+  local p0 = plan(c)
+  local cs0 = costsOf(c, p0)
+  local cost0 = cs0 and cs0.total or p0.spend -- what the whole plan costs with empty bags
+  -- the same plan with the old, smaller spares, for the price of the cover
+  local costFew
+  if NW.SpareCrafts and not c.spares then
+    NW.db.settings.planSpares = "few"; NW.InvalidatePlans("bags"); M.advance(2)
+    costFew = costsOf(c, plan(c)).total
+    NW.db.settings.planSpares = nil; NW.InvalidatePlans("bags"); M.advance(2)
+    p0 = plan(c)
+  end
+  H.buyAll(key, p0)
   local p = plan(c)
   local runs = c.runs or 200
   local luck, defect, ex = H.simMany(key, p, runs)
@@ -122,7 +135,7 @@ function P.sim(c, check)
   local crafts, spare = H.planCrafts(p)
   local cs = costsOf(c, p)
   check("short through bad luck in under 2% of runs", (luck + defect) / runs < 0.02, ("%d of %d"):format(luck + defect, runs),
-    { short = luck + defect, runs = runs, crafts = crafts, spare = spare })
+    { short = luck + defect, runs = runs, crafts = crafts, spare = spare, cost = cost0, costFew = costFew or cost0 })
 end
 
 -- P-gate: no step on a recipe the character cannot get
@@ -529,4 +542,39 @@ function P.migrate(c, check)
     for _, st in ipairs(q.steps) do if st.recipe and st.recipe.name == gated.name then shown = st.blocked end end -- (by name: the reload made new tables)
     check("an old kit's unobtainable recipe is shown blocked", type(shown) == "string", gated.name)
   end
+end
+
+-- P-walk: buy the list once, then level with average luck, step by step. At every step the plan
+-- from the new skill has the same recipes and asks for nothing.
+function P.walk(c, check)
+  H.setup(c)
+  local key = c.key
+  local p = plan(c)
+  H.buyAll(key, p)
+  p = plan(c)
+  local bad, badNames, short
+  for n, st in ipairs(p.steps) do
+    if st.recipe then
+      -- (learning what the step needs: its recipe, and any trainer part recipe)
+      NW.charDB.known[key] = NW.charDB.known[key] or {}
+      NW.charDB.known[key][st.recipe.name] = true
+      if st.recipe.recipeItem then M.bags[st.recipe.recipeItem] = nil end
+      for _, pr in pairs(st.make or {}) do NW.charDB.known[key][pr.name] = true end
+      local item = H.craftStep(key, st, (st.crafts or 0) - (st.spare or 0))
+      if item then short = short or ("%d-%d %s: bags ran out of %d at average luck"):format(st.from, st.to, st.recipe.name, item) end
+    end
+    if st.to < c.to then
+      local tail = H.pointNames(p, st.to)
+      M.skill[NW.PROF_BY_KEY[key].name] = { st.to, 300 }
+      NW.charDB.recipeScanAt[key] = time()
+      M.fire("SKILL_LINES_CHANGED"); M.fire("BAG_UPDATE_DELAYED"); NW.InvalidatePlans(true); M.advance(4)
+      local q = plan(c, st.to)
+      if tail ~= H.pointNames(q) then badNames = badNames or ("at %d: %s"):format(st.to, H.diffSeq(tail, H.pointNames(q))) end
+      local nb, what = H.toBuy(key, q)
+      if nb > 0 then bad = bad or ("at %d: %s"):format(st.to, what:sub(1, 120)) end
+    end
+  end
+  check("average luck: the bags never run out", short == nil, short)
+  check("average luck: the recipes stay as bought for", badNames == nil, badNames)
+  check("average luck: nothing more to buy at any step", bad == nil, bad)
 end
