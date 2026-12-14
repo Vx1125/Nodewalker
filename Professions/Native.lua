@@ -728,6 +728,54 @@ local function guideDetail(d, sum)
   end
 end
 
+local function ahError()
+  if UIErrorsFrame then
+    UIErrorsFrame:AddMessage(NW.HasAuctionator and not NW.HasAuctionator() and "Needs Auctionator" or "Open the auction house", 1, 0.1, 0.1)
+  end
+end
+
+-- Where a recipe you don't know comes from: Show vendor / Show trainer in Create's place,
+-- and Search recipe for one that can be bought
+local function offerSource(key, r, rank)
+  local who, mapID, x, y, text
+  local v = r.recipeItem and NW.RecipeVendors and NW.RecipeVendors(r.recipeItem)[1]
+  if v and v.ok and v.mapID then
+    who, mapID, x, y, text = v.name, v.mapID, v.x, v.y, "Show vendor"
+  elseif (r.src == "trainer" or r.src == "rank") and NW.TrainerStatus then
+    local _, _, tl = NW.TrainerStatus(key, r, rank)
+    local t1 = tl and tl[1]
+    if t1 and t1.mapID then who, mapID, x, y, text = t1.name, t1.mapID, t1.x, t1.y, "Show trainer" end
+  end
+  if mapID then
+    W.create:Hide()
+    W.map:SetText(text)
+    W.map:Show()
+    W.map.go = function() NW.PinMap(mapID, x, y, who) end
+  end
+  local n = r.recipeItem and NW.ItemName(r.recipeItem)
+  if n then
+    W.alt2:SetText("Search recipe")
+    W.alt2:Show()
+    W.alt2:SetEnabled(true)
+    W.alt2.go = function() if not NW.SearchAH({ { n, 1 } }) then ahError() end end
+  end
+end
+
+-- A recipe you know: open it on the game's Recipes tab
+local function offerRecipe(key, r)
+  if key ~= tradeKey() then return end
+  local scan = NW.charDB and NW.charDB.recipeScan and NW.charDB.recipeScan[key]
+  local e = scan and scan[r.name]
+  if not (e and e.learned and e.id and C_TradeSkillUI and C_TradeSkillUI.OpenRecipe) then return end
+  W.alt2:SetText("Show recipe")
+  W.alt2:Show()
+  W.alt2:SetEnabled(true)
+  W.alt2.go = function()
+    N.SetView("recipes")
+    pcall(C_TradeSkillUI.OpenRecipe, e.id)
+  end
+end
+
 function detail.leveling(key, rank, row)
   W.reagentsLabel:SetText(REAGENTS)
   if row.shop then
@@ -771,6 +819,8 @@ function detail.leveling(key, rank, row)
   W.note:SetText(stp.needsRecipe and "|cffff8040Needs recipe|r" or (stp.fee and "|cffff8040Learn at trainer|r" or ""))
   local can = NW.CanCraft(key, r)
   setCreate(key, r, can and math.min(can, stp.crafts or can) or 0)
+  -- a step you can't craft yet: where its recipe comes from; one you can: its recipe page
+  if stp.needsRecipe or stp.fee then offerSource(key, r, rank) else offerRecipe(key, r) end
 end
 
 function detail.missing(key, rank, row)
@@ -784,18 +834,6 @@ function detail.missing(key, rank, row)
   if r.recipeItem then
     local p = NW.Price(r.recipeItem)
     if p then l[#l + 1] = ("|cffffd100Recipe:|r  %s"):format(NW.Money(p)) end
-    -- the recipe itself has its own search; Search AH looks for the materials you're short of
-    local n = NW.ItemName(r.recipeItem)
-    if n then
-      W.alt2:SetText("Search recipe")
-      W.alt2:Show()
-      W.alt2:SetEnabled(true)
-      W.alt2.go = function()
-        if not NW.SearchAH({ { n, 1 } }) and UIErrorsFrame then
-          UIErrorsFrame:AddMessage(NW.HasAuctionator and not NW.HasAuctionator() and "Needs Auctionator" or "Open the auction house", 1, 0.1, 0.1)
-        end
-      end
-    end
   end
   -- what one craft costs in materials, and what of that you'd still buy
   local total, buy, unknown = 0, 0, false
@@ -811,21 +849,8 @@ function detail.missing(key, rank, row)
   l[#l + 1] = ("|cffffd100Materials:|r  %s%s%s"):format(NW.Money(total), unknown and "  |cffff2020+?|r" or "",
     buy ~= total and ("   |cffffd100To buy:|r  %s"):format(NW.Money(buy)) or "")
   W.stats:SetText(table.concat(l, "\n"))
-  -- where to get it: the vendor who sells the recipe, or the trainer who teaches it
-  local who, mapID, x, y, text
-  local v = r.recipeItem and NW.RecipeVendors and NW.RecipeVendors(r.recipeItem)[1]
-  if v and v.ok and v.mapID then
-    who, mapID, x, y, text = v.name, v.mapID, v.x, v.y, "Show vendor"
-  elseif (r.src == "trainer" or r.src == "rank") and NW.TrainerStatus then
-    local _, _, tl = NW.TrainerStatus(key, r, rank)
-    local t1 = tl and tl[1]
-    if t1 and t1.mapID then who, mapID, x, y, text = t1.name, t1.mapID, t1.x, t1.y, "Show trainer" end
-  end
-  if mapID then
-    W.map:SetText(text)
-    W.map:Show()
-    W.map.go = function() NW.PinMap(mapID, x, y, who) end
-  end
+  -- the vendor or trainer on the map; Search recipe beside Search AH (which finds the materials)
+  offerSource(key, r, rank)
 end
 
 function detail.profit(key, rank, row)
@@ -847,6 +872,7 @@ function detail.profit(key, rank, row)
   W.stats:SetText(table.concat(l, "\n"))
   if x.age and x.age >= 3 then W.note:SetText(("|cffff8040Price %d days old|r"):format(x.age)) end
   setCreate(key, r, x.count)
+  offerRecipe(key, r)
 end
 
 function detail.cooldowns(key, rank, row)
@@ -1491,9 +1517,7 @@ local function buildPage()
   W.search = bottomButton("Search AH", 110)
   W.search:SetPoint("RIGHT", W.create, "LEFT", -8, 0)
   W.search.go = function()
-    if not (W.short and #W.short > 0 and NW.SearchAH(W.short)) and UIErrorsFrame then
-      UIErrorsFrame:AddMessage(NW.HasAuctionator and not NW.HasAuctionator() and "Needs Auctionator" or "Open the auction house", 1, 0.1, 0.1)
-    end
+    if not (W.short and #W.short > 0 and NW.SearchAH(W.short)) then ahError() end
   end
   W.alt = bottomButton("Journal", 110)
   W.alt:SetPoint("RIGHT", W.create, "LEFT", -8, 0)
@@ -1664,9 +1688,13 @@ end
 function N.Open(key, v, fishingToo)
   key = key or NW.currentTradeKey
   local p = key and NW.PROF_BY_KEY[key]
-  -- (Fishing only from this window's own picker: links elsewhere still open its full guide)
-  if not (p and (p.kind == "craft" or (fishingToo and key == "fishing")) and NW.ProfSkill(key)) then return false end
-  wantView = (v == "recipes" or LABELS[v]) and v or "leveling"
+  if not (p and (p.kind == "craft" or key == "fishing") and NW.ProfSkill(key)) then return false end
+  -- (a link to the fishing journal or plan opens that tab)
+  if key == "fishing" and not v and NW.db then
+    local t = st().fishTab
+    v = (t == "journal" or t == "combined") and t or "leveling"
+  end
+  wantView = ((v == "recipes" or LABELS[v]) and viewOK(key, v)) and v or "leveling"
   local f = _G.ProfessionsFrame
   if f and f:IsShown() and tradeKey() == key and not (f.BookPage and f.BookPage:IsShown()) then
     if buildAll() then local w = wantView; wantView = nil; N.SetView(w) end
