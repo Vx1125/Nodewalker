@@ -60,7 +60,7 @@ def cases(prop, quick):
                         for rep in (None, "all"):
                             for r, l in (((1, 300), False), ((1, 300), True), ((200, 300), True)):
                                 add(key, r, l, dict(seed=s), faction=fac, altVendors=alt, repAll=rep == "all")
-        elif prop == "totals":
+        elif prop in ("totals", "fees", "tools"):
             for p in ps4:
                 for r, l in (((1, 300), True), ((130, 300), True), ((160, 225), True), ((1, 300), False)): add(key, r, l, p)
         elif prop in ("options", "lock", "migrate", "blocked"):
@@ -93,7 +93,7 @@ def main():
       local ok, err = xpcall(function() P[name](c, function(sub, pass, detail, metric) sink(sub, pass and true or false, detail and tostring(detail) or "", metric) end) end, debug.traceback)
       if not ok then sink("runs without a Lua error", false, tostring(err):sub(1, 600)) end
     end""")
-    props = [p for p in ("buy", "stable", "walk", "sim", "gate", "aba", "parts", "totals", "options", "idem", "lock", "blocked", "migrate", "perf") if g.P[p]]
+    props = [p for p in ("buy", "stable", "walk", "sim", "gate", "aba", "parts", "totals", "fees", "tools", "options", "idem", "lock", "blocked", "migrate", "perf") if g.P[p]]
     if a.only:
         props = [p for p in props if p in a.only.split(",")]
     allres, failed = {}, 0

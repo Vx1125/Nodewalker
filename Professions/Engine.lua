@@ -2594,8 +2594,42 @@ function NW.ShoppingList(key, plan)
   -- the costs: each step pays for what is bought for it, its recipe and its training, once
   local c = { materials = 0, tools = 0, questItems = 0, recipes = 0, trainerFees = 0, rankFees = 0, unpricedRecipes = 0, recipeList = {} }
   local function sum(t) local v = 0 for id, n in pairs(t) do v = v + n * (unit[id] or 0) end return v end
+  -- recipes of parts made first and of tools are learned or bought once too: on the list with the
+  -- step they're first made for (a recipe a step itself uses is counted on that step instead)
+  local named, toolsAt = {}, {}
+  for _, st in ipairs(plan.steps) do
+    local r = st.recipe
+    if r and ((st.needsRecipe and st.recipeFirst) or st.fee) then named[r.name] = true end
+  end
+  for _, t in ipairs(NW.PlanTools(key, plan)) do
+    if t.recipe and not t.have then toolsAt[t.step] = toolsAt[t.step] or {}; table.insert(toolsAt[t.step], t.recipe) end
+  end
+  local function partRecipe(r, st)
+    if not r or named[r.name] then return end
+    local ok, why, cost, how = NW.Obtainable(key, r)
+    if ok and (how == "known" or how == "rank") then return end
+    named[r.name] = true
+    local e = { recipe = r, step = st, item = r.recipeItem, how = how, owned = how == "owned", part = true, blocked = not ok and why or nil }
+    if ok and how == "trainer" then
+      e.item, e.fee = nil, cost or r.fee or 0
+      st.partFee = (st.partFee or 0) + e.fee
+      c.trainerFees = c.trainerFees + e.fee
+    elseif ok and how ~= "owned" then
+      if cost then
+        e.cost = cost
+        st.partRecipeCost = (st.partRecipeCost or 0) + cost
+        c.recipes = c.recipes + cost
+      else
+        c.unpricedRecipes = c.unpricedRecipes + 1
+      end
+    end
+    c.recipeList[#c.recipeList + 1] = e
+  end
   for n, st in ipairs(plan.steps) do
     local a = W.steps[n]
+    st.partFee, st.partRecipeCost = nil, nil
+    for _, r in ipairs(toolsAt[st] or {}) do partRecipe(r, st) end
+    for _, e in ipairs(W.prep[st] or {}) do partRecipe(e.recipe, st) end
     st.matSpend, st.toolSpend, st.questSpend = sum(a.mats), sum(a.tools), sum(a.quest)
     st.recipeCost, st.recipeHow, st.recipeOwned = nil, nil, nil
     local r = st.recipe
@@ -2613,6 +2647,7 @@ function NW.ShoppingList(key, plan)
     c.materials, c.tools, c.questItems = c.materials + st.matSpend, c.tools + st.toolSpend, c.questItems + st.questSpend
     c.recipes, c.trainerFees, c.rankFees = c.recipes + (st.recipeCost or 0), c.trainerFees + (st.fee or 0), c.rankFees + (st.rankFee or 0)
     st.spend = st.matSpend + st.toolSpend + st.questSpend + (st.recipeCost or 0) + (st.fee or 0) + (st.rankFee or 0)
+      + (st.partFee or 0) + (st.partRecipeCost or 0)
   end
   c.total = c.materials + c.tools + c.questItems + c.recipes + c.trainerFees + c.rankFees
   c.list, c.listTotal = list, total
@@ -2621,10 +2656,12 @@ function NW.ShoppingList(key, plan)
 end
 
 -- What the plan still costs you, every part of it once: { materials, tools, questItems, recipes,
--- trainerFees, rankFees, total, recipeList = { { recipe, step, item, cost, how, owned, fee, blocked } },
+-- trainerFees, rankFees, total, recipeList = { { recipe, step, item, cost, how, owned, fee, blocked, part } },
+-- (part: the recipe of a part made first or a tool, paid on the step it's first made for)
 -- list, listTotal (the shopping list and its own total: materials + tools + questItems) }.
 -- Bags count when "Use what's in my bags" is on. The same numbers are on the plan (plan.costs,
--- plan.spend) and on its steps (step.spend = matSpend + toolSpend + questSpend + recipeCost + fee + rankFee).
+-- plan.spend) and on its steps (step.spend = matSpend + toolSpend + questSpend + recipeCost + fee + rankFee
+-- + partFee + partRecipeCost).
 function NW.PlanCosts(key, plan)
   NW.ShoppingList(key, plan)
   return plan.costs

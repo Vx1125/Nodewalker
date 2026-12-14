@@ -309,15 +309,8 @@ function build.leveling(key, rank)
         out[#out + 1] = { id = "t:" .. stp.rankUp.name, train = true, step = stp, range = tostring(stp.from),
           label = ("Train %s"):format(stp.rankUp.name), color = S.recipe }
       end
-      for _, t in ipairs(toolAt[stp] or {}) do
-        local tn = NW.ItemName(t.item) or (t.recipe and t.recipe.name) or "tool"
-        -- (marked by the tool's own icon, not a colour)
-        local ti = NW.ItemIcon(t.item)
-        out[#out + 1] = { id = "tool:" .. t.item, tool = t, toolName = tn,
-          range = ti and ("|T%s:16:16:0:0:64:64:5:59:5:59|t"):format(tostring(ti)) or tostring(stp.from),
-          label = (t.recipe and "Make " or "Get ") .. tn, color = S.recipe }
-      end
-      -- parts of your own profession the step uses and the plan makes rather than buys
+      -- parts of your own profession the step uses and the plan makes rather than buys (first: a
+      -- tool may be made from them, as the planner counts it: Runed Copper Rod from Mote of Magic)
       for pn, e in ipairs(prep[stp] or {}) do
        local pid = (stp.recipe and stp.recipe.name or "") .. ">" .. e.recipe.name
        if not (hidden[key] and hidden[key][pid]) then
@@ -327,6 +320,14 @@ function build.leveling(key, rank)
           color = NW.CanCraft(key, e.recipe) and S.recipe or S.disabled,
           right = ("x%d"):format(e.crafts) }
        end
+      end
+      for _, t in ipairs(toolAt[stp] or {}) do
+        local tn = NW.ItemName(t.item) or (t.recipe and t.recipe.name) or "tool"
+        -- (marked by the tool's own icon, not a colour)
+        local ti = NW.ItemIcon(t.item)
+        out[#out + 1] = { id = "tool:" .. t.item, tool = t, toolName = tn,
+          range = ti and ("|T%s:16:16:0:0:64:64:5:59:5:59|t"):format(tostring(ti)) or tostring(stp.from),
+          label = (t.recipe and "Make " or "Get ") .. tn, color = S.recipe }
       end
       local r = stp.recipe
       -- as the game's recipe list: [how many your bags can make] after the name;

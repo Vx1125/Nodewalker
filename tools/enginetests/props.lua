@@ -271,6 +271,90 @@ function P.totals(c, check)
   three("part of the list owned", plan(c))
 end
 
+-- P-fees: every recipe the plan has you learn or buy, for a step, a part made first or a tool, is
+-- on the Shopping list's recipes once and in its totals (a trainer's fee in Training, a bought one in
+-- Recipes): buying the list and paying what it says covers the whole plan
+function P.fees(c, check)
+  if not NW.PlanCosts then check("the engine has NW.PlanCosts", false, "not in this engine") return end
+  H.setup(c)
+  local key = c.key
+  local p = plan(c)
+  local cs = NW.PlanCosts(key, p)
+  local want, fees = {}, 0
+  local function need(r)
+    if not r or want[r.name] then return end
+    local ok, _, cost, how = NW.Obtainable(key, r)
+    if not ok or how == "known" or how == "owned" or how == "rank" then return end
+    want[r.name] = how
+    if how == "trainer" then fees = fees + (cost or 0) end
+  end
+  for _, st in ipairs(p.steps) do need(st.recipe) end
+  for _, l in pairs(NW.PlanPrep(key, p)) do for _, e in ipairs(l) do need(e.recipe) end end
+  for _, t in ipairs(NW.PlanTools(key, p)) do if not t.have and t.recipe then need(t.recipe) end end
+  local listed, dup = {}, nil
+  for _, e in ipairs(cs.recipeList or {}) do
+    if listed[e.recipe.name] then dup = e.recipe.name end
+    listed[e.recipe.name] = true
+  end
+  local missing = {}
+  for name, how in pairs(want) do if not listed[name] then missing[#missing + 1] = name .. " (" .. how .. ")" end end
+  table.sort(missing)
+  check("every recipe to learn or buy is on the list", #missing == 0, table.concat(missing, ", "))
+  check("each once", dup == nil, tostring(dup))
+  check("Training holds every trainer fee", math.abs((cs.trainerFees or 0) - fees) < 1, ("trainerFees %d, fees to pay %d"):format(cs.trainerFees or 0, fees))
+end
+
+-- P-tools: a tool is made when its row comes, before the step that first needs it: with exactly
+-- the bought list, its materials are there then (not only after that step has made them)
+function P.tools(c, check)
+  H.setup(c)
+  local key = c.key
+  local p = plan(c)
+  local any = false
+  for _, t in ipairs(NW.PlanTools(key, p)) do if t.recipe and not t.have then any = true end end
+  if not any then return end
+  H.buyAll(key, p)
+  p = plan(c)
+  local toolsAt = {}
+  for _, t in ipairs(NW.PlanTools(key, p)) do
+    if t.recipe and not t.have then toolsAt[t.step] = toolsAt[t.step] or {}; table.insert(toolsAt[t.step], t.recipe) end
+  end
+  local pool = {}
+  for id, n in pairs(M.bags) do pool[id] = n end
+  for id, n in pairs(M.bank) do pool[id] = (pool[id] or 0) + n end
+  local function take(id, n, st, depth)
+    local have = pool[id] or 0
+    if have >= n then pool[id] = have - n return true end
+    local r = depth < 5 and H.partRecipe(key, st, id)
+    if r then
+      local crafts = math.ceil((n - have) / (r.yield or 1))
+      for _, re in ipairs(r.reagents) do local ok, short = take(re[1], re[2] * crafts, st, depth + 1); if not ok then return false, short end end
+      pool[id] = (pool[id] or 0) + crafts * (r.yield or 1) - n
+      return true
+    end
+    return false, id
+  end
+  local bad
+  for _, st in ipairs(p.steps) do
+    for _, r in ipairs(toolsAt[st] or {}) do
+      for _, re in ipairs(r.reagents) do
+        local ok, short = take(re[1], re[2], st, 0)
+        if not ok and not bad then bad = ("%s, before %s at %d: no item %d"):format(r.name, st.recipe and st.recipe.name or "-", st.from, short) end
+      end
+      if r.item then pool[r.item] = (pool[r.item] or 0) + 1 end
+    end
+    local r = st.recipe
+    if r then
+      -- the step, one craft per point (the fewest products it can leave for later)
+      for _ = st.from, st.to - 1 do
+        for _, re in ipairs(r.reagents) do take(re[1], re[2], st, 0) end
+        if r.item then pool[r.item] = (pool[r.item] or 0) + (r.yield or 1) end
+      end
+    end
+  end
+  check("each tool can be made when its row comes", bad == nil, bad)
+end
+
 -- P-options: each option does what its label says
 function P.options(c, check)
   local key = c.key
