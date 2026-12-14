@@ -1148,6 +1148,8 @@ function detail.missing(key, rank, row)
   W.reagentsLabel:SetText(REAGENTS)
   fillItems(reagentItems(r, 1))
   local l = { ("|cffffd100Source:|r  %s"):format(row.source or "Unknown") }
+  local _, rep = NW.CentaurRecipe and NW.CentaurRecipe(r)
+  if rep then l[#l + 1] = ("|cffffd100Requires:|r  %s"):format(rep) end
   if r.recipeItem then
     local p = NW.Price(r.recipeItem)
     if p then l[#l + 1] = ("|cffffd100Recipe:|r  %s"):format(NW.Money(p)) end

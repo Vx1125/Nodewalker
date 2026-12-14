@@ -1229,7 +1229,38 @@ end
 -- Recipes too slow to get for a leveling plan (unless you know them): Merchant's Favor ones
 -- (the Favor comes from Waylaid Crates), unless Options says otherwise, and ones whose recipe
 -- needs Friendly or better with a faction you aren't at yet (or the game can't say)
+-- The centaur quartermasters in Desolace (Molkar: Gelkis, Gorhak: Magram) sell their recipes for
+-- Carved Centaur Totems at a standing, not for gold: Honored with the clan that favours the
+-- profession, Exalted with the other (Icy Veins, wow-professions.com and ConquestCapped's
+-- WoW Forever centaur guides, 2026-12-13). Faction ids as in the original game.
+local CENTAUR = { Molkar = { 92, "Gelkis", enchanting = true, leatherworking = true, tailoring = true },
+  Gorhak = { 93, "Magram", alchemy = true, blacksmithing = true, engineering = true } }
+local centaurKey
+-- nil: not a centaur recipe. Else: whether your standing buys it, and what it asks.
+function NW.CentaurRecipe(r)
+  local w = r and r.where
+  if not w or not (w:find("Molkar, Desolace", 1, true) or w:find("Gorhak, Desolace", 1, true)) then return nil end
+  for tok in w:gmatch("[^;]+") do
+    if not (tok:find("Molkar, Desolace", 1, true) or tok:find("Gorhak, Desolace", 1, true)) then return nil end -- (sold elsewhere too)
+  end
+  if not centaurKey then
+    centaurKey = {}
+    for key, list in pairs(NW.RECIPES) do for _, x in ipairs(list) do centaurKey[x.name] = key end end
+    for key, list in pairs(NW.CATALOG or {}) do for _, x in ipairs(list) do centaurKey[x.name] = centaurKey[x.name] or key end end
+  end
+  local key = centaurKey[r.name]
+  local ok, parts = false, {}
+  for _, who in ipairs({ "Molkar", "Gorhak" }) do
+    local c = CENTAUR[who]
+    local need = (key and c[key]) and 6 or 8
+    local have = NW.FactionStanding and select(2, NW.FactionStanding(c[1]))
+    if have and have >= need then ok = true end
+    table.insert(parts, need == 6 and 1 or #parts + 1, ("%s %s"):format(need == 6 and "Honored," or "Exalted,", c[2]))
+  end
+  return ok, table.concat(parts, " or ") .. "  ·  Carved Centaur Totems"
+end
 function NW.SlowRecipe(r)
+  if NW.CentaurRecipe(r) == false then return true end
   if not NW.db.settings.planFavor and r.where then
     for tok in r.where:gmatch("[^;]+") do if tok == "F" then return true end end
   end
@@ -1688,7 +1719,7 @@ function NW.BuildPlan(key, from, to)
       local r = i and recipes[i]
       -- the same gates as above: can't be learned yet, no skill-ups, reputation or Favor too low
       if r and (onceOf[i] >= 1e9 or NW.NO_LEVEL[r.name]
-        or (NW.FavorBlocked and NW.FavorBlocked(r) and not isKnown(key, r))) then r = nil end
+        or (not isKnown(key, r) and ((NW.FavorBlocked and NW.FavorBlocked(r)) or NW.CentaurRecipe(r) == false))) then r = nil end
       if r then
         for sk = math.max(from, ks[1]), math.min(to, ks[2]) - 1 do
           -- (a trainer trip included: the locked plan already weighed it. The fresh pick bends
