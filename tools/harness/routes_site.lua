@@ -10,7 +10,7 @@ return {
   blacksmithing = {
     { 1, 150, { [2605] = 10, [2835] = 198, [2836] = 120, [2838] = 90, [2841] = 238, [2842] = 14, [3575] = 60 } }, -- 10 Green Dye, 198 Rough Stone, 120 Coarse Stone, 90 Heavy Stone, 238 Bronze Bar, 14 Silver Bar, 60 Iron Bar
     { 150, 210, { [2605] = 30, [3575] = 180, [3859] = 75, [3860] = 204, [7912] = 60 } }, -- 30 Green Dye, 180 Iron Bar, 75 Steel Bar, 204 Mithril Bar, 60 Solid Stone
-    { 210, 240, { [1210] = 36, [3860] = 316, [3864] = 12, [4234] = 24, [4304] = 18, [4338] = 60, [7912] = 28, [7971] = 9, [12365] = 16 } }, -- 36 Shadowgem, 316 Mithril Bar, 12 Citrine, 24 Heavy Leather, 18 Thick Leather, 60 Mageweave Cloth, 28 Solid Stone, 9 Black Pearl, 16 Dense Stone
+    { 210, 245, { [3860] = 172, [7912] = 484, [12365] = 16 } }, -- 172 Mithril Bar, 484 Solid Stone, 16 Dense Stone
     { 240, 300, { [7910] = 17, [12359] = 870 } }, -- 17 Star Ruby, 870 Thorium Bar
   },
   enchanting = {

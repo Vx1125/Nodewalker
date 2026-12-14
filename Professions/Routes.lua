@@ -48,11 +48,10 @@ NW.ROUTES = {
     { 180, 185, 7964, 28 }, -- Solid Sharpening Stone
     { 185, 195, 6040, 15 }, -- Golden Scale Bracers
     { 195, 210, 7920, 17 }, -- Mithril Plate Pants
-    { 210, 215, 7941, 6, with = 1, alt = { { { 210, 225, 7969, 15 } } } }, -- Heavy Mithril Axe  |  Mithril Spurs
-    { 215, 225, 7931, 10 }, -- Mithril Coif
+    { 210, 225, 7969, 15, alt = { { { 210, 215, 7941, 6 }, { 215, 225, 7931, 10 } } } }, -- Mithril Spurs  |  Heavy Mithril Axe, Mithril Coif
     { 225, 235, 12404, 16 }, -- Dense Sharpening Stone
-    { 235, 240, 7945, 9, alt = { { { 235, 240, 7933, 11 } }, { { 235, 240, 7969 } } } }, -- Big Black Mace  |  Heavy Mithril Boots  |  Mithril Spurs
-    { 240, 245, 7944, alt = { { { 240, 245, 7946 } }, { { 240, 245, 12408 } }, { { 240, 245, 12406 } }, { { 240, 245, 12424, 5 } }, { { 240, 245, 7969 } } } }, -- Dazzling Mithril Rapier  |  Runed Mithril Hammer  |  Thorium Bracers  |  Thorium Belt  |  Imperial Plate Belt  |  Mithril Spurs
+    { 235, 240, 7969, 14, alt = { { { 235, 240, 7945, 9 } }, { { 235, 240, 7933, 11 } } } }, -- Mithril Spurs  |  Big Black Mace  |  Heavy Mithril Boots
+    { 240, 245, 7969, 14, alt = { { { 240, 245, 7944 } }, { { 240, 245, 7946 } }, { { 240, 245, 12408 } }, { { 240, 245, 12406 } }, { { 240, 245, 12424, 5 } } } }, -- Mithril Spurs  |  Dazzling Mithril Rapier  |  Runed Mithril Hammer  |  Thorium Bracers  |  Thorium Belt  |  Imperial Plate Belt
     { 245, 255, 7944, 21, alt = { { { 245, 255, 7946, 15 } }, { { 245, 255, 12408, 12 } }, { { 245, 255, 12406, 16 } }, { { 245, 255, 12425, 10 } } } }, -- Dazzling Mithril Rapier  |  Runed Mithril Hammer  |  Thorium Bracers  |  Thorium Belt  |  Imperial Plate Bracers
     { 255, 270, 12425, 17, alt = { { { 255, 270, 12409, 15 } }, { { 255, 270, 12410, 15 } } } }, -- Imperial Plate Bracers  |  Thorium Boots  |  Thorium Helm
     { 270, 290, 12419, 22, with = 1, alt = { { { 270, 275, 12425, 11 }, { 275, 300, 12414, 27 } }, { { 270, 290, 12426, 20 }, { 290, 300, 12429, 10 } } } }, -- Radiant Boots  |  Imperial Plate Bracers, Thorium Leggings  |  Imperial Plate Boots, Imperial Plate Leggings

@@ -74,14 +74,15 @@ ROUTES = {
         seg(S(180, 185, "Solid Sharpening Stone")),
         seg(S(185, 195, "Golden Scale Bracers")),
         seg(S(195, 210, "Mithril Plate Pants")),
-        # 210-240: the trainer's path is the default (the Spurs path needs dropped plans)
-        seg(S(210, 215, "Heavy Mithril Axe"), S(215, 225, "Mithril Coif"), alt=[S(210, 225, "Mithril Spurs")]),
+        # 210-245: the Spurs path is the default (the owner's choice, and the guide's own when the
+        # plans can be had); without the plans the trainer's Heavy Mithril path takes over
+        seg(S(210, 225, "Mithril Spurs"), alt=[[S(210, 215, "Heavy Mithril Axe"), S(215, 225, "Mithril Coif")]]),
         seg(S(225, 235, "Dense Sharpening Stone")),
-        seg(S(235, 240, "Big Black Mace"), alt=[S(235, 240, "Heavy Mithril Boots"), S(235, 240, "Mithril Spurs", None)]),
-        # 240-245: the guide names no count on this path ("a few more of the 245-255 item")
-        seg(S(240, 245, "Dazzling Mithril Rapier", None),
-            alt=[S(240, 245, "Runed Mithril Hammer", None), S(240, 245, "Thorium Bracers", None), S(240, 245, "Thorium Belt", None),
-                 S(240, 245, "Imperial Plate Belt"), S(240, 245, "Mithril Spurs", None)]),
+        # 235-245 x28, in two halves so each has its own alternatives
+        seg(S(235, 240, "Mithril Spurs", 14, of=(235, 245)), alt=[S(235, 240, "Big Black Mace"), S(235, 240, "Heavy Mithril Boots")]),
+        seg(S(240, 245, "Mithril Spurs", 14, of=(235, 245)),
+            alt=[S(240, 245, "Dazzling Mithril Rapier", None), S(240, 245, "Runed Mithril Hammer", None),
+                 S(240, 245, "Thorium Bracers", None), S(240, 245, "Thorium Belt", None), S(240, 245, "Imperial Plate Belt")]),
         seg(S(245, 255, "Dazzling Mithril Rapier"),
             alt=[S(245, 255, "Runed Mithril Hammer"), S(245, 255, "Thorium Bracers"), S(245, 255, "Thorium Belt"),
                  S(245, 255, "Imperial Plate Bracers", 10, of=(245, 270))]),
@@ -223,7 +224,7 @@ ROUTES = {
 # the skill range it covers. Lists for paths that are not the default route are left out.
 BRACKETS = {
     "alchemy": {"1-150": (1, 150), "150-225": (150, 225), "225-300": (225, 300)},
-    "blacksmithing": {"1-150": (1, 150), "150-210": (150, 210), "210-240 Heavy Mithril path": (210, 240), "240-300 minimum": (240, 300)},
+    "blacksmithing": {"1-150": (1, 150), "150-210": (150, 210), "210-245 Mithril Spurs path": (210, 245), "240-300 minimum": (240, 300)},
     "enchanting": {"1-150": (1, 150), "150-225": (150, 225), "225-300": (225, 300)},
     "engineering": {"1-150": (1, 150), "150-225": (150, 225), "225-300": (225, 300)},
     "leatherworking": {"1-150": (1, 150), "150-225": (150, 225), "225-265": (225, 265)},
@@ -392,6 +393,7 @@ def build():
         for label, (a, b) in BRACKETS[key].items():
             tot = {}
             for m in data[key]["materials"][label]:
+                if m["item"].startswith("Plans:"): continue  # (a recipe, not a material: the Recipes line has it)
                 if m["item"] not in ids:
                     problems.append("%s %s: no id for %s" % (key, label, m["item"])); continue
                 tot[ids[m["item"]]] = tot.get(ids[m["item"]], 0) + m["n"]
