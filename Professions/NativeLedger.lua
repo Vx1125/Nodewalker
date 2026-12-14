@@ -61,7 +61,11 @@ end
 -- The list's rows
 ------------------------------------------------------------------------
 local function rows(key, rank, ctx)
-  if key ~= "enchanting" or ctx.browsing or (ctx.search or "") ~= "" or not NW.ProfSkill("enchanting") then return nil end
+  if key ~= "enchanting" or (ctx.search or "") ~= "" then return nil end
+  -- a character without Enchanting can't disenchant: the entry stays, and says so
+  if not NW.ProfSkill("enchanting") then
+    return { { id = "led:all", range = icon(ICON), narrow = true, label = "Disenchanting", color = S.recipe, right = "" } }
+  end
   LG.Reconcile()
   local out = {}
   local lots = LG.Lots()
@@ -228,7 +232,12 @@ local function allDetail()
   local d = { icon = ICON, title = "Disenchanting", head = "", rows = {}, sum = #lots > 0 and totals(s) or "",
     sub = #lots == 0 and "No lots yet" or (("%d lot%s  ·  %d open"):format(#lots, #lots == 1 and "" or "s", s.open)) }
   local R = d.rows
-  if #lots == 0 then
+  if not NW.ProfSkill("enchanting") then
+    d.sub = "Needs Enchanting"
+    d.sum = ""
+    R[#R + 1] = { "Tracked on the character that disenchants." }
+    R[#R + 1] = { "Open this tab on your enchanter." }
+  elseif #lots == 0 then
     R[#R + 1] = { "Gear you buy on the auction house starts a lot." }
   else
     R[#R + 1] = { head = "All lots" }
@@ -277,7 +286,7 @@ local function allDetail()
     R[#R + 1] = "gap"
     R[#R + 1] = { HEX.dim .. "Not tracked here: " .. table.concat(miss, ", ") .. "|r" }
   end
-  d.b1 = { "New lot", NV.NewLot }
+  if NW.ProfSkill("enchanting") then d.b1 = { "New lot", NV.NewLot } end
   return d
 end
 

@@ -394,7 +394,7 @@ T.case("ledger: secret chat text, an interrupted cast, a post that fails, a post
   T.eq(#T.errorsSince(), 0, "no Lua errors")
 end)
 
-T.case("ledger: a character without Enchanting has no ledger", function()
+T.case("ledger: a character without Enchanting sees the entry, tracks nothing", function()
   local NW, LG = setup{ profs = { tailoring = 150 } }
   LM.buy(A, 20000)
   T.eq(#LG.Lots(), 0, "no lot")
@@ -404,7 +404,10 @@ T.case("ledger: a character without Enchanting has no ledger", function()
   NW.Native.Browse("enchanting", "profit")
   SC.settle(1)
   T.eq(SC.shown(), "enchanting", "browsing Enchanting")
-  T.ok(not has(rowTexts(), "Disenchanting"), "no entry on a browsed Enchanting")
+  -- (the owner looked for the ledger on a character without Enchanting and found nothing:
+  -- the entry stays and says where it lives; it tracks nothing and offers no lot)
+  T.ok(has(rowTexts(), "Disenchanting"), "the entry is there on a browsed Enchanting")
+  T.eq(#LG.Lots(), 0, "still no lot")
   T.eq(#T.errorsSince(), 0, "no Lua errors")
 end)
 

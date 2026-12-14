@@ -19,7 +19,7 @@ local TEMPLATES = {
   { "DropdownButton", "WowStyle2DropdownTemplate" },
   { "CheckButton", "UICheckButtonTemplate" }, { "CheckButton", "UIRadioButtonTemplate" },
   { "EditBox", "SearchBoxTemplate" }, { "EditBox", "InputBoxTemplate" }, { "EditBox", "InputBoxInstructionsTemplate" },
-  { "Frame", "NumericInputSpinnerTemplate" },
+  { "EditBox", "NumericInputSpinnerTemplate" },
   { "Slider", "MinimalSliderTemplate" }, { "Slider", "UISliderTemplate" }, { "Slider", "OptionsSliderTemplate" },
   { "Frame", "MinimalSliderWithSteppersTemplate" },
   { "EventFrame", "MinimalScrollBar" }, { "EventFrame", "WowTrimScrollBar" },
