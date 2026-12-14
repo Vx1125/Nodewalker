@@ -670,44 +670,85 @@ end)
 ------------------------------------------------------------------------
 -- Sales, expiries and won auctions: the mailbox
 ------------------------------------------------------------------------
-local inbox = {} -- the open mailbox as it was last read: [index] = { money, invoice, kind, items }
+-- What was taken is what's gone between two reads of the open mailbox: a sale's money, an
+-- expired auction's units, a won item. Reading the whole inbox each time (not trusting the
+-- index a click used) keeps a double click, an "Open All" or mail shifting up counted once.
+local inbox -- the last read while the mailbox is open: { money = { [sig] = { n, inv } }, items = { [key] = { n, kind, inv, link } } }
 
 local function subjectPattern(fmt, fallback)
   fmt = type(fmt) == "string" and fmt or fallback
   return "^" .. fmt:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)") .. "$"
 end
 
-local function readInbox()
-  inbox = {}
-  if not (GetInboxNumItems and GetInboxHeaderInfo) then return end
+local function readMail()
+  local new = { money = {}, items = {} }
+  if not (GetInboxNumItems and GetInboxHeaderInfo) then return new end
   local expired = subjectPattern(AUCTION_EXPIRED_MAIL_SUBJECT, "Auction expired: %s")
   local removed = subjectPattern(AUCTION_REMOVED_MAIL_SUBJECT, "Auction cancelled: %s")
   for i = 1, GetInboxNumItems() or 0 do
-    local _, _, sender, subject, money, _, _, hasItem = GetInboxHeaderInfo(i)
-    local e = { money = money or 0, subject = subject }
+    local _, _, _, subject, money, _, _, hasItem = GetInboxHeaderInfo(i)
+    local inv, kind
     if GetInboxInvoiceInfo then
-      local kind, itemName, _, bid, buyout, dep, cut, _, _, _, count = GetInboxInvoiceInfo(i)
-      if kind then e.invoice = { kind = kind, name = itemName, bid = bid or 0, buyout = buyout or 0, dep = dep or 0, cut = cut or 0, count = tonumber(count) } end
+      local k, itemName, _, bid, buyout, dep, cut, _, _, _, count = GetInboxInvoiceInfo(i)
+      if k then inv = { kind = k, name = itemName, bid = bid or 0, buyout = buyout or 0, dep = dep or 0, cut = cut or 0, count = tonumber(count) } end
     end
-    if type(subject) == "string" and not e.invoice then
-      local n = subject:match(expired) or subject:match(removed)
-      if n then e.kind, e.name = "back", n end
+    if inv then kind = inv.kind
+    elseif type(subject) == "string" and (subject:match(expired) or subject:match(removed)) then kind = "back" end
+    local sig = tostring(subject) .. (inv and ("|%s|%s|%d|%d|%d|%s"):format(inv.kind, tostring(inv.name), inv.bid, inv.cut, inv.dep, tostring(inv.count)) or "")
+    if kind == "seller" and (money or 0) > 0 then
+      local e = new.money[sig] or { n = 0, inv = inv }
+      e.n = e.n + 1
+      new.money[sig] = e
     end
-    if hasItem and (e.kind == "back" or (e.invoice and e.invoice.kind == "buyer")) then
-      e.items = {}
+    if hasItem and (kind == "back" or kind == "buyer") and GetInboxItemLink then
       for a = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
-        local link = GetInboxItemLink and GetInboxItemLink(i, a)
-        -- (name, itemID, texture, count, quality, canUse)
-        local count = GetInboxItem and select(4, GetInboxItem(i, a))
-        if link then e.items[a] = { link = link, n = tonumber(count) or 1 } end
+        local link = GetInboxItemLink(i, a)
+        if link then
+          -- (name, itemID, texture, count, quality, canUse)
+          local n = GetInboxItem and tonumber((select(4, GetInboxItem(i, a)))) or 1
+          local key = sig .. "|" .. link
+          local e = new.items[key] or { n = 0, kind = kind, inv = inv, link = link }
+          e.n = e.n + n
+          new.items[key] = e
+        end
       end
     end
-    inbox[i] = e
+  end
+  return new
+end
+
+local function readInbox()
+  if LG.off then return end
+  local new = readMail()
+  local old = inbox
+  inbox = new
+  if not (old and active() and db()) then return end
+  for sig, e in pairs(old.money) do
+    local gone = e.n - (new.money[sig] and new.money[sig].n or 0)
+    for _ = 1, gone do
+      L.soldMsg = math.max(0, L.soldMsg - 1)
+      LG.Sold(e.inv.name, e.inv.count, e.inv.bid, e.inv.cut, e.inv.dep)
+    end
+  end
+  for key, e in pairs(old.items) do
+    local gone = e.n - (new.items[key] and new.items[key].n or 0)
+    if gone > 0 then
+      if e.kind == "back" then
+        local id = LG.ParseLink(e.link)
+        if isMat(id) then LG.Returned(id, gone) end
+      elseif e.kind == "buyer" then
+        for _ = 1, gone do
+          local w = L.waitMail[e.inv.name]
+          if w and w > 0 then L.waitMail[e.inv.name] = w > 1 and w - 1 or nil -- (a buyout already counted)
+          else LG.Bought(e.link, e.inv.bid, "won") end
+        end
+      end
+    end
   end
 end
 LG.can.mail = NW.On("MAIL_INBOX_UPDATE", readInbox)
-NW.On("MAIL_SHOW", function() LG.mailOpen = true; readInbox() end)
-NW.On("MAIL_CLOSED", function() LG.mailOpen = false; inbox = {} end)
+NW.On("MAIL_SHOW", function() LG.mailOpen = true; inbox = nil; readInbox() end)
+NW.On("MAIL_CLOSED", function() readInbox(); LG.mailOpen = false; inbox = nil end)
 
 local function matByName(name)
   if not name then return nil end
@@ -726,6 +767,9 @@ function LG.Sold(name, count, gross, cut, depBack, estimated)
     if p.m == m and p.left > 0 and count and p.u * count == gross then post = p break end
   end
   if not post then for _, p in ipairs(d.posts) do if p.m == m and p.left > 0 then post = p break end end end
+  -- (its invoice taken after the auction ended: the units it ended with included the sold ones)
+  local ended = false
+  if not post then for _, p in ipairs(d.posts) do if p.m == m and p.out > 0 then post, ended = p, true break end end end
   if not post then
     -- posted while Nodewalker didn't see it
     local un = d.un
@@ -737,11 +781,11 @@ function LG.Sold(name, count, gross, cut, depBack, estimated)
     return
   end
   if not count or count <= 0 then count = math.max(1, floor(gross / math.max(1, post.u) + 0.5)) end
-  local c = math.min(count, post.left)
+  local c = math.min(count, ended and post.out or post.left)
   local s, short = qTake(post.s, c)
   if short > 0 then qPush(s, 0, short) end
   if count > c then qPush(s, 0, count - c) end -- (more than we saw posted: untracked)
-  post.left = post.left - c
+  if ended then post.out = post.out - c else post.left = post.left - c end
   post.sold = post.sold + c
   local g0, c0, d0 = gross, cut, depBack
   for i = 1, #s, 2 do
@@ -797,49 +841,8 @@ function LG.Returned(m, n)
   changed()
 end
 
--- a mail's money or items taken: count what it was, once
-local function taken(index, what)
-  local e = inbox[index]
-  if not e or not active() or not db() then return end
-  local inv = e.invoice
-  if inv and inv.kind == "seller" and (what == "money" or what == "all") and not e.moneyDone and (e.money or 0) > 0 then
-    e.moneyDone = true
-    L.soldMsg = math.max(0, L.soldMsg - 1)
-    LG.Sold(inv.name, inv.count, inv.bid, inv.cut, inv.dep)
-  end
-  if inv and inv.kind == "buyer" and (what == "item" or what == "all") and e.items and not e.itemsDone then
-    e.itemsDone = true
-    local w = L.waitMail[inv.name]
-    if w and w > 0 then
-      L.waitMail[inv.name] = w > 1 and w - 1 or nil -- (a buyout already counted)
-    else
-      for _, it in pairs(e.items) do LG.Bought(it.link, inv.bid, "won") end
-    end
-  end
-  if e.kind == "back" and e.items and (what == "item" or what == "all") then
-    for a, it in pairs(e.items) do
-      if not it.done and (what == "all" or e.attach == nil or e.attach == a) then
-        it.done = true
-        local id = LG.ParseLink(it.link)
-        if isMat(id) then LG.Returned(id, it.n) end
-      end
-    end
-  end
-end
 local function hookMail()
-  if LG.mailHooked then return end
-  LG.mailHooked = true
-  if TakeInboxMoney then hooksecurefunc("TakeInboxMoney", function(i) taken(i, "money") end) end
-  if AutoLootMailItem then hooksecurefunc("AutoLootMailItem", function(i) taken(i, "all") end) end
-  if TakeInboxItem then
-    hooksecurefunc("TakeInboxItem", function(i, a)
-      local e = inbox[i]
-      if e then e.attach = a end
-      taken(i, "item")
-      if e then e.attach = nil end
-    end)
-  end
-  LG.can.invoice = GetInboxInvoiceInfo ~= nil and TakeInboxMoney ~= nil
+  LG.can.invoice = GetInboxInvoiceInfo ~= nil and GetInboxNumItems ~= nil
 end
 
 -- the system messages: a sale as it happens (the invoice follows in the mail)

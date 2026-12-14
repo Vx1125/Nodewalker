@@ -37,7 +37,6 @@ local function st() return NW.db.settings end
 local function approx(c, unknown)
   return ("~%s%s"):format(money(c), unknown and ("  " .. HEX.red .. "+?|r") or "")
 end
-local function countMoney(n, c) return ("%d  ·  %s"):format(n, money(c)) end
 
 -- the bottom lines, as every Profit page has them (four at most)
 local function totals(s)
@@ -68,13 +67,13 @@ local function rows(key, rank, ctx)
   local lots = LG.Lots()
   local all = LG.Summary()
   out[1] = { id = "led:all", range = icon(ICON), narrow = true, label = "Disenchanting", color = S.recipe,
-    right = #lots > 0 and signed(all.profit) or "" }
+    right = #lots > 0 and N.ext.signed(all.profit) or "" }
   local open, closed = LG.OpenLot(), {}
   for i = #lots, 1, -1 do if lots[i].closed then closed[#closed + 1] = lots[i] end end
   local function lotRow(l, indent)
     local s = LG.Summary(l.id)
     return { id = "led:" .. l.id, lot = l.id, range = "", narrow = true, label = indent .. l.name, color = S.recipe,
-      right = signed(s.profit) }
+      right = N.ext.signed(s.profit) }
   end
   if open then out[#out + 1] = lotRow(open, "    ") end
   if #closed > 0 then
@@ -151,16 +150,24 @@ local function matRow(e)
     end }
 end
 
--- the pipeline, stage by stage
+-- "n  ·  money", or just n when there's no money in it
+local function countMoney(n, c, pre) return c ~= 0 and ("%s%d  ·  %s"):format(pre or "", n, money(c)) or ((pre or "") .. n) end
+
+-- the pipeline, stage by stage (rows that would only say 0 are left out)
 local function pipeline(R, s, what)
-  R[#R + 1] = { head = "Bought" }
-  R[#R + 1] = { "Items", tostring(s.bought) }
-  R[#R + 1] = { "Total", money(s.paid) }
-  R[#R + 1] = { "Average", money(s.avg) }
-  R[#R + 1] = "gap"
+  if what ~= "untracked" then
+    R[#R + 1] = { head = "Bought" }
+    R[#R + 1] = { "Items", countMoney(s.bought, s.paid) }
+    if s.bought > 1 then R[#R + 1] = { "Average", money(s.avg) } end
+    R[#R + 1] = "gap"
+  end
   R[#R + 1] = { head = "Disenchanted" }
-  R[#R + 1] = { "Done", what == "untracked" and tostring(s.de) or ("%d of %d"):format(s.de, s.de + s.gearLeft) }
-  if what ~= "untracked" then R[#R + 1] = { "Cost", money(s.deCost) } end
+  local done = ("%d of %d"):format(s.de, s.de + s.gearLeft)
+  if s.deCost > 0 then done = done .. "  ·  " .. money(s.deCost) end
+  R[#R + 1] = { "Done", what == "untracked" and tostring(s.de) or done,
+    tip = s.de > 0 and what ~= "untracked" and function(tt)
+      tipLines(tt, "Disenchanted", { { "Done", s.de }, { "Left", s.gearLeft }, { "Cost of the ones done", money(s.deCost) } })
+    end or nil }
   if s.miss > 0 then
     R[#R + 1] = { "Not seen", HEX.yellow .. s.miss .. "|r",
       tip = function(tt) tipLines(tt, "Not seen", { { "Disenchants whose loot Nodewalker didn't see." } }) end }
@@ -175,19 +182,25 @@ local function pipeline(R, s, what)
   R[#R + 1] = "gap"
   R[#R + 1] = { head = "Auctions" }
   R[#R + 1] = { "Posted", countMoney(s.posted, s.postVal) }
-  R[#R + 1] = { "Deposits", money(s.dep) }
-  R[#R + 1] = { "On auction", tostring(s.onAH) }
-  R[#R + 1] = { "Sold", (s.est > 0 and "~" or "") .. countMoney(s.soldN, s.gross),
-    tip = s.est > 0 and function(tt) tipLines(tt, "Sold", { { ("%d estimated from the sale message: no invoice on this client."):format(s.est) } }) end or nil }
-  R[#R + 1] = { "Auction cut", money(s.cut) }
-  if s.depBack > 0 then R[#R + 1] = { "Deposits back", money(s.depBack) } end
-  R[#R + 1] = { "Received", money(s.net) }
-  if s.ret > 0 then R[#R + 1] = { "Expired", tostring(s.ret) } end
-  if s.out > 0 then R[#R + 1] = { "In the mail", tostring(s.out) } end
+  if s.posted > 0 or s.soldN > 0 then
+    R[#R + 1] = { "Deposits", money(s.dep) }
+    if s.onAH > 0 then R[#R + 1] = { "On auction", tostring(s.onAH) } end
+    R[#R + 1] = { "Sold", countMoney(s.soldN, s.gross, s.est > 0 and "~" or nil),
+      tip = s.est > 0 and function(tt) tipLines(tt, "Sold", { { ("%d estimated from the sale message: no invoice on this client."):format(s.est) } }) end or nil }
+    if s.soldN > 0 then
+      R[#R + 1] = { "Auction cut", money(s.cut) }
+      if s.depBack > 0 then R[#R + 1] = { "Deposits back", money(s.depBack) } end
+      R[#R + 1] = { "Received", money(s.net) }
+    end
+    if s.ret > 0 then R[#R + 1] = { "Expired", tostring(s.ret) } end
+    if s.out > 0 then R[#R + 1] = { "In the mail", tostring(s.out) } end
+  end
   R[#R + 1] = "gap"
   R[#R + 1] = { head = "Left" }
-  R[#R + 1] = { "In bags", ("%d  ·  %s"):format(s.inBags, approx(s.inBagsVal, false)) }
-  if what ~= "untracked" then R[#R + 1] = { "Not disenchanted", ("%d  ·  %s"):format(s.gearLeft, approx(s.gearVal, false)) } end
+  R[#R + 1] = { "In bags", s.inBags > 0 and ("%d  ·  %s"):format(s.inBags, approx(s.inBagsVal, false)) or "0" }
+  if what ~= "untracked" then
+    R[#R + 1] = { "Not disenchanted", s.gearLeft > 0 and ("%d  ·  %s"):format(s.gearLeft, approx(s.gearVal, false)) or "0" }
+  end
   if s.used > 0 then
     R[#R + 1] = { "Used or moved", HEX.yellow .. s.used .. "|r",
       tip = function(tt) tipLines(tt, "Used or moved", { { "Materials no longer in your bags or bank that weren't posted: crafted, mailed or sold elsewhere." } }) end }
@@ -220,6 +233,11 @@ local function allDetail()
   if #lots == 0 then
     R[#R + 1] = { "Gear you buy on the auction house starts a lot." }
   else
+    R[#R + 1] = { head = "All lots" }
+    R[#R + 1] = { "Bought", countMoney(s.bought, s.paid) }
+    R[#R + 1] = { "Disenchanted", ("%d of %d"):format(s.de, s.de + s.gearLeft) }
+    R[#R + 1] = { "Sold", countMoney(s.soldN, s.net, s.est > 0 and "~" or nil) }
+    R[#R + 1] = "gap"
     R[#R + 1] = { head = "Lots" }
     for i = #lots, 1, -1 do
       local l = lots[i]
@@ -242,7 +260,7 @@ local function allDetail()
     R[#R + 1] = "gap"
     R[#R + 1] = { head = "Untracked" }
     if u.de > 0 then R[#R + 1] = { "Disenchanted", tostring(u.de) } end
-    if u.inBags > 0 then R[#R + 1] = { "In bags", tostring(u.inBags) } end
+    if u.inBags > 0 then R[#R + 1] = { "In bags", ("%d  ·  %s"):format(u.inBags, approx(u.inBagsVal, u.unknown)) } end
     if u.onAH > 0 then R[#R + 1] = { "On auction", tostring(u.onAH) } end
     if u.soldN > 0 then R[#R + 1] = { "Sold", (u.est > 0 and "~" or "") .. countMoney(u.soldN, u.net) } end
     if u.ret > 0 then R[#R + 1] = { "Expired", tostring(u.ret) } end

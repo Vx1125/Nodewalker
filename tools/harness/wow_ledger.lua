@@ -189,12 +189,15 @@ function LM.install()
         return
       end
       local dep = kind == "item" and AH.CalculateItemDeposit(loc, dur, q) or AH.CalculateCommodityDeposit(id, dur, q)
-      WOW.char.money = (WOW.char.money or 0) - dep
-      WOW.giveItem(id, -q)
       local aid = L.nextAID
       L.nextAID = aid + 1
       L.owned[#L.owned + 1] = { auctionID = aid, id = id, q = q, left = q, unit = unit, dep = dep, status = 0 }
-      WOW.addTimer(0, function() WOW.fire("AUCTION_HOUSE_AUCTION_CREATED", aid) end)
+      -- (the server answers a moment later: the units leave the bags then)
+      WOW.addTimer(0, function()
+        WOW.char.money = (WOW.char.money or 0) - dep
+        WOW.giveItem(id, -q)
+        WOW.fire("AUCTION_HOUSE_AUCTION_CREATED", aid)
+      end)
       L.lastPost = aid
       return aid
     end
@@ -260,10 +263,15 @@ function LM.install()
     local e = m and m.items and m.items[a]
     return e and (e.link or LM.link(e.id)) or nil
   end)
+  -- (the server answers a moment later: an emptied mail leaves the list then, with the update)
   local function emptyGone(i)
     local m = L.inbox[i]
-    if m and (m.money or 0) == 0 and not next(m.items or {}) then table.remove(L.inbox, i) end
-    mailUpdate()
+    WOW.addTimer(0, function()
+      for k, x in ipairs(L.inbox) do
+        if x == m and (x.money or 0) == 0 and not next(x.items or {}) then table.remove(L.inbox, k) break end
+      end
+      WOW.fire("MAIL_INBOX_UPDATE")
+    end)
   end
   maybe("TakeInboxMoney", function(i)
     local m = L.inbox[i]
