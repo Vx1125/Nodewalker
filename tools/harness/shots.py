@@ -49,7 +49,7 @@ def profession_pages(outdir, key, rank, no_templates=False):
     lua.execute(CHAR % profs)
     lua.execute("SC.load()")
     if key == "mining":
-        lua.execute('SC.overview(); SC.tab("Leveling"); SC.pick(SC.menu(SC.dropdowns()[1].button), "Mining")')
+        lua.execute('SC.overview(); SC.tab("Leveling"); SC.browse("Mining")')
     else:
         lua.execute('SC.open(%s)' % R.lua_str(key))
     tabs = [t.text for t in lua.eval("SC.tabs()").values()]

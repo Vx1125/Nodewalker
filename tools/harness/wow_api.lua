@@ -434,6 +434,9 @@ def("C_TradeSkillUI", {
     local can = math.huge
     for _, re in ipairs(r.reagents or {}) do can = min(can, floor(count(re[1]) / re[2])) end
     if can == math.huge then can = 0 end
+    -- (a test can make the game report its own count: WOW.trade.numAvailable[id] = n)
+    local over = WOW.trade.numAvailable and WOW.trade.numAvailable[id]
+    if over then can = over end
     return { recipeID = id, name = r.name, icon = r.icon or (r.item and itemRec(r.item).icon) or 134400, learned = isLearned(r),
       categoryID = r.category and categoryID(r.category) or nil, relativeDifficulty = difficultyOf(r, s.rank),
       craftable = isLearned(r) and can > 0, numAvailable = can, disabled = false, favorite = false, isRecraft = false,
@@ -461,7 +464,8 @@ def("C_TradeSkillUI", {
   end,
   GetTradeSkillTexture = function(line) local p = WOW.PROF_BY_LINE[line] return p and p.icon end,
   CanTradeSkillShowCraftingUI = function() return true end,
-  GetRecipeCooldown = function() return nil end,
+  -- (a test sets WOW.trade.cooldowns[recipeID] = seconds left; nil: none)
+  GetRecipeCooldown = function(id) return WOW.trade.cooldowns and WOW.trade.cooldowns[id] or nil end,
   GetRecipeItemLink = function(id) local r = WOW.recipeByID[id] return r and r.item and api.link(r.item) end,
   GetRecipeLink = function(id) local r = WOW.recipeByID[id] return r and ("|cffffd000|Henchant:%d|h[%s]|h|r"):format(id, r.name) end,
   GetCraftableCount = function(id) local i = G.C_TradeSkillUI.GetRecipeInfo(id) return i and i.numAvailable or 0 end,

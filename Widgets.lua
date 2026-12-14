@@ -80,7 +80,7 @@ local function backdropShim(f)
   f.SetBackdrop = function() end
   f.SetBackdropColor = function() end
   f.SetBackdropBorderColor = function(self, r, g, b)
-    if self.LockHighlight then
+    if self.LockHighlight and self.UnlockHighlight then
       if isGold(r, g, b) then self:LockHighlight() else self:UnlockHighlight() end
     end
   end

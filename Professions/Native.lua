@@ -1410,9 +1410,13 @@ function detail.cooldowns(key, rank, row)
       math.floor(classColor(r.class)[3] * 255), r.who, p and ("  ·  " .. p.name) or ""))
   -- the recipe, when it's this profession's: its reagents, and Create when it's yours and ready
   local recipe
+  -- (a transmute may be only in the catalog, not in the leveling data)
   for _, x in ipairs(r.list or {}) do
-    for _, rc in ipairs(NW.RECIPES[r.key] or {}) do
-      if rc.name == (x.e and x.e.n) then recipe = rc break end
+    for _, src in ipairs({ NW.RECIPES[r.key] or {}, NW.CATALOG and NW.CATALOG[r.key] or {} }) do
+      for _, rc in ipairs(src) do
+        if rc.name == (x.e and x.e.n) then recipe = rc break end
+      end
+      if recipe then break end
     end
     if recipe then break end
   end
@@ -2481,6 +2485,7 @@ local function buildPage()
 end
 
 local queued, syncedFor, openKey
+local forcedFrom -- the tab you were on before a profession without it showed Leveling instead
 local tradeView -- the tab to come back to after the overview
 local function sync()
   queued = nil
@@ -2506,7 +2511,9 @@ local function sync()
   if not book and openKey ~= key then openKey = key; browse = nil end
   -- (the tabs are the shown profession's: the open one, or one being browsed)
   local pk = pageKey() or key
-  if not viewOK(pk, view) then view = "leveling" end
+  -- a tab this profession lacks: Leveling, and back to the one you were on where it's there again
+  if not viewOK(pk, view) then forcedFrom = forcedFrom or view; view = "leveling"
+  elseif forcedFrom and view == "leveling" and viewOK(pk, forcedFrom) then view, forcedFrom = forcedFrom, nil end
   if holder.layout then holder.layout(pk) end
   holder:Show()
   if view ~= "recipes" then
@@ -2536,6 +2543,7 @@ local function queueSync()
 end
 
 function N.SetView(v)
+  forcedFrom = nil -- (a tab you pick yourself)
   if v == "recipes" and not onBook then browse = nil end -- (the game's page is always the open profession)
   view = v
   if NW.db and not onBook then st().nativeView = v end
