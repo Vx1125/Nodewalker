@@ -1763,6 +1763,11 @@ function N.Refresh()
     end
     local bgAtlas = info and Professions.GetProfessionBackgroundAtlas and Professions.GetProfessionBackgroundAtlas(info)
     if not (bgAtlas and UI.SetAtlas(W.detBg, bgAtlas)) then UI.ProfessionBackground(W.detBg) end
+  elseif not browsing and not wide and W.bar and W.bar.Update and Professions and Professions.GetProfessionInfo then
+    -- the bar's numbers on every redraw: a new rank (Artisan: 225 becomes 300) changes its
+    -- maximum while your skill stays the same
+    local info = Professions.GetProfessionInfo()
+    if info then pcall(W.bar.Update, W.bar, info) end
   end
   if W.picker then W.picker:Refresh() end
 
@@ -2752,3 +2757,8 @@ end
 N.Later = later
 -- (recipe, skill and price changes redraw through NW.InvalidatePlans; bags update the counts)
 NW.On("BAG_UPDATE_DELAYED", later)
+-- a rank trained or a skill-up: the bar and the plan follow (once now, once when the game has caught up)
+NW.On("SKILL_LINES_CHANGED", function()
+  later()
+  C_Timer.After(1.5, function() if page and page:IsShown() then N.Refresh() end end)
+end)
