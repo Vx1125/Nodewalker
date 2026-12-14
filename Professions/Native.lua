@@ -783,14 +783,32 @@ function detail.missing(key, rank, row)
   if r.recipeItem then
     local p = NW.Price(r.recipeItem)
     if p then l[#l + 1] = ("|cffffd100Recipe:|r  %s"):format(NW.Money(p)) end
+    -- the recipe itself has its own search; Search AH looks for the materials you're short of
     local n = NW.ItemName(r.recipeItem)
-    -- Search AH looks for the recipe itself
     if n then
-      W.search:Show()
-      W.search:SetEnabled(true)
-      W.short = { { n, 1 } }
+      W.alt2:SetText("Search recipe")
+      W.alt2:Show()
+      W.alt2:SetEnabled(true)
+      W.alt2.go = function()
+        if not NW.SearchAH({ { n, 1 } }) and UIErrorsFrame then
+          UIErrorsFrame:AddMessage(NW.HasAuctionator and not NW.HasAuctionator() and "Needs Auctionator" or "Open the auction house", 1, 0.1, 0.1)
+        end
+      end
     end
   end
+  -- what one craft costs in materials, and what of that you'd still buy
+  local total, buy, unknown = 0, 0, false
+  for _, re in ipairs(r.reagents or {}) do
+    local p = NW.Price(re[1])
+    if p then
+      total = total + p * re[2]
+      buy = buy + p * math.max(0, re[2] - NW.ItemCount(re[1]))
+    else
+      unknown = true
+    end
+  end
+  l[#l + 1] = ("|cffffd100Materials:|r  %s%s%s"):format(NW.Money(total), unknown and "  |cffff2020+?|r" or "",
+    buy ~= total and ("   |cffffd100To buy:|r  %s"):format(NW.Money(buy)) or "")
   W.stats:SetText(table.concat(l, "\n"))
   -- where to get it: the vendor who sells the recipe, or the trainer who teaches it
   local who, mapID, x, y, text
@@ -1295,7 +1313,7 @@ local function buildPage()
   if bar and bar.Update then
     bar.ownerManagesEvents = true
     bar:SetFrameStrata("HIGH")
-    bar:SetPoint("TOPLEFT", 86, -40) -- (a little left of the recipe page's, for the profession picker)
+    bar:SetPoint("TOPLEFT", 78, -40) -- (a little left of the recipe page's, for the profession picker)
     if bar.ExpansionDropdownButton then bar.ExpansionDropdownButton:Hide() end
     if bar.Rank then bar.Rank:SetFrameLevel(bar:GetFrameLevel() + 5) end
     W.bar = bar
@@ -1309,7 +1327,7 @@ local function buildPage()
   W.barText:Hide()
 
   -- every profession, one click away
-  W.picker = menuButton(page, 136, false, function()
+  W.picker = menuButton(page, 124, false, function()
     local _, p = pageKey()
     return p and p.name or "Professions"
   end, function(root)
