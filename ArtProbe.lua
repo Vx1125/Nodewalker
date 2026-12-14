@@ -26,6 +26,8 @@ local TEMPLATES = {
   { "Frame", "WowScrollBoxList" }, { "Frame", "WowScrollBox" },
   { "ScrollFrame", "ScrollFrameTemplate" }, { "ScrollFrame", "UIPanelScrollFrameTemplate" },
   { "Frame", "ProfessionsRankBarTemplate" },
+  -- (the UI polish pass: each one has a fallback; this says which ones this client has)
+  { "Button", "ProfessionsOutputButtonTemplate" },
 }
 
 -- Atlases worth knowing about that the walk may not reach
@@ -35,6 +37,7 @@ local ATLASES = {
   "checkbox-minimal", "checkmark-minimal", "common-search-border", "common-search-magnifyingglass",
   -- (the UI polish pass: each one has a flat fallback; /nw art says which this client has)
   "Profession-Background-Template2", "Professions-Icon-Skill-High", "Professions-Icon-Skill-Medium", "Professions-Icon-Skill-Low",
+  "Professions-Slot-bg", "Professions-Slot-Frame",
 }
 
 local ADDONS = { "Blizzard_Professions", "Blizzard_ProfessionsTemplates", "Blizzard_ProfessionsBook", "Blizzard_Menu" }

@@ -57,7 +57,6 @@ local SKILL_COLOR = { High = S.optimal, Medium = S.medium, Low = S.easy }
 local SKILL_TIP = { High = PROFESSIONS_SKILL_UP_OPTIMAL, Medium = PROFESSIONS_SKILL_UP_MEDIUM, Low = PROFESSIONS_SKILL_UP_EASY }
 local SKILL_W = 16 -- (the icon's slot)
 local SKILL_ICONS = UI.HasAtlas("Professions-Icon-Skill-High") and true or false
-local function diffColor(r, skill) return SKILL_COLOR[difficulty(r, skill) or ""] or S.disabled end
 
 local function font(name, fallback) return _G[name] and name or fallback end
 local function fs(parent, obj, justify)
@@ -357,12 +356,14 @@ function N.saveForAlts(key, rank, to, plan)
 end
 
 -- What a recipe makes, in its quality's colour (white, green, blue, purple); an enchant is white
-local function qualityColor(r)
-  local id = r and r.item
-  local q = id and ((C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)) or (GetItemInfo and select(3, GetItemInfo(id))))
+local function itemQuality(id)
+  return id and ((C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)) or (GetItemInfo and select(3, GetItemInfo(id)))) or nil
+end
+local function qualityColor(r, none)
+  local q = itemQuality(r and r.item)
   local c = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
   if c then return { c.r, c.g, c.b } end
-  return S.text
+  return none or S.text
 end
 
 -- Missing: grouped by where the recipe comes from
@@ -545,10 +546,19 @@ local function getItemRow(i)
   r:SetPoint("RIGHT")
   r.tex = r:CreateTexture(nil, "ARTWORK")
   r.tex:SetSize(32, 32)
-  r.tex:SetPoint("LEFT")
+  r.tex:SetPoint("LEFT", 2, 0)
+  -- the reagent slot's art behind and around the icon (ProfessionsButtonTemplate)
+  local slotBg = r:CreateTexture(nil, "BACKGROUND")
+  slotBg:SetPoint("TOPLEFT", r.tex, -2, 2)
+  slotBg:SetPoint("BOTTOMRIGHT", r.tex, 2, -2)
+  if not UI.SetAtlas(slotBg, "Professions-Slot-bg") then slotBg:Hide() end
+  local slotFrame = r:CreateTexture(nil, "OVERLAY")
+  slotFrame:SetPoint("TOPLEFT", r.tex, -2, 2)
+  slotFrame:SetPoint("BOTTOMRIGHT", r.tex, 2, -2)
+  if not UI.SetAtlas(slotFrame, "Professions-Slot-Frame") then slotFrame:Hide() end
   r.price = fs(r, "GameFontHighlight", "RIGHT")
   r.price:SetPoint("RIGHT", -4, 0)
-  r.text = fs(r, "GameFontHighlight")
+  r.text = fs(r, font("GameFontHighlight_NoShadow", "GameFontHighlight"))
   r.text:SetPoint("LEFT", r.tex, "RIGHT", 10, 0)
   r.text:SetPoint("RIGHT", r.price, "LEFT", -8, 0)
   r:SetScript("OnEnter", function(self)
@@ -601,7 +611,9 @@ local function fillItems(items)
       r.tex:SetTexture(NW.ItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
       local name = NW.ItemName(id)
       if not name then wantItem(id) end
-      local count = ("%d/%d"):format(have, need)
+      -- "have/need Name", as the reagent slot writes it (ReagentSlot.lua: TRADESKILL_REAGENT_COUNT)
+      local ok, count = pcall(string.format, TRADESKILL_REAGENT_COUNT or "%d/%d", have, need)
+      if not ok then count = ("%d/%d"):format(have, need) end
       if have < need then count = HEX.red .. count .. "|r" end
       r.text:SetText(count .. " " .. (name or (HEX.dim .. (RETRIEVING_ITEM_INFO or "Retrieving item information") .. "|r")))
       local buy = math.max(0, need - have)
@@ -638,13 +650,37 @@ local function profTexture()
   return info and info.professionID and T.GetTradeSkillTexture and T.GetTradeSkillTexture(info.professionID)
 end
 
-local function setHead(icon, name, color, sub, item, spell)
+-- a cooldown that isn't over: its own red line under the sub line (the recipe page's Cooldown)
+local function setCooldown(text)
+  W.cd:SetText(text or "")
+  W.cd:SetShown(text ~= nil)
+  W.note:ClearAllPoints()
+  W.note:SetPoint("TOPLEFT", text and W.cd or W.sub, "BOTTOMLEFT", 0, -4)
+end
+
+-- The title as the recipe page's: the item it makes in that item's quality colour,
+-- gold where there's no item (SchematicForm.lua UpdateOutputItem); fitted to 225, wrapping.
+-- yield: the output count on the icon, as the game's output button shows it.
+local function setHead(icon, name, _, sub, item, spell, yield)
   W.icon.tex:SetTexture(icon)
   W.icon.item, W.icon.spell = item, spell
-  W.name:SetText(name)
-  local c = color or S.text
+  local q = itemQuality(item)
+  if item and not q then wantItem(item) end
+  local qc = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+  local c = qc and { qc.r, qc.g, qc.b } or S.gold
   W.name:SetTextColor(c[1], c[2], c[3])
+  W.name:SetHeight(200)
+  W.name:SetText(name)
+  W.name:SetHeight(math.max(1, W.name:GetStringHeight() or 0))
+  if W.icon.game then
+    if SetItemButtonQuality then pcall(SetItemButtonQuality, W.icon, q, item) end
+    if W.icon.Count then
+      W.icon.Count:SetText((yield or 1) > 1 and tostring(yield) or "")
+      if W.icon.CountShadow then W.icon.CountShadow:SetShown((yield or 1) > 1) end
+    end
+  end
   W.sub:SetText(sub or "")
+  setCooldown(nil)
 end
 
 local function setCreate(key, r, n)
@@ -658,7 +694,8 @@ local function setCreate(key, r, n)
   end
 end
 
-local REAGENTS = (PROFESSIONS_COLUMN_HEADER_REAGENTS or "Reagents") .. ":"
+local REAGENTS = PROFESSIONS_REAGENT_CONTAINER_LABEL or "Reagents"
+local TITLE_W = 225 -- (Camelot's GetOutputItemMaxWidth)
 local detail = {}
 
 -- The guide's detail rows, in the materials area: lines, label/value pairs, items,
@@ -720,7 +757,7 @@ local function guideDetail(d, sum)
   setHead(d.icon or "Interface\\Icons\\Trade_Fishing", title, S.text, d.sub)
   fillItems({})
   W.search:Hide()
-  W.reagentsLabel:SetText((d.head or "") ~= "" and (d.title or "") ~= "" and (d.head .. ":") or "")
+  W.reagentsLabel:SetText((d.head or "") ~= "" and (d.title or "") ~= "" and d.head or "")
   W.reagentsLabel:Show()
   local width = math.max(200, W.rchild:GetWidth() or 0)
   local y, n = 0, 0
@@ -1013,7 +1050,7 @@ function detail.characters(_, _, row)
   local prof = NW.PROF_BY_KEY[p.key]
   setHead(prof and prof.icon or "Interface\\Icons\\INV_Misc_QuestionMark", p.label, p.me and S.gold or S.text,
     ("%s %d - %d\n%s"):format(prof and prof.name or p.key, s.from or 1, s.to or 300, M.updated(s.t)))
-  W.reagentsLabel:SetText("Materials:")
+  W.reagentsLabel:SetText("Materials")
   -- what it still needs first, then what's covered
   local items = {}
   for pass = 1, 2 do
@@ -1133,7 +1170,7 @@ function detail.leveling(key, rank, row)
       end
     end
     for _, e in ipairs(list) do items[#items + 1] = { e.id, e.have or 0, e.need, e.cost } end
-    W.reagentsLabel:SetText(recipes > 0 and "Recipes and materials:" or "Materials:")
+    W.reagentsLabel:SetText(recipes > 0 and "Recipes and materials" or "Materials")
     fillItems(items)
     if recipes > 0 and rcost > 0 then
       W.stats:SetText(("|cffffd100Recipes:|r  %s\n|cffffd100Materials:|r  %s\n|cffffd100To buy:|r  %s"):format(
@@ -1160,7 +1197,7 @@ function detail.leveling(key, rank, row)
   if row.prep then
     local e, pr = row.prep, row.prep.recipe
     local forName = row.step.recipe and row.step.recipe.name or ""
-    setHead(recipeIcon(pr), pr.name, diffColor(pr, math.max(rank or 0, row.step.from)), "For " .. forName, pr.item, pr.spell)
+    setHead(recipeIcon(pr), pr.name, nil, "For " .. forName, pr.item, pr.spell, pr.yield)
     fillItems(reagentItems(pr, e.crafts))
     W.stats:SetText(("|cffffd100Crafts:|r  %d"):format(e.crafts))
     local can = NW.CanCraft(key, pr)
@@ -1212,7 +1249,7 @@ function detail.leveling(key, rank, row)
     fillItems({})
     return
   end
-  setHead(recipeIcon(r), r.name, diffColor(r, math.max(rank or 0, stp.from)), ("Skill %d - %d"):format(stp.shownFrom or stp.from, stp.to), r.item, r.spell)
+  setHead(recipeIcon(r), r.name, nil, ("Skill %d - %d"):format(stp.shownFrom or stp.from, stp.to), r.item, r.spell, r.yield)
   fillItems(reagentItems(r, stp.crafts))
   local l = {}
   local spare = stp.spare and stp.spare > 0 and ("  " .. HEX.dim .. "(%d spare)|r"):format(stp.spare) or ""
@@ -1261,7 +1298,7 @@ function detail.missing(key, rank, row)
   local r = row.recipe
   local req = r.orange or r.yellow
   local low = rank and req and rank < req
-  setHead(recipeIcon(r), r.name, qualityColor(r), req and req > 0 and ((low and HEX.red .. "%s|r" or "%s"):format(("Requires skill %d"):format(req))) or nil, r.item, r.spell)
+  setHead(recipeIcon(r), r.name, nil, req and req > 0 and ((low and HEX.red .. "%s|r" or "%s"):format(("Requires skill %d"):format(req))) or nil, r.item, r.spell, r.yield)
   W.reagentsLabel:SetText(REAGENTS)
   fillItems(reagentItems(r, 1))
   local l = { ("|cffffd100Source:|r  %s"):format(row.source or "Unknown") }
@@ -1298,10 +1335,11 @@ function detail.profit(key, rank, row)
   local x = row.profit
   local r = x.r
   local parts = {}
-  if (r.yield or 1) > 1 then parts[#parts + 1] = ("Makes %d"):format(r.yield) end
+  -- (the yield is on the icon, where the game's output button has it; the plain icon can't show it)
+  if (r.yield or 1) > 1 and not W.icon.game then parts[#parts + 1] = ("Makes %d"):format(r.yield) end
   if x.de then parts[#parts + 1] = "Disenchant value" end
   if x.cd then parts[#parts + 1] = "Cooldown" end
-  setHead(recipeIcon(r), r.name, S.text, table.concat(parts, "  ·  "), r.item, r.spell)
+  setHead(recipeIcon(r), r.name, nil, table.concat(parts, "  ·  "), r.item, r.spell, r.yield)
   W.reagentsLabel:SetText(REAGENTS)
   fillItems(reagentItems(r, 1))
   local l = { ("|cffffd100Materials:|r  %s%s"):format(money(x.cost), x.unknown and "  " .. HEX.red .. "+?|r" or "") }
@@ -1340,8 +1378,10 @@ function detail.cooldowns(key, rank, row)
       l[#l + 1] = ("|cffffd100%s:|r  %s"):format(x.e.n or "?", left == 0 and HEX.green .. "Ready|r" or CD.Text(left))
       if #l == 3 then break end
     end
+  elseif r.left == 0 then
+    l[1] = HEX.green .. "Ready|r"
   else
-    l[1] = r.left == 0 and HEX.green .. "Ready|r" or ("|cffffd100Ready in:|r  %s"):format(CD.Text(r.left))
+    setCooldown(("%s %s"):format(COOLDOWN_REMAINING or "Cooldown remaining:", CD.Text(r.left)))
   end
   W.stats:SetText(table.concat(l, "\n"))
   if recipe and row.mine and r.key == key then
@@ -1998,11 +2038,21 @@ local function buildPage()
   border:SetAllPoints()
   if not UI.SetAtlas(border, "common-insideframe") then border:Hide() end
 
-  local icon = CreateFrame("Button", nil, det)
-  icon:SetSize(53, 53)
+  -- the recipe page's output button (a round item button; Camelot draws its icon 53x53),
+  -- else a plain square
+  local icon = UI.TryTemplate("Button", nil, det, "ProfessionsOutputButtonTemplate")
+  if icon and icon.Icon then
+    icon.game = true
+    icon.tex = icon.Icon
+    icon.Icon:SetSize(53, 53)
+  else
+    if icon then icon:Hide() end
+    icon = CreateFrame("Button", nil, det)
+    icon:SetSize(53, 53)
+    icon.tex = icon:CreateTexture(nil, "ARTWORK")
+    icon.tex:SetAllPoints()
+  end
   icon:SetPoint("TOPLEFT", 28, -33)
-  icon.tex = icon:CreateTexture(nil, "ARTWORK")
-  icon.tex:SetAllPoints()
   icon:SetScript("OnEnter", function(self)
     if not (self.item or self.spell) then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -2016,20 +2066,27 @@ local function buildPage()
     if link and HandleModifiedItemClick then HandleModifiedItemClick(link) end
   end)
   W.icon = icon
-  W.name = fs(det, font("GameFontHighlightLarge2", "GameFontHighlightLarge"))
-  W.name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 14, -4)
-  W.name:SetPoint("RIGHT", det, "RIGHT", -24, 0)
+  -- the title: the recipe page's OutputText (GameFontHighlightMed2, LEFT of the icon's RIGHT +14,+17, 225 wide)
+  W.name = fs(det, font("GameFontHighlightMed2", "GameFontHighlightMedium"))
+  W.name:SetPoint("LEFT", icon, "RIGHT", 14, 17)
+  W.name:SetWidth(TITLE_W)
   W.name:SetWordWrap(true)
+  W.name:SetJustifyV("TOP")
   if W.name.SetMaxLines then W.name:SetMaxLines(2) end
-  W.sub = fs(det, "GameFontHighlight")
-  W.sub:SetPoint("TOPLEFT", W.name, "BOTTOMLEFT", 0, -6)
+  -- the line under it: the recipe page's RequiredTools (GameFontHighlightSmall2, 3 under the title)
+  W.sub = fs(det, font("GameFontHighlightSmall2", "GameFontHighlightSmall"))
+  W.sub:SetPoint("TOPLEFT", W.name, "BOTTOMLEFT", 0, -3)
   W.sub:SetPoint("RIGHT", det, "RIGHT", -24, 0)
   W.sub:SetWordWrap(true)
   W.sub:SetJustifyV("TOP")
+  W.cd = fs(det, font("GameFontRedSmall", "GameFontHighlightSmall"))
+  W.cd:SetPoint("TOPLEFT", W.sub, "BOTTOMLEFT", 0, -4)
+  W.cd:Hide()
   W.note = fs(det, "GameFontNormal")
   W.note:SetPoint("TOPLEFT", W.sub, "BOTTOMLEFT", 0, -4)
 
-  W.reagentsLabel = fs(det, "GameFontNormal")
+  -- the reagents' label: the recipe page's container label (GameFontNormalSmall)
+  W.reagentsLabel = fs(det, "GameFontNormalSmall")
   W.reagentsLabel:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -24)
   -- the materials scroll between the label and the totals
   W.reagents = {}
@@ -2398,8 +2455,8 @@ function N.Check()
   end
   local LABEL = font("GameFontHighlight_NoShadow", "GameFontHighlight")
   local listW = w(W.child, 276)
-  local titleW = w(W.name, 360)
-  local subW = w(W.sub, 360)
+  local titleW = w(W.name, TITLE_W)
+  local subW = w(W.sub, 300)
   local statW = w(W.stats.lines[1], 380)
   local itemW = w(W.rchild, 380)
   local headFont = (headers[1] and headers[1].GetFontString and headers[1]:GetFontString() and headers[1]:GetFontString():GetFontObject()) or "Game15Font_Shadow"
@@ -2410,7 +2467,7 @@ function N.Check()
       - (countText ~= "" and (natural("GameFontHighlightSmall", countText) + 6) or 0) - 6
   end
   local priceText = NW.Money(999999)
-  local itemRoom = itemW - 42 - natural("GameFontHighlight", priceText) - 8 - 4
+  local itemRoom = itemW - 44 - natural("GameFontHighlight", priceText) - 8 - 4
 
   local section
   local function note(kind, what, text, need, have)
@@ -2453,11 +2510,11 @@ function N.Check()
               local profit = NW.RecipeProfit(r)
               line(LABEL, labelRoom(profit and ("~" .. signed(profit)) or "?", true) + 10 + (50 - 20) + ((SKILL_ICONS and SKILL_W or 1) - 1), r.name, "Profit row") -- (no headings: not indented; a narrow range, no skill slot)
             end
-            wrapped(font("GameFontHighlightLarge2", "GameFontHighlightLarge"), titleW, r.name, 2, "title")
+            wrapped(font("GameFontHighlightMed2", "GameFontHighlightMedium"), titleW, r.name, 2, "title")
             for _, re in ipairs(r.reagents or {}) do
               local n = NW.ItemName(re[1])
               if n then
-                line("GameFontHighlight", itemRoom, ("%d/%d %s"):format(999, 999, n), "reagent")
+                line(font("GameFontHighlight_NoShadow", "GameFontHighlight"), itemRoom, ("%d/%d %s"):format(999, 999, n), "reagent")
               else
                 uncached = uncached + 1
                 if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(re[1]) end
@@ -2472,7 +2529,7 @@ function N.Check()
       end
       for _, rk in ipairs(NW.RANKS) do
         local who, where = NW.RankWhere(p.key, rk.name)
-        if who then wrapped("GameFontHighlight", subW, where and (who .. "\n" .. where) or who, 3, "trainer") end
+        if who then wrapped(font("GameFontHighlightSmall2", "GameFontHighlightSmall"), subW, where and (who .. "\n" .. where) or who, 3, "trainer") end
       end
       section = nil
     end
