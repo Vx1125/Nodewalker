@@ -61,6 +61,22 @@ T.case("overlay destination and reuse "..tostring(templates),{templates=template
   NW.DrawOverlay()
   T.ok(not marks[1]:IsShown())
   T.ok(not ticks[1]:IsShown() and not ticks[1].under:IsShown(),"no stale direction marks")
+  -- At high zoom a leg can cross the view with both stops off screen.
+  NW.db.routes[85]={open=2,stops={{x=.05,y=.55,kind="herb"},{x=.95,y=.55,kind="herb"}}}
+  NW.progress[85]={index=2,visited={},direction=1}
+  NW.DrawOverlay()
+  T.ok(lines[1]:IsShown(),"crossing leg should be visible")
+  T.eq(lines[1]:GetThickness(),4,"active offscreen destination")
+  T.ok(not lines[2]:IsShown(),"omit open return leg")
+  T.ok(ticks[1]:IsShown(),"visible direction on crossing")
+  NW.db.routes[85].stops[1].y=.95
+  NW.db.routes[85].stops[2].y=.95
+  NW.DrawOverlay()
+  T.ok(not lines[1]:IsShown(),"outside view")
+  NW.db.routes[85].stops[1]={x=.5,y=.05,kind="herb"}
+  NW.db.routes[85].stops[2]={x=.5,y=.95,kind="herb"}
+  NW.DrawOverlay()
+  T.ok(lines[1]:IsShown(),"vertical crossing")
   map=nil
   NW.DrawOverlay()
   T.ok(not up(draw,"player"):IsShown())

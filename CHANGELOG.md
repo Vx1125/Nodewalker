@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The Characters and Leveling tabs now flag incomplete costs. Vendor items use the vendor price across shopping views. Missing recipes distinguish full reagent cost from what you still need to buy.
+- Hover over Pristine Leather, Pristine Hide, Fel Leather, Malleable Essence of Nature or Large Brilliant Shard in reagent lists for a Forever sourcing tip.
+- Long route legs stay visible when both stops are outside the overlay. Direction arrows leave room for the player marker.
+
 - Shopping lists flag missing prices with ? and estimates with ~ on materials and totals. Fully stocked materials no longer affect these warnings.
 
 - The map overlay frames the player arrow, marks the next stop and active leg in gold, and reverses arrows on the return trip. The compass shares the destination.

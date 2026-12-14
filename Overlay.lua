@@ -36,6 +36,19 @@ local function edgeMask(frame)
   return m
 end
 
+-- Intersect the segment's parameter range with one axis of the padded view.
+-- The padding keeps the ends outside the mask while the map glides.
+local function clipAxis(origin, delta, extent, first, last)
+  if delta == 0 then
+    if math.abs(origin) <= extent then return first, last end
+    return nil
+  end
+  local lo, hi = (-extent - origin) / delta, (extent - origin) / delta
+  if hi < lo then lo, hi = hi, lo end
+  first, last = math.max(first, lo), math.min(last, hi)
+  if first < last then return first, last end
+end
+
 -- How far into the faded edge a point is: 1 inside, falling to 0 at the edge
 local function edgeFade(vx, vy)
   local u = math.abs(vx) / (view:GetWidth() / 2)
@@ -1090,8 +1103,16 @@ local function drawInner(force)
     -- one straight piece of a leg, short of the icons at either end
     local reverse = route.open and prog and prog.direction == -1
     local function piece(ax, ay, bx, by, ga, gb, active)
-      if not (onScreen(ax, ay) or onScreen(bx, by)) then return end
       local dx, dy = bx - ax, by - ay
+      if not (onScreen(ax, ay) and onScreen(bx, by)) then
+        local first, last = clipAxis(ax, dx, halfW, 0, 1)
+        if not first then return end
+        first, last = clipAxis(ay, dy, halfH, first, last)
+        if not first then return end
+        if last < 1 then bx, by, gb = ax + dx * last, ay + dy * last, 0 end
+        if first > 0 then ax, ay, ga = ax + dx * first, ay + dy * first, 0 end
+        dx, dy = bx - ax, by - ay
+      end
       local len = math.sqrt(dx * dx + dy * dy)
       if len <= ga + gb + 4 then return end
       local ux, uy = dx / len, dy / len
@@ -1115,6 +1136,11 @@ local function drawInner(force)
       -- an arrowhead mid-piece shows which way the loop runs
       if alpha > 0.6 and len > 70 then
         local mx, my = (ax + bx) / 2, (ay + by) / 2
+        -- Keep direction cues clear of the central player disc.
+        if mx * mx + my * my < 28 * 28 and len - ga - gb > 112 then
+          local shift = (mx * ux + my * uy < 0) and -36 or 36
+          mx, my = mx + ux * shift, my + uy * shift
+        end
         if reverse then ux, uy = -ux, -uy end
         -- A double chevron identifies the active leg even in greyscale.
         local count = active and 2 or 1
@@ -1143,7 +1169,7 @@ local function drawInner(force)
         local ga = ia and (ia.cluster.picked and 7 or GAP) or 0
         local gb = ib and (ib.cluster.picked and 7 or GAP) or 0
         local target = reverse and i or j
-        local active = target == nextIndex and stopItem[target] and stopItem[target].state == "next"
+        local active = stops[target] == NW.overlayDestination
         for q = 1, #pts - 1 do
           piece(vx[q], vy[q], vx[q + 1], vy[q + 1], q == 1 and ga or 0, q == #pts - 1 and gb or 0, active)
         end

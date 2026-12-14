@@ -1025,6 +1025,13 @@ function NW.PriceAge(id)
 end
 
 -- Sold by a vendor (from the data or a vendor you've visited)
+-- Search AH skips vendor stock, so every shopping view quotes it at the vendor.
+function NW.MaterialPrice(id)
+  local vendor = NW.db.vendorPrices[id] or VENDOR[id]
+  if vendor then return vendor, "vendor" end
+  return NW.Price(id)
+end
+
 function NW.IsVendor(id) return (NW.db.vendorPrices[id] or VENDOR[id]) ~= nil end
 
 -- What an item costs to buy outright (vendor or auction), or nil
@@ -2823,14 +2830,12 @@ end
 function NW.ShoppingList(key, plan)
   local W = walkPlan(key, plan)
   local useBags = W.useBags
-  local list, total, unit = {}, 0, {}
+  local list, total, unit, estimates = {}, 0, {}, {}
   for id, n in pairs(W.need) do
     local have = useBags and NW.ItemCount(id) or 0
     local buy = math.max(0, n - have)
-    local price, src = NW.Price(id)
-    -- what a vendor sells is bought there, at the vendor's price, whatever the auction house asks
-    local vendor = NW.db.vendorPrices[id] or VENDOR[id]
-    if vendor then price, src = vendor, "vendor" end
+    local price, src = NW.MaterialPrice(id)
+    if src == "est" then estimates[id] = true end
     local cost = price and price * buy or nil
     if cost then total = total + cost end
     local e = { id = id, need = n, have = have, buy = buy, price = price, src = src, cost = cost, quest = W.quest[id] }
@@ -2864,7 +2869,17 @@ function NW.ShoppingList(key, plan)
   end)
   -- the costs: each step pays for what is bought for it, its recipe and its training, once
   local c = { materials = 0, tools = 0, questItems = 0, recipes = 0, trainerFees = 0, rankFees = 0, unpricedRecipes = 0, recipeList = {} }
-  local function sum(t) local v = 0 for id, n in pairs(t) do v = v + n * (unit[id] or 0) end return v end
+  local function sum(t, st)
+    local v = 0
+    for id, n in pairs(t) do
+      if n > 0 then
+        if not unit[id] then st.unpricedPurchase = true
+        elseif estimates[id] then st.estimatedPurchase = true end
+        v = v + n * (unit[id] or 0)
+      end
+    end
+    return v
+  end
   -- recipes of parts made first and of tools are learned or bought once too: on the list with the
   -- step they're first made for (a recipe a step itself uses is counted on that step instead)
   local named, toolsAt = {}, {}
@@ -2891,7 +2906,7 @@ function NW.ShoppingList(key, plan)
         st.partRecipeCost = (st.partRecipeCost or 0) + cost
         c.recipes = c.recipes + cost
       else
-        c.unpricedRecipes = c.unpricedRecipes + 1
+        st.unpricedPurchase = true; c.unpricedRecipes = c.unpricedRecipes + 1
       end
     end
     c.recipeList[#c.recipeList + 1] = e
@@ -2899,9 +2914,10 @@ function NW.ShoppingList(key, plan)
   for n, st in ipairs(plan.steps) do
     local a = W.steps[n]
     st.partFee, st.partRecipeCost = nil, nil
+    st.unpricedPurchase, st.estimatedPurchase = nil, nil
     for _, r in ipairs(toolsAt[st] or {}) do partRecipe(r, st) end
     for _, e in ipairs(W.prep[st] or {}) do partRecipe(e.recipe, st) end
-    st.matSpend, st.toolSpend, st.questSpend = sum(a.mats), sum(a.tools), sum(a.quest)
+    st.matSpend, st.toolSpend, st.questSpend = sum(a.mats, st), sum(a.tools, st), sum(a.quest, st)
     st.bought = a -- { mats, tools, quest: { [itemID] = pieces bought for this step } }
     st.recipeCost, st.recipeHow, st.recipeOwned = nil, nil, nil
     local r = st.recipe
@@ -2909,7 +2925,7 @@ function NW.ShoppingList(key, plan)
       local ok, why, cost, how = NW.Obtainable(key, r)
       st.recipeHow, st.recipeOwned = how, how == "owned" or nil
       if ok and how ~= "known" and how ~= "owned" then
-        if cost then st.recipeCost = cost else c.unpricedRecipes = c.unpricedRecipes + 1 end
+        if cost then st.recipeCost = cost else st.unpricedPurchase = true; c.unpricedRecipes = c.unpricedRecipes + 1 end
       end
       c.recipeList[#c.recipeList + 1] = { recipe = r, step = st, item = r.recipeItem, cost = st.recipeCost, how = how, owned = how == "owned",
         blocked = not ok and why or nil }

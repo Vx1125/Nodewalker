@@ -582,6 +582,16 @@ local function setDetailShown(on)
   end
 end
 
+-- Manually reviewed leads only. See tools/forever_reagent_notes.md for provenance.
+-- Never use these notes for route pins, yield calculations or prices.
+local reagentTips = {
+  [249427] = "Skinning: try Deviate Guardians in Wailing Caverns.",
+  [249428] = "Skinning: try Crystal Spine Basilisks in Stranglethorn Vale.",
+  [248825] = "Skinning: try Hyjal Bears in Mount Hyjal.",
+  [274030] = "Disenchant gear from Hyjal Summit or the Barrow Deeps.",
+  [14344] = "Disenchant rare gear. Check the gear's disenchant preview first.",
+}
+
 local function getItemRow(i)
   local r = W.reagents[i]
   if r then return r end
@@ -612,6 +622,11 @@ local function getItemRow(i)
     if not (self.id and GameTooltip.SetItemByID) then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetItemByID(self.id)
+    local tip = reagentTips[self.id]
+    if tip then
+      GameTooltip:AddLine("Forever tip", 1, 0.82, 0)
+      GameTooltip:AddLine(tip, 1, 1, 1, true)
+    end
     GameTooltip:Show()
   end)
   r:SetScript("OnLeave", GameTooltip_Hide)
@@ -707,8 +722,9 @@ local function reagentItems(r, times)
   for _, re in ipairs(r.reagents or {}) do
     local id, need = re[1], re[2] * (times or 1)
     local have = NW.ItemCount(id)
-    local price = NW.Price(id)
-    items[#items + 1] = { id, have, need, price and price * math.max(0, need - have), price and price * need }
+    local price, src = NW.MaterialPrice(id)
+    items[#items + 1] = { id, have, need, price and price * math.max(0, need - have),
+      price and price * need, shopping = true, estimated = src == "est" }
   end
   return items
 end
@@ -1137,7 +1153,7 @@ function build.characters()
       out[#out + 1] = { id = p.ck .. "|" .. p.key, alt = p, all = all, total = total, unpriced = unpriced, left = left,
         narrow = true, range = prof and prof.icon and ("|T%s:16:16:0:0:64:64:5:59:5:59|t"):format(prof.icon) or "",
         label = ("%s  " .. HEX.dim .. "%s|r"):format(p.label, prof and prof.name or p.key), color = S.recipe,
-        right = left == 0 and HEX.green .. "Done|r" or money(total) }
+        right = left == 0 and HEX.green .. "Done|r" or shoppingQuote(total, (unpriced or 0) > 0, false, true) }
     end
   end
   return out, #out == 0 and "No saved lists.\n\nTick Save for alts on Leveling." or nil
@@ -1156,7 +1172,7 @@ function detail.characters(_, _, row)
     for _, e in ipairs(row.all) do
       if (e.need > 0) == (pass == 1) then
         if e.id and not e.recipe then
-          items[#items + 1] = { e.id, e.full - e.need, e.full, e.cost, remaining = e.remain }
+          items[#items + 1] = { e.id, e.full - e.need, e.full, e.cost, remaining = e.remain, shopping = true }
         else
           items[#items + 1] = { e.id, text = e.term or (e.recipe and e.recipe.name) or "?",
             icon = e.id and NW.ItemIcon(e.id) or "Interface\\Icons\\INV_Scroll_03",
@@ -1166,7 +1182,7 @@ function detail.characters(_, _, row)
     end
   end
   fillItems(items)
-  local l = { ("|cffffd100Remaining:|r  %s%s"):format(NW.Money(row.total or 0), (row.unpriced or 0) > 0 and "  " .. HEX.red .. "+?|r" or "") }
+  local l = { "|cffffd100Remaining:|r  " .. shoppingQuote(row.total or 0, (row.unpriced or 0) > 0) }
   local send, types, units = M.altSendable(p, row.all)
   if types > 0 then l[#l + 1] = ("|cffffd100In your bags:|r  %d"):format(units) end
   W.stats:SetText(table.concat(l, "\n"))
@@ -1391,7 +1407,7 @@ function detail.leveling(key, rank, row)
   local spare = stp.spare and stp.spare > 0 and ("  " .. HEX.dim .. "(%d spare)|r"):format(stp.spare) or ""
   l[#l + 1] = ("|cffffd100Crafts:|r  %d%s"):format(stp.crafts or 0, spare)
   -- (the planner's: materials bought for this step, its recipe, the trainer and the next rank)
-  if stp.spend or stp.cost then l[#l + 1] = ("|cffffd100Cost:|r  %s"):format(NW.Money(stp.spend or stp.cost)) end
+  if stp.spend or stp.cost then l[#l + 1] = ("|cffffd100Cost:|r  %s"):format(shoppingQuote(stp.spend or stp.cost, stp.unpricedPurchase, stp.estimatedPurchase)) end
   if stp.fee then l[#l + 1] = ("|cffffd100Trainer:|r  %s"):format(NW.Money(stp.fee)) end
   if stp.needsRecipe and stp.recipeFirst and not stp.blocked then
     -- what the recipe itself costs (paid on its first step), and how long since one was listed
@@ -1470,18 +1486,26 @@ function detail.missing(key, rank, row)
     if p then l[#l + 1] = ("|cffffd100Recipe:|r  %s"):format(NW.Money(p)) end
   end
   -- what one craft costs in materials, and what of that you'd still buy
-  local total, buy, unknown = 0, 0, false
+  local total, buy = 0, 0
+  local unknown, estimated, missing, buyEstimate, owned
   for _, re in ipairs(r.reagents or {}) do
-    local p = NW.Price(re[1])
+    local p, src = NW.MaterialPrice(re[1])
+    local need = math.max(0, re[2] - NW.ItemCount(re[1]))
+    if need < re[2] then owned = true end
     if p then
       total = total + p * re[2]
-      buy = buy + p * math.max(0, re[2] - NW.ItemCount(re[1]))
+      buy = buy + p * need
+      if src == "est" then
+        estimated = true
+        if need > 0 then buyEstimate = true end
+      end
     else
       unknown = true
+      if need > 0 then missing = true end
     end
   end
-  l[#l + 1] = ("|cffffd100Materials:|r  %s%s%s"):format(NW.Money(total), unknown and "  " .. HEX.red .. "+?|r" or "",
-    buy ~= total and ("   |cffffd100To buy:|r  %s"):format(NW.Money(buy)) or "")
+  l[#l + 1] = "|cffffd100Materials:|r  " .. shoppingQuote(total, unknown, estimated) ..
+    (owned and "   |cffffd100To buy:|r  " .. shoppingQuote(buy, missing, buyEstimate) or "")
   W.stats:SetText(table.concat(l, "\n"))
   if r.knownNow then
     setCreate(key, r, NW.CanCraft(key, r) or 0)

@@ -5963,7 +5963,7 @@ end
 -- crafting costs don't apply to it)
 function MS.altPrice(id)
   local vendor, ah = NW.PriceParts(id)
-  if vendor and (not ah or vendor <= ah) then return vendor, "vendor" end
+  if vendor then return vendor, "vendor" end
   if ah then return ah, "ah" end
 end
 -- whether your current character can send it: same realm and faction, not bound
