@@ -160,6 +160,14 @@ A Diablo-style map in the middle of your screen: see-through, click-through, wit
 
 ![Routes](https://raw.githubusercontent.com/Vx1125/Nodewalker/main/screenshots/promo/routes.jpg)
 
+## Find a Craft
+
+- Any recipe in any profession, to have someone make it for you
+- What the materials cost, what's left after your bags, and the item's auction price ready-made
+- Auctionator searches for the materials, the item or the recipe
+
+![Find a craft](https://raw.githubusercontent.com/Vx1125/Nodewalker/main/screenshots/promo/find-a-craft.jpg)
+
 ## Consumes
 
 - Lists for every class and spec
