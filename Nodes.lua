@@ -330,18 +330,32 @@ local function makeGrid(mapID)
   local grid = {}
   local function key(kind, cx, cy) return kind .. ":" .. cx .. ":" .. cy end
   local function cellOf(x, y) return math.floor(x / cellX), math.floor(y / cellY) end
+  local function remember(kind, cx, cy, x, y)
+    local k = key(kind, cx, cy)
+    local bucket = grid[k] or {}
+    bucket[#bucket + 1], bucket[#bucket + 2] = x, y
+    grid[k] = bucket
+  end
   for _, n in ipairs(NW.db.nodes[mapID] or {}) do
     local cx, cy = cellOf(n.x, n.y)
-    grid[key(n.kind, cx, cy)] = true
+    remember(n.kind, cx, cy, n.x, n.y)
   end
   return function(x, y, kind)
     local cx, cy = cellOf(x, y)
     for dx = -1, 1 do
       for dy = -1, 1 do
-        if grid[key(kind, cx + dx, cy + dy)] then return false end
+        local bucket = grid[key(kind, cx + dx, cy + dy)]
+        if bucket then
+          -- The grid only narrows the search. One cell width on either
+          -- axis is the merge radius, even on a non-square map.
+          for i = 1, #bucket, 2 do
+            local sx, sy = (x - bucket[i]) / cellX, (y - bucket[i + 1]) / cellY
+            if sx * sx + sy * sy < 1 then return false end
+          end
+        end
       end
     end
-    grid[key(kind, cx, cy)] = true
+    remember(kind, cx, cy, x, y)
     return true
   end
 end

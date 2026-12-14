@@ -392,10 +392,9 @@ local function modernScan()
   NW.currentTradeKey = key
   local okIDs, ids = pcall(T.GetAllRecipeIDs)
   if not okIDs or not ids or #ids == 0 then return true end
-  local scan = {}
+  local scan, known, missing = {}, {}, {}
   local skillNow = NW.ProfSkill(key)
   local colorsChanged = false
-  NW.charDB.known[key] = {} -- the full list is the truth: rebuild what you know
   local catNames, catOrder = {}, {}
   -- The game can hand back every profession's recipes: keep this one's
   local function mine(id, name)
@@ -407,7 +406,10 @@ local function modernScan()
   end
   for _, id in ipairs(ids) do
     local ok, info = pcall(T.GetRecipeInfo, id)
-    if ok and info and info.name and not info.isDummyRecipe and not info.isRecraft and mine(id, info.name) then
+    local skip = ok and info and (info.isDummyRecipe or info.isRecraft)
+    if not skip and (not ok or not info or not info.name or info.name == "") then
+      missing[id] = true
+    elseif not skip and mine(id, info.name) then
       local e = { id = id, icon = info.icon, learned = info.learned and true or false, diff = info.relativeDifficulty }
       if info.categoryID and T.GetCategoryInfo then
         local cname = catNames[info.categoryID]
@@ -438,13 +440,32 @@ local function modernScan()
         local okt, text = pcall(T.GetRecipeSourceText, id)
         if okt and type(text) == "string" and text ~= "" then e.source = text end
       end
-      if e.learned then remember(key, info.name) end
+      if e.learned then known[info.name] = true end
       if e.learned and info.relativeDifficulty ~= nil and noteColor(key, info.name, info.relativeDifficulty, skillNow) then colorsChanged = true end
       scan[info.name] = e
     end
   end
+  -- IDs can appear before their details, especially while switching professions.
+  -- Keep the last good records for unresolved IDs and apply the ones we did read.
+  if not next(scan) then return true end
+  if next(missing) then
+    local old = NW.charDB.recipeScan[key] or {}
+    local wasKnown = NW.charDB.known[key] or {}
+    for name, entry in pairs(old) do
+      if not scan[name] and (not entry.id or missing[entry.id]) then
+        scan[name] = entry
+        known[name] = wasKnown[name]
+      end
+    end
+    -- Recipes learned with the window closed may have no scan record yet.
+    for name in pairs(wasKnown) do
+      if not old[name] and not scan[name] then known[name] = true end
+    end
+  else
+    NW.charDB.recipeScanAt[key] = time()
+  end
+  NW.charDB.known[key] = known
   NW.charDB.recipeScan[key] = scan
-  NW.charDB.recipeScanAt[key] = time()
   if colorsChanged then NW.ApplyColors(key); NW.InvalidatePlans() end
   return true
 end
@@ -2078,6 +2099,10 @@ NW.PROF_TIPS = {
 -- its own window for that), and every batch takes a click of yours.
 ------------------------------------------------------------------------
 local function bagCount(id)
+  if ItemUtil and ItemUtil.GetCraftingReagentCount then
+    local ok, count = pcall(ItemUtil.GetCraftingReagentCount, id)
+    if ok and type(count) == "number" then return count end
+  end
   if C_Item and C_Item.GetItemCount then return C_Item.GetItemCount(id) or 0 end
   if GetItemCount then return GetItemCount(id) or 0 end
   return 0
@@ -2088,13 +2113,26 @@ local function knownRecipe(key, r)
   local scan = NW.charDB and NW.charDB.recipeScan[key]
   local e = scan and scan[r.name]
   if e and e.learned and e.id then return e end
+  -- A learn can precede the next full scan. Check only this exact recipe.
+  local T = C_TradeSkillUI
+  local id = (e and e.id) or r.spell
+  if id and T and T.GetRecipeInfo and NW.OpenTradeKey() == key then
+    local ok, info = pcall(T.GetRecipeInfo, id)
+    if ok and info and info.learned and info.name == r.name then return { id = id } end
+  end
 end
 
 -- How many you could make right now from your bags; nil if you can't craft
 -- it from here (not known, or the profession was never opened)
 function NW.CanCraft(key, r)
   if not (r and r.reagents and NW.ProfSkill(key)) then return nil end
-  if not knownRecipe(key, r) then return nil end
+  local entry = knownRecipe(key, r)
+  if not entry then return nil end
+  local T = C_TradeSkillUI
+  if T and T.GetRecipeInfo and NW.OpenTradeKey() == key then
+    local ok, info = pcall(T.GetRecipeInfo, entry.id)
+    if ok and info and type(info.numAvailable) == "number" then return info.numAvailable end
+  end
   local n
   for _, re in ipairs(r.reagents) do
     local can = math.floor(bagCount(re[1]) / re[2])

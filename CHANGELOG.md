@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The profession shopping list uses remaining material costs in both panes. A question mark flags missing prices and a tilde marks estimates. Profit no longer treats unpriced ingredients as free.
+- Recipe scans preserve previous results when the client is still loading. Create uses the open profession's available count, and the skill bar tracks rank changes.
+- Closing Professions stops background tab rebuilds. Filtering fish clears stale selections.
+- Routes turn back at open ends and stop counting extra laps while stationary. Map sizes can recover after loading. Reimport GatherMate2 to restore nearby nodes skipped by the old import.
+
 ## 1.12.0
 Professions now live inside the game's own Professions window. Open any profession and Nodewalker's pages are tabs along the bottom, built from the game's own frames, buttons and art, so they read and behave like the rest of the window. Item Finder, Consumes, Routes and Settings stay in the Nodewalker window, now in the game's own window frame.
 

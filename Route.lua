@@ -761,29 +761,53 @@ function NW.NextStop(mapID, px, py)
       local d = NW.Yards(mapID, px, py, st.x, st.y) or math.huge
       if d < bestD then best, bestD = i, d end
     end
-    prog = { index = best, visited = {}, startIndex = best }
+    prog = { index = best, visited = {}, startIndex = best, loopStarted = GetTime() }
     NW.progress[mapID] = prog
-    NW.session.loopStarted = NW.session.loopStarted or GetTime()
   end
   return route.stops[prog.index], prog.index, #route.stops
 end
 
-local function advance(mapID)
+local function advance(mapID, gathered)
   local route, prog = NW.db.routes[mapID], NW.progress[mapID]
-  if not route or not prog then return end
+  if not route or not prog or #route.stops < 2 then return end
   local now = GetTime()
   local respawn = NW.db.settings.respawnMinutes * 60
-  prog.visited[prog.index] = now
-  -- Move on, skipping stops picked too recently to have respawned.
-  for _ = 1, #route.stops do
-    prog.index = (prog.index % #route.stops) + 1
-    if prog.index == prog.startIndex then
-      NW.session.loops = NW.session.loops + 1
-      if NW.session.loopStarted then NW.session.lastLoopTime = now - NW.session.loopStarted end
-      NW.session.loopStarted = now
+  local n, current = #route.stops, prog.index
+  local last = prog.visited[current]
+  if gathered or not last or now - last >= respawn then prog.visited[current] = now end
+  local repeated = prog.previous == route.stops[current] -- reselected on the overlay
+  prog.previous = route.stops[current]
+
+  -- An open route omits cut -> cut+1. Turn round at either endpoint,
+  -- even when the cut is in the middle of the saved array.
+  local cut = route.open
+  local first = cut and (cut % n) + 1
+  local dir = cut and prog.direction or 1
+  if current == cut then dir = -1 elseif current == first then dir = 1 end
+  prog.direction = dir
+
+  -- Look ahead without changing progress. If everything ahead is cooling,
+  -- head for the adjacent stop, never back to the one we are standing on.
+  local target = (current - 1 + dir) % n + 1
+  local i, passingStart, crossedStart = target, false, target == prog.startIndex
+  while i ~= current do
+    if i == prog.startIndex then passingStart = true end
+    local seen = prog.visited[i]
+    if not seen or now - seen >= respawn then
+      target, crossedStart = i, passingStart
+      break
     end
-    local seen = prog.visited[prog.index]
-    if not seen or now - seen >= respawn then break end
+    if i == cut or i == first then break end
+    i = (i - 1 + dir) % n + 1
+  end
+  prog.index = target
+  -- On a there-and-back route a middle stop is passed twice per circuit.
+  local returnDir = prog.startIndex == first and -1 or 1
+  if not repeated and crossedStart and dir == returnDir then
+    local session = NW.session
+    session.loops = session.loops + 1
+    session.lastLoopTime = now - math.max(prog.loopStarted, session.started or 0)
+    prog.loopStarted = now
   end
 end
 
@@ -798,7 +822,11 @@ function NW.UpdateProgress(mapID, px, py)
   if not st then return end
   local d = NW.Yards(mapID, px, py, st.x, st.y)
   local s = NW.db.settings
-  if d and d <= math.max(s.arriveYards, (s.mergeYards or 100) * 0.35) then advance(mapID) end
+  if not d or d > math.max(s.arriveYards, (s.mergeYards or 100) * 0.35) then return end
+  -- Overlapping arrival circles must not alternate while standing still.
+  local prev = NW.progress[mapID].previous
+  if prev and prev ~= st and d >= (NW.Yards(mapID, px, py, prev.x, prev.y) or math.huge) then return end
+  advance(mapID)
 end
 
 -- Gathering at a stop also counts as reaching it.
@@ -807,5 +835,5 @@ table.insert(NW.gatherListeners, function(mapID, _, x, y)
   if not route or not prog then return end
   local st = route.stops[prog.index]
   local d = st and NW.Yards(mapID, x, y, st.x, st.y)
-  if d and d <= NW.db.settings.mergeYards then advance(mapID) end
+  if d and d <= NW.db.settings.mergeYards then advance(mapID, true) end
 end)

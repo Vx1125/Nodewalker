@@ -228,7 +228,10 @@ local mapSizeCache = {}
 function NW.MapSize(mapID)
   if not mapID then return nil end
   local cached = mapSizeCache[mapID]
-  if cached ~= nil then return cached and cached[1], cached and cached[2] end
+  if cached then
+    if cached[1] then return cached[1], cached[2] end
+    if GetTime() < cached.retryAt then return nil end
+  end
   local ok, _, p0 = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(0, 0))
   local ok2, _, p1 = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(1, 1))
   if ok and ok2 and p0 and p1 then
@@ -239,7 +242,9 @@ function NW.MapSize(mapID)
       return w, h
     end
   end
-  mapSizeCache[mapID] = false
+  -- World positions can be missing during a map change. Rate-limit retries
+  -- on unsupported maps without disabling this zone until the next reload.
+  mapSizeCache[mapID] = { retryAt = GetTime() + 1 }
   return nil
 end
 

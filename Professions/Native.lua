@@ -107,6 +107,10 @@ end
 local function MSx() return NW.ProfMS end -- the old page's helpers (Professions/UI.lua)
 
 local function money(c) return NW.Money(c, "mid") end
+local function quote(c, missing, estimate, short)
+  if missing and c == 0 then return "|cffff2020?|r" end
+  return (estimate and "~" or "") .. NW.Money(c, short) .. (missing and " |cffff2020+?|r" or "")
+end
 local function signed(c)
   if c >= 0 then return "|cff20ff20+|r" .. money(c) end
   return "|cffff2020-|r" .. money(-c)
@@ -182,11 +186,12 @@ local function fishDrive(t)
       else F.detail("Location", nil, "", "", {}) end
     elseif t == "finder" then
       F.items = F.finderItems()
-      local id = F.sel and tonumber(F.sel:match("^fish(%d+)"))
-      if not (id and F.FISH[id]) then
-        F.sel = F.items[1] and F.items[1].selKey
-        id = F.sel and tonumber(F.sel:match("^fish(%d+)"))
+      local selected = F.items[1]
+      for _, it in ipairs(F.items) do
+        if it.selKey == F.sel then selected = it; break end
       end
+      F.sel = selected and selected.selKey
+      local id = selected and selected.fish
       if #F.items == 0 then F.W.empty:SetText("No fish match.") end
       if id and F.FISH[id] then F.fishDetail(id) else F.detail("Fish", nil, "", "", {}) end
     elseif t == "journal" then
@@ -259,9 +264,18 @@ function build.leveling(key, rank)
     end
   end
   local prep = NW.PlanPrep and NW.PlanPrep(key, plan) or {}
-  N.saveForAlts(key, rank, to, plan)
+  -- Both panes use the same shortages. Plan spend also includes owned stock and fees.
+  local list, total = NW.ShoppingList(key, plan)
+  local missing, estimate
+  for _, e in ipairs(list) do
+    if e.buy > 0 then
+      if not e.cost then missing = true elseif e.src == "est" then estimate = true end
+    end
+  end
+  out.shopping, out.payment = list, quote(total, missing, estimate)
+  N.saveForAlts(key, rank, to, plan, list)
   out[#out + 1] = { id = "shop", shop = true, range = "|TInterface\\Icons\\INV_Misc_Bag_08:16:16:0:0:64:64:5:59:5:59|t",
-    label = "Shopping list", color = S.gold, right = money(plan.spend or plan.total), gap = 6 }
+    label = "Shopping list", color = S.gold, right = quote(total, missing, estimate, "gs"), gap = 6 }
   local cur
   for n, stp in ipairs(plan.steps) do
     local rk = rankOf(stp.from)
@@ -302,10 +316,11 @@ function build.leveling(key, rank)
 end
 
 -- Save for alts: this character's shopping list, kept for the Characters tab
-function N.saveForAlts(key, rank, to, plan)
+function N.saveForAlts(key, rank, to, plan, materials)
   local M = MSx()
   if not (M and M.snapshotShop and NW.AltTracked and NW.ProfSkill(key) and NW.AltTracked(M.charKey(), key)) then return end
-  local list = NW.ShoppingList(key, plan)
+  local list = {}
+  for i, e in ipairs(materials or NW.ShoppingList(key, plan)) do list[i] = e end
   local seen, n = {}, 0
   for _, stp in ipairs(plan.steps) do
     local r = stp.needsRecipe and stp.recipe
@@ -400,6 +415,7 @@ function build.profit(key)
           if cd then count = math.min(count, 1) end
           if not s.profitHaveMats or count > 0 then
             local profit, cost, sale, unknown, de = NW.RecipeProfit(r)
+            if unknown then profit = nil end
             cost = cost or 0
             local x = { r = r, profit = profit, cost = cost, sale = sale, unknown = unknown, de = de, cd = cd, count = count,
               roi = profit and cost > 0 and math.floor(profit / cost * 100 + 0.5) or nil, age = sale and NW.PriceAge and NW.PriceAge(r.item) or nil }
@@ -950,7 +966,7 @@ function build.characters()
       out[#out + 1] = { id = p.ck .. "|" .. p.key, alt = p, all = all, total = total, unpriced = unpriced, left = left,
         narrow = true, range = prof and prof.icon and ("|T%s:16:16:0:0:64:64:5:59:5:59|t"):format(prof.icon) or "",
         label = ("%s  |cff808080%s|r"):format(p.label, prof and prof.name or p.key), color = p.me and S.gold or S.text,
-        right = left == 0 and "|cff40bf40Done|r" or money(total) }
+        right = left == 0 and "|cff40bf40Done|r" or quote(total, (unpriced or 0) > 0, false, "gs") }
     end
   end
   return out, #out == 0 and "No saved lists.\n\nLeveling: Shopping list, Save for alts." or nil
@@ -1057,12 +1073,12 @@ function detail.leveling(key, rank, row)
   W.reagentsLabel:SetText(REAGENTS)
   if row.shop then
     setHead("Interface\\Icons\\INV_Misc_Bag_08", "Shopping list", S.gold, ("Whole plan to %d"):format(rows.to or 300))
-    local list, total = NW.ShoppingList(key, rows.plan)
+    local list = rows.shopping
     local items = {}
     for _, e in ipairs(list) do items[#items + 1] = { e.id, e.have or 0, e.need, e.cost } end
     W.reagentsLabel:SetText("Materials:")
     fillItems(items)
-    W.stats:SetText(("|cffffd100To buy:|r  %s"):format(NW.Money(total)))
+    W.stats:SetText("|cffffd100To buy:|r  " .. rows.payment)
     -- your own profession: keep the list where your other characters see it (Characters)
     local M = MSx()
     if M and M.setTracked and NW.ProfSkill(key) then
@@ -1139,7 +1155,7 @@ function detail.leveling(key, rank, row)
   local l = {}
   local spare = stp.spare and stp.spare > 0 and ("  |cff808080(%d spare)|r"):format(stp.spare) or ""
   l[#l + 1] = ("|cffffd100Crafts:|r  %d%s"):format(stp.crafts or 0, spare)
-  if stp.spend or stp.cost then l[#l + 1] = ("|cffffd100Cost:|r  %s"):format(NW.Money(stp.spend or stp.cost)) end
+  if stp.spend or stp.cost then l[#l + 1] = "|cffffd100Step total:|r  " .. quote(stp.spend or stp.cost, (stp.unknown or 0) > 0, (r.guessExtra or 0) > 0) end
   if stp.fee then l[#l + 1] = ("|cffffd100Trainer:|r  %s"):format(NW.Money(stp.fee)) end
   W.stats:SetText(table.concat(l, "\n"))
   -- a step you can't craft yet: where its recipe comes from (no Create until you know it);
@@ -1173,18 +1189,26 @@ function detail.missing(key, rank, row)
     if p then l[#l + 1] = ("|cffffd100Recipe:|r  %s"):format(NW.Money(p)) end
   end
   -- what one craft costs in materials, and what of that you'd still buy
-  local total, buy, unknown = 0, 0, false
+  local total, buy = 0, 0
+  local unknown, missing, estimated, buyEstimate, owned
   for _, re in ipairs(r.reagents or {}) do
-    local p = NW.Price(re[1])
+    local p, src = NW.Price(re[1])
+    local short = math.max(0, re[2] - NW.ItemCount(re[1]))
+    if short < re[2] then owned = true end
     if p then
       total = total + p * re[2]
-      buy = buy + p * math.max(0, re[2] - NW.ItemCount(re[1]))
+      buy = buy + p * short
+      if src == "est" then
+        estimated = true
+        if short > 0 then buyEstimate = true end
+      end
     else
       unknown = true
+      if short > 0 then missing = true end
     end
   end
-  l[#l + 1] = ("|cffffd100Materials:|r  %s%s%s"):format(NW.Money(total), unknown and "  |cffff2020+?|r" or "",
-    buy ~= total and ("   |cffffd100To buy:|r  %s"):format(NW.Money(buy)) or "")
+  l[#l + 1] = "|cffffd100Materials:|r  " .. quote(total, unknown, estimated) ..
+    (owned and "   |cffffd100To buy:|r  " .. quote(buy, missing, buyEstimate) or "")
   W.stats:SetText(table.concat(l, "\n"))
   if r.knownNow then
     setCreate(key, r, NW.CanCraft(key, r) or 0)
@@ -1327,7 +1351,7 @@ local lastView
 
 -- Draw the rows already built: what a click on a row needs (no re-planning, no re-pricing)
 function N.Render()
-  if not (page and page:IsShown()) then return end
+  if view == "recipes" or not (page and page:IsVisible()) then return end
   local key = pageKey()
   if not key then return end
   local rank = NW.ProfSkill(key)
@@ -1425,13 +1449,13 @@ end
 
 -- Build the rows again (plans, prices, bags or filters changed), then draw
 function N.Refresh()
-  if not (page and page:IsShown()) then return end
+  if view == "recipes" or not (page and page:IsVisible()) then return end
   local key, prof, browsing = pageKey()
   if not key then return end
-  local rank = NW.ProfSkill(key)
+  local rank, cap = NW.ProfSkill(key)
 
   -- the rank bar and background follow the profession and your skill, not every redraw
-  local now = key .. ":" .. tostring(rank) .. (browsing and ":b" or "")
+  local now = key .. ":" .. tostring(rank) .. ":" .. tostring(cap) .. (browsing and ":b" or "")
   if shownFor ~= now then
     shownFor = now
     local info = not browsing and Professions and Professions.GetProfessionInfo and Professions.GetProfessionInfo()
@@ -1475,7 +1499,7 @@ end
 -- the fishing guide's own buttons redraw it: redraw here too (never from inside a redraw)
 local fishQueued
 fishRefresh = function()
-  if fishQueued or not (page and page:IsShown()) or pageKey() ~= "fishing" then return end
+  if fishQueued or view == "recipes" or not (page and page:IsVisible()) or pageKey() ~= "fishing" then return end
   fishQueued = true
   C_Timer.After(0, function() fishQueued = false; N.Refresh() end)
 end
@@ -2048,6 +2072,9 @@ local function buildAll()
   f:HookScript("OnShow", queueSync)
   -- closed: the overview is the overview again next time
   f:HookScript("OnHide", function()
+    -- Hiding the host alone leaves the child's shown flag set. Let sync
+    -- choose the right page before another OnShow can rebuild its rows.
+    page:Hide()
     if onBook then onBook = false; view = tradeView or view end
     bookHidden = false
     browse = nil
@@ -2283,7 +2310,7 @@ NW.On("TRADE_SKILL_LIST_UPDATE", function() if frame then queueSync() end end)
 NW.On("ADDON_LOADED", function(name) if name == "Blizzard_Professions" then C_Timer.After(0, buildAll) end end)
 local pending, lastGuide = nil, 0
 local function later()
-  if pending or not (page and page:IsShown()) then return end
+  if pending or view == "recipes" or not (page and page:IsVisible()) then return end
   pending = true
   -- the fishing guide re-plans on every catch: at most once in 15 seconds
   local wait = 0.4
