@@ -1186,6 +1186,13 @@ function detail.leveling(key, rank, row)
   l[#l + 1] = ("|cffffd100Crafts:|r  %d%s"):format(stp.crafts or 0, spare)
   if stp.spend or stp.cost then l[#l + 1] = ("|cffffd100Cost:|r  %s"):format(NW.Money(stp.spend or stp.cost)) end
   if stp.fee then l[#l + 1] = ("|cffffd100Trainer:|r  %s"):format(NW.Money(stp.fee)) end
+  if stp.needsRecipe and r.recipeItem then
+    -- what the recipe itself costs, and how long since one was listed
+    local rp, rsrc = NW.Price(r.recipeItem)
+    local age = rp and rsrc == "ah" and NW.PriceAge and NW.PriceAge(r.recipeItem)
+    l[#l + 1] = ("|cffffd100Recipe:|r  %s%s"):format(rp and NW.Money(rp) or "|cffff2020no price|r",
+      age and age >= 1 and ("  |cff808080(last seen %dd ago)|r"):format(age) or "")
+  end
   W.stats:SetText(table.concat(l, "\n"))
   -- a step you can't craft yet: where its recipe comes from (no Create until you know it);
   -- one you can: Create and its recipe page

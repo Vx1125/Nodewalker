@@ -1457,7 +1457,10 @@ function NW.BuildPlan(key, from, to)
     else
       local price, src = nil, nil
       if r.recipeItem then price, src = NW.Price(r.recipeItem) end
-      local priced = price and (src == "ah" or src == "vendor")
+      -- an auction price Auctionator hasn't seen for two days is a memory, not a listing
+      -- (Pattern: Barbaric Gloves, none for sale): not a price to plan on
+      local age = price and src == "ah" and NW.PriceAge and NW.PriceAge(r.recipeItem)
+      local priced = price and (src == "vendor" or (src == "ah" and not (age and age >= 2)))
       onceOf[i] = priced and price or 10000 -- unpriced: assume about 1g
       if priced then buyOf[i] = price end
       -- not on the auction house: plan it only if a vendor on your side (or a neutral one) sells it; a drop,
