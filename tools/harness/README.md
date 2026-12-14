@@ -65,7 +65,7 @@ The load report lists:
 | `t.lua`, `suite.py` | the test API and runner |
 | `dump.lua`, `render.py`, `shots.py` | the scene as JSON, the wireframe renderer, `--shots` |
 | `allowlist.json` | accepted layout findings, each with its reason (see above) |
-| `tests/` | `00_mock` (the mock checks itself), `01_load`, `02_professions` (every profession, three skills, both template modes), `03_overview`, `04_actions`, `05_picker` (every profession in two clicks from every tab and state), `06_controls` (each row kind shows only its own controls, whatever was selected before), `07_window` (the Nodewalker window's pages, Routes, the route editor), `08_regressions` (what the owner reported in game, one case each) |
+| `tests/` | `00_mock` (the mock checks itself), `01_load`, `02_professions` (every profession, three skills, both template modes), `03_overview`, `04_actions`, `05_picker` (every profession in two clicks from every tab and state), `06_controls` (each row kind shows only its own controls, whatever was selected before), `07_window` (the Nodewalker window's pages, Routes, the route editor), `08_regressions` (what the owner reported in game, one case each), `09_plan_states` (draft/locked and every lock trigger, waiting texts, blocked steps and Replace, Shopping list totals vs `NW.PlanCosts` for every profession at 1/150/250 in both spares modes, Search AH, Spares, every plan consumer fed blocked/No recipe/draft plans), `10_playthrough` (per crafting profession: skill 1, buy exactly the list, craft 1-300 through Create with seeded luck; `NW_PLAY=key` runs one, `NW_SEED=n` another luck) |
 
 ## Writing a scenario
 
@@ -96,6 +96,8 @@ T.case("tailoring 120: Leveling, then craft", function()
   T.ok(#p.steps > 0, "a plan"); T.eq(#T.errorsSince(), 0, "no Lua errors")
 end)
 ```
+
+Errands and the page as text: `SC.detail()` (the detail panel: name, sub, note, stats, `money[label]` in copper, items with have/need, buttons by text), `SC.selected()`, `SC.selectWhere(fn(row))` (by Native's row table), `SC.coins(text)`, `SC.buy(id, n)`, `SC.useRecipe(key, itemID, name)`, `SC.trainRecipe(key, name, fee)`, `SC.trainRank(key)` (fee, quest items, new cap), `SC.luck(seed)` (seeded skill-ups at the engine's chance; `nil`: the deterministic share), `WOW.stopCraft()` (queued crafts stop), `WOW.ahListings({ [id] = { {unit, count} } })` (Auctionator's ScanResultsUpdate).
 
 Also: `SC.picker()` (the profession picker shown: the rank bar's arrow or the dropdown at the top
 right), `SC.browse(name)` (pick a profession through it, returns the clicks it took: 0 if shown, else 2),

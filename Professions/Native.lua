@@ -1345,7 +1345,7 @@ function detail.leveling(key, rank, row)
   -- (the planner's: materials bought for this step, its recipe, the trainer and the next rank)
   if stp.spend or stp.cost then l[#l + 1] = ("|cffffd100Cost:|r  %s"):format(NW.Money(stp.spend or stp.cost)) end
   if stp.fee then l[#l + 1] = ("|cffffd100Trainer:|r  %s"):format(NW.Money(stp.fee)) end
-  if stp.needsRecipe and stp.recipeFirst then
+  if stp.needsRecipe and stp.recipeFirst and not stp.blocked then
     -- what the recipe itself costs (paid on its first step), and how long since one was listed
     local age = stp.recipeHow == "ah" and stp.recipeCost and r.recipeItem and NW.PriceAge and NW.PriceAge(r.recipeItem)
     l[#l + 1] = ("|cffffd100Recipe:|r  %s%s"):format(stp.recipeOwned and (HEX.green .. "In bags|r")

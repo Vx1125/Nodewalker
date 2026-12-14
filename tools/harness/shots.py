@@ -97,6 +97,66 @@ def window_pages(outdir):
     shoot(lua, outdir, "game-route-editor", root='rawget(_G, "NodewalkerBigMap")')
 
 
+STATE_CHAR = 'SC.character{ profs = { %s }, known = { tailoring = "trainer", leatherworking = "trainer", enchanting = "trainer" }, money = 50000000%s }'
+SELECT_SHOP = 'SC.selectWhere(function(r) return r.shop end)'
+
+
+def state_pages(outdir):
+    """The plan's states (Kit v2): draft, locked, waiting for recipes and for prices, a blocked step
+    (its row, its detail, the Shopping list saying so), a long reason, and the Shopping list's detail
+    with recipes, training and materials."""
+    # draft, then locked, on a plan with bought recipes (recipes, training and materials in the detail)
+    lua = fresh()
+    lua.execute(STATE_CHAR % ("tailoring = 160", ""))
+    lua.execute('SC.load(); SC.NW.db.settings.planRecipeItems = true; SC.open("tailoring"); SC.tab("Leveling"); SC.settle(2)')
+    lua.execute(SELECT_SHOP)
+    shoot(lua, outdir, "state-draft-shopping-list")
+    lua.execute('SC.detail().buttons["Lock plan"]:Click(); SC.settle(1); ' + SELECT_SHOP)
+    shoot(lua, outdir, "state-locked-shopping-list")
+    # blocked: a bought recipe's listing goes stale
+    lua.execute("""
+      local NW, key = SC.NW, "tailoring"
+      local plan = SC.NW.Native.Debug().rows.plan
+      NW.PlanCosts(key, plan)
+      for _, st in ipairs(plan.steps) do
+        local r = st.recipe
+        if not SHOT_TARGET and r and st.recipeFirst and st.recipeHow == "ah" then
+          WOW.ah[r.recipeItem].age = 9; NW.InvalidatePlans()
+          if NW.Obtainable(key, r) then WOW.ah[r.recipeItem].age = 0 else SHOT_TARGET = r end
+        end
+      end
+      WOW.ahUpdated(); SC.settle(3)
+    """)
+    lua.execute(SELECT_SHOP)
+    shoot(lua, outdir, "state-blocked-shopping-list")
+    lua.execute('SC.selectWhere(function(r) return r.step and r.step.recipe == SHOT_TARGET and not r.prep end)')
+    shoot(lua, outdir, "state-blocked-step")
+    lua.execute("""
+      for _, st in ipairs(SC.NW.Native.Debug().rows.plan.steps) do if st.recipe == SHOT_TARGET then st.blocked = "Reputation too low: Cenarion Circle" end end
+      SC.NW.Native.Refresh()
+      SC.selectWhere(function(r) return r.step and r.step.recipe == SHOT_TARGET and not r.prep end)
+    """)
+    shoot(lua, outdir, "state-blocked-step-long-reason")
+    lua.execute('SC.detail().buttons.Replace:Click(); SC.settle(3); ' + SELECT_SHOP)
+    shoot(lua, outdir, "state-replaced-shopping-list")
+    # waiting for recipes (a learned profession whose recipes were never read)
+    lua = fresh()
+    lua.execute(STATE_CHAR % ("tailoring = 80", ""))
+    lua.execute('SC.load(); SC.overview(); SC.NW.Native.Browse("tailoring", "leveling"); SC.settle(1)')
+    shoot(lua, outdir, "state-waiting-recipes")
+    # waiting for prices (Auctionator, no scan yet)
+    lua = fresh()
+    lua.execute(STATE_CHAR % ("leatherworking = 80", ", ah = {}"))
+    lua.execute('SC.load(); SC.open("leatherworking"); SC.tab("Leveling"); SC.settle(2)')
+    shoot(lua, outdir, "state-waiting-prices")
+    # Enchanting from 1: a make-first part before the tool made from it; a step with its Keep
+    lua = fresh()
+    lua.execute(STATE_CHAR % ("enchanting = 1", ""))
+    lua.execute('SC.load(); SC.open("enchanting"); SC.tab("Leveling"); SC.settle(2)')
+    lua.execute('SC.selectWhere(function(r) return r.tool end)')
+    shoot(lua, outdir, "state-enchanting-1-tool-after-part")
+
+
 PROFESSIONS = ["alchemy", "blacksmithing", "enchanting", "engineering", "leatherworking", "tailoring", "cooking", "firstaid",
                "fishing", "mining", "herbalism"]
 
@@ -106,10 +166,14 @@ def main(outdir, labels=False):
     LABELS = labels
     t0 = time.time()
     os.makedirs(outdir, exist_ok=True)
+    if os.environ.get("NW_SHOTS_ONLY") == "states":
+        state_pages(outdir)
+        return 0
     for key in PROFESSIONS:
         profession_pages(outdir, key, 150)
     overview_pages(outdir)
     window_pages(outdir)
     profession_pages(outdir, "tailoring", 150, no_templates=True)
+    state_pages(outdir)
     print("shots: %s (%.1fs)" % (outdir, time.time() - t0))
     return 0
