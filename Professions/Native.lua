@@ -418,6 +418,7 @@ function detail.leveling(key, rank, row)
     fillItems({})
     W.stats:SetText(stp.rankFee and ("|cffffd100Cost:|r  %s"):format(NW.Money(stp.rankFee)) or "")
     if mapID and x and y then
+      W.map:SetText("Show trainer")
       W.map:Show()
       W.map.go = function() NW.PinMap(mapID, x, y, who) end
     end
@@ -462,6 +463,21 @@ function detail.missing(key, rank, row)
     end
   end
   W.stats:SetText(table.concat(l, "\n"))
+  -- where to get it: the vendor who sells the recipe, or the trainer who teaches it
+  local who, mapID, x, y, text
+  local v = r.recipeItem and NW.RecipeVendors and NW.RecipeVendors(r.recipeItem)[1]
+  if v and v.ok and v.mapID then
+    who, mapID, x, y, text = v.name, v.mapID, v.x, v.y, "Show vendor"
+  elseif (r.src == "trainer" or r.src == "rank") and NW.TrainerStatus then
+    local _, _, tl = NW.TrainerStatus(key, r, rank)
+    local t1 = tl and tl[1]
+    if t1 and t1.mapID then who, mapID, x, y, text = t1.name, t1.mapID, t1.x, t1.y, "Show trainer" end
+  end
+  if mapID then
+    W.map:SetText(text)
+    W.map:Show()
+    W.map.go = function() NW.PinMap(mapID, x, y, who) end
+  end
 end
 
 function detail.profit(key, rank, row)
@@ -964,7 +980,7 @@ local function buildPage()
       UIErrorsFrame:AddMessage(NW.HasAuctionator and not NW.HasAuctionator() and "Needs Auctionator" or "Open the auction house", 1, 0.1, 0.1)
     end
   end
-  W.map = bottomButton("Show on map", 130)
+  W.map = bottomButton("Show vendor", 130)
   W.map:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -9, 7)
   W.map:Hide()
   setDetailShown(false)
