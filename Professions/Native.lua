@@ -586,10 +586,12 @@ local function getItemRow(i)
   r.tex:SetPoint("LEFT", 2, 0)
   -- the reagent slot's art behind and around the icon (ProfessionsButtonTemplate)
   local slotBg = r:CreateTexture(nil, "BACKGROUND")
+  r.slotBg = slotBg
   slotBg:SetPoint("TOPLEFT", r.tex, -2, 2)
   slotBg:SetPoint("BOTTOMRIGHT", r.tex, 2, -2)
   if not UI.SetAtlas(slotBg, "Professions-Slot-bg") then slotBg:Hide() end
   local slotFrame = r:CreateTexture(nil, "OVERLAY")
+  r.slotFrame = slotFrame
   slotFrame:SetPoint("TOPLEFT", r.tex, -2, 2)
   slotFrame:SetPoint("BOTTOMRIGHT", r.tex, 2, -2)
   if not UI.SetAtlas(slotFrame, "Professions-Slot-Frame") then slotFrame:Hide() end
@@ -637,7 +639,20 @@ local function fillItems(items)
     local r = getItemRow(i)
     local id, have, need = it[1], it[2], it[3]
     r.id = id
-    if it.text then
+    -- a group's header ("Auction house", "Vendor"): its name alone, low in the row, no slot
+    local head = it.header ~= nil
+    r.tex:SetShown(not head)
+    if r.slotBg.SetAlpha then r.slotBg:SetAlpha(head and 0 or 1); r.slotFrame:SetAlpha(head and 0 or 1) end
+    if head and not r.head then
+      r.head = fs(r, "GameFontNormal")
+      r.head:SetPoint("BOTTOMLEFT", 2, 4)
+    end
+    if r.head then r.head:SetText(head and it.header or ""); r.head:SetShown(head) end
+    r.header = head and it.header or nil
+    if head then
+      r.text:SetText("")
+      r.price:SetText("")
+    elseif it.text then
       -- a plain line (a fish, a trainer): its own text, icon and right side
       r.tex:SetTexture(it.icon or (id and NW.ItemIcon(id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
       r.text:SetText(it.text)
@@ -656,7 +671,8 @@ local function fillItems(items)
       local buy = math.max(0, need - have)
       -- what you'd pay for the part you're short; in grey, what the ones you have are worth
       r.price:SetText((buy > 0 and it[4] and NW.Money(it[4])) or (buy == 0 and it[5] and (HEX.dim .. NW.Money(it[5]) .. "|r")) or "")
-      if buy > 0 and name then W.short[#W.short + 1] = { name, buy } end
+      -- (what a vendor sells isn't searched for on the auction house)
+      if buy > 0 and name and not NW.IsVendor(id) then W.short[#W.short + 1] = { name, buy } end
     end
     r:Show()
   end
@@ -1254,7 +1270,13 @@ function detail.leveling(key, rank, row)
         -- an auction-house recipe goes into Search AH with the materials: one trip buys the lot
         buy = (e.how == "ah" and not e.owned and not e.blocked and name) or nil }
     end
-    for _, e in ipairs(c.list or {}) do items[#items + 1] = { e.id, e.have or 0, e.need, e.cost } end
+    -- the auction house's, then what vendors sell (at the vendor's price), each under its header
+    local nAH, nVendor = 0, 0
+    for _, e in ipairs(c.list or {}) do if e.src == "vendor" then nVendor = nVendor + 1 else nAH = nAH + 1 end end
+    if nAH > 0 and nVendor > 0 then items[#items + 1] = { header = "Auction house" } end
+    for _, e in ipairs(c.list or {}) do if e.src ~= "vendor" then items[#items + 1] = { e.id, e.have or 0, e.need, e.cost } end end
+    if nVendor > 0 then items[#items + 1] = { header = "Vendor" } end
+    for _, e in ipairs(c.list or {}) do if e.src == "vendor" then items[#items + 1] = { e.id, e.have or 0, e.need, e.cost } end end
     W.reagentsLabel:SetText(nRecipes > 0 and "Recipes and materials" or "Materials")
     fillItems(items)
     W.search.lockKey = key
@@ -1263,8 +1285,8 @@ function detail.leveling(key, rank, row)
     if nRecipes > 0 and (c.recipes > 0 or unpriced ~= "") then l[#l + 1] = ("|cffffd100Recipes:|r  %s%s"):format(NW.Money(c.recipes), unpriced) end
     local train = (c.trainerFees or 0) + (c.rankFees or 0)
     if train > 0 then l[#l + 1] = ("|cffffd100Training:|r  %s"):format(NW.Money(train)) end
-    local mats = (c.materials or 0) + (c.tools or 0) + (c.questItems or 0)
-    if #l > 0 then l[#l + 1] = ("|cffffd100Materials:|r  %s"):format(NW.Money(mats)) end
+    if (c.auction or 0) > 0 then l[#l + 1] = ("|cffffd100Auction:|r  %s"):format(NW.Money(c.auction)) end
+    if (c.vendor or 0) > 0 then l[#l + 1] = ("|cffffd100Vendor:|r  %s"):format(NW.Money(c.vendor)) end
     l[#l + 1] = ("|cffffd100To buy:|r  %s%s"):format(NW.Money(c.total), unpriced)
     W.stats:SetText(table.concat(l, "\n"))
     -- the plan's state: a draft follows prices until you act on it; locked, it stays as it is
@@ -2063,8 +2085,14 @@ local function buildControls(list)
   local planOpts = menuButton(list, 100, true, function() return "Options" end, function(root)
     local key = pageKey()
     root:CreateTitle("Strategy")
+    -- Guide: the leveling guide's route (settings.planMode); the others are the price planner's
+    local function guided() return NW.PlanMode(key) == "guide" end
+    if key and NW.ROUTES and NW.ROUTES[key] then
+      root:CreateRadio("Guide", guided, function() st().planStrategy = nil; NW.SetPlanMode("guide"); changed() end)
+    end
     for _, o in ipairs({ { false, "Cheapest" }, { "crafts", "Fewest crafts" }, { "known", "Known recipes" } }) do
-      root:CreateRadio(o[2], function() return (st().planStrategy or false) == o[1] end, function() st().planStrategy = o[1] or nil; changed() end)
+      root:CreateRadio(o[2], function() return not guided() and (st().planStrategy or false) == o[1] end,
+        function() st().planStrategy = o[1] or nil; NW.SetPlanMode("cheapest"); changed() end)
     end
     if key == "cooking" then
       root:CreateTitle("Ingredients")
@@ -2490,7 +2518,7 @@ local function buildPage()
   -- totals: one line each, bottom up, wrapping inside the panel; the materials end above them
   -- (one font string per line: coins in multi-line text drift off their line)
   local statLines = {}
-  for i = 1, 4 do
+  for i = 1, 5 do
     local t = fs(det, "GameFontHighlight")
     -- (its natural size, as the reagent prices are: coins sit off the line in a sized, wrapping string)
     if i == 1 then t:SetPoint("BOTTOMLEFT", det, "BOTTOMLEFT", 28, 16) else t:SetPoint("BOTTOMLEFT", statLines[i - 1], "TOPLEFT", 0, 8) end

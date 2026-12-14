@@ -86,6 +86,7 @@ def main():
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
     g = lua.globals()
     g.SRC = a.src.rstrip("/") + "/"
+    g.PLAN_MODE = os.environ.get("NW_PLAN_MODE") or None
     for f in ("mock.lua", "lib.lua", "props.lua"):
         lua.execute('dofile("%s")' % os.path.join(HERE, f).replace("\\", "/"))
     lua.execute("M.boot()")

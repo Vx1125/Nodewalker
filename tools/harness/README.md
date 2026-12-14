@@ -23,7 +23,8 @@ python3 tools/harness/run.py --shots /tmp/shots # one wireframe PNG per page (--
 `--all` runs each case in a fresh mock (its own character and addon load), two at a time
 (`NW_HARNESS_JOBS=1` for one), prints one line per case, then a summary: cases passed/failed,
 distinct layout findings, and the unmocked APIs the run hit most. Full results go to
-`/home/claude/reports/harness-last-run.json` (`NW_HARNESS_REPORTS` to move it). The exit status is
+`/home/claude/reports/harness-last-run.json` (`NW_HARNESS_REPORTS` to move it; `NW_HARNESS_CACHE` moves the
+template cache from `/tmp/nw_harness_cache`, for two checkouts running at once). The exit status is
 non-zero when a case fails (a failed check, any Lua error, or an "error in EVENT" line the addon
 printed) **or when any layout finding is not on the allowlist**.
 
@@ -65,7 +66,7 @@ The load report lists:
 | `t.lua`, `suite.py` | the test API and runner |
 | `dump.lua`, `render.py`, `shots.py` | the scene as JSON, the wireframe renderer, `--shots` |
 | `allowlist.json` | accepted layout findings, each with its reason (see above) |
-| `tests/` | `00_mock` (the mock checks itself), `01_load`, `02_professions` (every profession, three skills, both template modes), `03_overview`, `04_actions`, `05_picker` (every profession in two clicks from every tab and state), `06_controls` (each row kind shows only its own controls, whatever was selected before), `07_window` (the Nodewalker window's pages, Routes, the route editor), `08_regressions` (what the owner reported in game, one case each), `09_plan_states` (draft/locked and every lock trigger, waiting texts, blocked steps and Replace, Shopping list totals vs `NW.PlanCosts` for every profession at 1/150/250 in both spares modes, Search AH, Spares, every plan consumer fed blocked/No recipe/draft plans), `10_playthrough` (per crafting profession: skill 1, buy exactly the list, craft 1-300 through Create with seeded luck; `NW_PLAY=key` runs one, `NW_SEED=n` another luck) |
+| `tests/` | `00_mock` (the mock checks itself), `01_load`, `02_professions` (every profession, three skills, both template modes), `03_overview`, `04_actions`, `05_picker` (every profession in two clicks from every tab and state), `06_controls` (each row kind shows only its own controls, whatever was selected before), `07_window` (the Nodewalker window's pages, Routes, the route editor), `08_regressions` (what the owner reported in game, one case each), `09_plan_states` (draft/locked and every lock trigger, waiting texts, blocked steps and Replace, Shopping list totals vs `NW.PlanCosts` for every profession at 1/150/250 in both spares modes, Search AH, Spares, every plan consumer fed blocked/No recipe/draft plans), `10_playthrough` (per crafting profession: skill 1, buy exactly the list, craft 1-300 through Create with seeded luck; `NW_PLAY=key` runs one, `NW_SEED=n` another luck), `11_guide_routes` (Guide plans: each profession's 1-300 shopping list against the guide's material lists by bracket (`routes_site.lua`, written with `Professions/Routes.lua` by `tools/build_routes.py`), Blacksmithing 1-150 on the page, part of a step, the fallbacks on Skip and on a recipe that can't be had, Guide / Cheapest in Options, plans locked before guide plans, and the Shopping list's Auction house / Vendor groups) |
 
 ## Writing a scenario
 
