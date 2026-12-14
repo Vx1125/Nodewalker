@@ -578,3 +578,50 @@ function P.walk(c, check)
   check("average luck: the recipes stay as bought for", badNames == nil, badNames)
   check("average luck: nothing more to buy at any step", bad == nil, bad)
 end
+
+-- P-perf: what a redraw costs after each kind of event, and that nothing re-plans on its own.
+-- Times are wall-clock milliseconds in this Lua (not the game's): compare them with each other only.
+function P.perf(c, check)
+  H.setup(c)
+  local key = c.key
+  local function draw() local p = plan(c); NW.ShoppingList(key, p); NW.PlanPrep(key, p); return p end
+  local function timed(n, f)
+    local p0, h0, t0 = M.count.price, M.count.iteminfo, os.clock()
+    for i = 1, n do f(i) end
+    return (os.clock() - t0) * 1000 / n, (M.count.price - p0) / n, (M.count.iteminfo - h0) / n
+  end
+  -- (the first plan of the session is left out of the timings: it also builds one-time tables)
+  draw(); NW.InvalidatePlans(); M.advance(4)
+  local m = {}
+  m.cold_ms = timed(3, function() NW.InvalidatePlans(); M.advance(4); draw() end)
+  m.redraw_ms = timed(20, function() draw() end)
+  H.buyAll(key, plan(c))
+  draw()
+  local bagPrices
+  m.bag_ms, bagPrices = timed(20, function(i) M.bags[990000 + i] = 1; M.fire("BAG_UPDATE_DELAYED"); M.advance(4); draw() end)
+  m.bag_price_lookups = bagPrices
+  local skillPrices
+  m.craft_ms, skillPrices = timed(10, function(i) M.fire("TRADE_SKILL_UPDATE"); M.advance(4); draw() end)
+  m.scan_ms = timed(5, function(i) M.newScan(); draw() end)
+  check("a bag event looks up no auction price", bagPrices == 0, ("%.0f lookups per event"):format(bagPrices))
+  check("a finished craft (TRADE_SKILL_UPDATE) looks up no auction price", skillPrices == 0, ("%.0f lookups per event"):format(skillPrices))
+  -- one reagent's item info never arrives; other addons' item info keeps arriving
+  local stuck
+  for _, r in ipairs(NW.RECIPES[key]) do
+    for _, re in ipairs(r.reagents) do
+      local id = re[1]
+      if not stuck and not M.ah[id] and not NW.VENDOR_PRICES[id] and not NW.db.vendorPrices[id] then stuck = id end
+    end
+  end
+  if not stuck then stuck = NW.RECIPES[key][1].reagents[1][1]; M.ah[stuck] = nil end
+  M.unloaded[stuck or 0] = true
+  M.reload(); draw(); M.advance(10); draw()
+  local _, loopPrices, loopInfo = timed(20, function(i) M.fire("GET_ITEM_INFO_RECEIVED", 880000 + i, true); M.advance(5); draw() end)
+  m.loop_price_lookups, m.loop_iteminfo = loopPrices, loopInfo
+  check("item info for other items doesn't re-plan", loopPrices == 0 and loopInfo == 0, ("%.0f price lookups and %.0f item lookups per unrelated event"):format(loopPrices, loopInfo))
+  -- and the stuck item itself "arriving" again and again stops mattering
+  timed(10, function(i) M.fire("GET_ITEM_INFO_RECEIVED", stuck, true); M.advance(5); draw() end)
+  local _, _, stuckLate = timed(10, function(i) M.fire("GET_ITEM_INFO_RECEIVED", stuck, true); M.advance(5); draw() end)
+  check("an item that never loads stops re-planning", stuckLate == 0, ("%.0f item lookups per event after ten tries"):format(stuckLate))
+  check("(info) timings", true, "", m)
+end

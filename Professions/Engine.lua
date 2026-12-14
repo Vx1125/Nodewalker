@@ -395,6 +395,7 @@ local function modernScan()
   local scan = {}
   local skillNow = NW.ProfSkill(key)
   local colorsChanged = false
+  local knownBefore = NW.charDB.known[key] or {}
   NW.charDB.known[key] = {} -- the full list is the truth: rebuild what you know
   local catNames, catOrder = {}, {}
   -- The game can hand back every profession's recipes: keep this one's
@@ -443,9 +444,15 @@ local function modernScan()
       scan[info.name] = e
     end
   end
+  local first = NW.charDB.recipeScanAt[key] == nil
   NW.charDB.recipeScan[key] = scan
   NW.charDB.recipeScanAt[key] = time()
-  if colorsChanged then NW.ApplyColors(key); NW.InvalidatePlans() end
+  -- did what you know change? (the planner works its picks out again only then)
+  local knownNow, changed = NW.charDB.known[key], first
+  for name in pairs(knownNow) do if not knownBefore[name] then changed = true break end end
+  if not changed then for name in pairs(knownBefore) do if not knownNow[name] then changed = true break end end end
+  if colorsChanged then NW.ApplyColors(key); changed = true end
+  if changed then NW.InvalidatePlans(true) end
   return true
 end
 
@@ -481,7 +488,9 @@ local function scanTradeSkill()
           end
         end
       end
-      if changed then NW.ApplyColors(key); NW.InvalidatePlans() end
+      if changed then NW.ApplyColors(key) end
+      -- (this API lists only what you know: a new name is a new recipe)
+      NW.InvalidatePlans(true)
     end
   end
 end
@@ -554,7 +563,7 @@ local function scanTrainer()
     if t.max > all.max then all.max = t.max end
     NW.db.trainerSeen[key] = all
   end
-  NW.InvalidatePlans()
+  NW.InvalidatePlans(true)
 end
 -- true when the trainers you've opened don't teach this recipe, though their
 -- lists went past its level (so it would have shown)
@@ -685,10 +694,12 @@ end
 
 NW.RescanTrade = function() scanTradeSkill(); NW.InvalidatePlans(true) end
 NW.On("TRADE_SKILL_SHOW", function() C_Timer.After(0.5, scanTradeSkill) end)
-NW.On("TRADE_SKILL_UPDATE", function() scanTradeSkill(); NW.InvalidatePlans() end)
-NW.On("TRADE_SKILL_LIST_UPDATE", function() scanTradeSkill(); NW.InvalidatePlans() end)
+-- (the scan itself says when what you know changed; these events mostly mean a craft finished:
+-- only what is left to buy is worked out again, prices and picks are kept)
+NW.On("TRADE_SKILL_UPDATE", function() scanTradeSkill(); NW.InvalidatePlans("bags") end)
+NW.On("TRADE_SKILL_LIST_UPDATE", function() scanTradeSkill(); NW.InvalidatePlans("bags") end)
 NW.On("TRADE_SKILL_DATA_SOURCE_CHANGED", function() C_Timer.After(0.5, scanTradeSkill) end)
-NW.On("NEW_RECIPE_LEARNED", function() C_Timer.After(0.5, scanTradeSkill); NW.InvalidatePlans() end)
+NW.On("NEW_RECIPE_LEARNED", function() C_Timer.After(0.5, scanTradeSkill); NW.InvalidatePlans(true) end)
 -- Learned at a trainer (or from a scroll) with the profession window closed: the window scan
 -- can't run, so the system message marks the recipe known until the next full scan.
 local function learnedName(name)
@@ -733,7 +744,7 @@ NW.On("CHAT_MSG_SYSTEM", function(msg)
   end
 end)
 NW.On("CRAFT_SHOW", function() C_Timer.After(0.5, scanCraft) end)
-NW.On("CRAFT_UPDATE", function() scanCraft(); NW.InvalidatePlans() end)
+NW.On("CRAFT_UPDATE", function() scanCraft(); NW.InvalidatePlans(true) end)
 NW.On("TRAINER_SHOW", function() C_Timer.After(0.5, scanTrainer) end)
 NW.On("MERCHANT_SHOW", function() C_Timer.After(0.5, scanMerchant) end)
 NW.On("SKILL_LINES_CHANGED", function() skillAt = -10; NW.InvalidatePlans("bags") end)
@@ -1012,6 +1023,7 @@ local craftTables = {} -- [profession] = { of, teach, memo, epoch, price }
 -- know (recipe and trainer scans, skips, options), and your bags and skill
 local epoch = { price = 0, known = 0, bags = 0 }
 local planCache = {}
+local awaited = {} -- [itemID] = times its arrival re-priced the plans (items whose info hadn't come when a price was wanted)
 function NW.Price(id, depth)
   local memo = priceMemo[id]
   if not memo then
@@ -1051,12 +1063,16 @@ function NW.Price(id, depth)
     -- price for stays unpriced (remembered, so it isn't asked again); only one whose info
     -- hasn't arrived yet is priced again when it does.
     local est = memo[3]
-    if est == nil then
+    if est == nil and memo[4] ~= epoch.known then -- (memo[4]: asked since the last change and not there yet)
+      memo[4] = epoch.known
       local info = { NW.ItemInfo(id) }
       if info[1] ~= nil then
         est = info[11] and info[11] > 0 and info[11] * 4 or false
         memo[3] = est
+      elseif (awaited[id] or 0) >= 3 then
+        memo[3] = false -- asked three times and the game still has nothing: unpriced, and not asked again
       else
+        awaited[id] = awaited[id] or 0
         NW.missingPrice = true
       end
     end
@@ -1083,8 +1099,15 @@ end
 ------------------------------------------------------------------------
 -- item info arrives a moment after it's asked for: re-price once it has
 local repricing
-NW.On("GET_ITEM_INFO_RECEIVED", function(_, success)
-  if success == false or not NW.missingPrice or repricing then return end
+NW.On("GET_ITEM_INFO_RECEIVED", function(itemID, success)
+  if success == false or not NW.missingPrice then return end
+  -- only an item a price is waiting for re-prices (any addon's request fires this event), and
+  -- one that keeps "arriving" without its info does so three times at most
+  if type(itemID) == "number" then
+    if awaited[itemID] == nil then return end
+    awaited[itemID] = awaited[itemID] + 1
+  end
+  if repricing then return end
   repricing = true
   -- items arrive in bursts: re-plan once the burst is over, keeping the prices
   -- already worked out (only the items that hadn't arrived get priced again)
@@ -1173,12 +1196,17 @@ end
 -- (an item new in WoW Forever, given its quality, class and item level's table); nil if it
 -- can't be disenchanted, Classic lists no disenchant for it, or the game hasn't sent it yet.
 -- The fifth return is true where the Classic table is incomplete.
+local deAsked = {}
 function NW.DisenchantTable(itemID)
   local D = NW.DE
   if type(itemID) ~= "number" or not D or D.N[itemID] then return nil end
   local _, _, quality, ilvl, _, _, _, _, _, _, _, classID, subclassID = NW.ItemInfo(itemID)
   if not quality then
-    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
+    -- (asked for once: every plan build came through here for every unloaded product)
+    if not deAsked[itemID] and C_Item and C_Item.RequestLoadItemDataByID then
+      deAsked[itemID] = true
+      pcall(C_Item.RequestLoadItemDataByID, itemID)
+    end
     return nil
   end
   if (classID ~= 2 and classID ~= 4) or quality < 2 or quality > 4 or not ilvl or ilvl < 1 then return nil end
@@ -1983,10 +2011,20 @@ local function migrateKit(key, old)
   return kit
 end
 
--- the kit to plan by: migrated, re-made when your options changed, locked when you acted on
--- the draft, re-drafted when prices or what you know changed
+local checkedKit
+local kitChecked = {}
 local function currentKit(key)
   local kit = NW.Kit(key)
+  local stamp = epoch.price .. ":" .. epoch.known .. ":" .. epoch.bags .. ":" .. kitSig(key)
+  local done = kitChecked[key]
+  if kit and done and done.kit == kit and done.stamp == stamp then return kit end
+  kit = checkedKit(key, kit)
+  kitChecked[key] = { kit = kit, stamp = stamp }
+  return kit
+end
+-- the kit to plan by: migrated, re-made when your options changed, locked when you acted on
+-- the draft, re-drafted when prices or what you know changed
+checkedKit = function(key, kit)
   if kit and not kit.v then kit = migrateKit(key, kit) end
   if kit and sigOpts(kit.sig) ~= sigOpts(kitSig(key)) then kit = nil end
   if kit and kit.state == "draft" then
