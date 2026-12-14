@@ -68,10 +68,30 @@ local pan = CreateFrame("Frame", nil, markerLayer)
 pan:SetSize(1, 1)
 pan:SetPoint("CENTER", view, "CENTER")
 
-local arrow = markerLayer:CreateTexture(nil, "OVERLAY", nil, 7)
+-- Keep the player above pooled stop buttons, including at arrival.
+local player = CreateFrame("Frame", nil, view)
+player:SetFrameLevel(markerLayer:GetFrameLevel() + 4)
+player:SetSize(26, 26)
+player:SetPoint("CENTER", view, "CENTER")
+player:EnableMouse(false)
+player:Hide()
+local function disc(size, layer, r, g, b, a)
+  local t = player:CreateTexture(nil, "BACKGROUND", nil, layer)
+  t:SetSize(size, size)
+  t:SetPoint("CENTER")
+  t:SetColorTexture(r, g, b, a)
+  local mask = player:CreateMaskTexture()
+  mask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+  mask:SetAllPoints(t)
+  t:AddMaskTexture(mask)
+end
+disc(28, 0, 0.04, 0.025, 0.01, 0.85)
+disc(25, 1, 0.84, 0.63, 0.28, 1)
+disc(22, 2, 0.045, 0.055, 0.075, 1)
+local arrow = player:CreateTexture(nil, "OVERLAY")
 arrow:SetTexture(ARROW)
-arrow:SetSize(32, 32)
-arrow:SetPoint("CENTER", view, "CENTER")
+arrow:SetSize(46, 46)
+arrow:SetPoint("CENTER")
 
 local nextLabel = CreateFrame("Frame", nil, markerLayer, "BackdropTemplate")
 nextLabel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
@@ -83,6 +103,9 @@ nextLabel.title:SetPoint("TOPLEFT", 10, -6)
 nextLabel.title:SetTextColor(unpack(C.next))
 nextLabel.sub = nextLabel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 nextLabel.sub:SetPoint("TOPLEFT", nextLabel.title, "BOTTOMLEFT", 0, -2)
+nextLabel:EnableMouse(false)
+nextLabel:SetPoint("TOP", view, "TOP", 0, -8)
+nextLabel.title:SetWordWrap(false)
 nextLabel:Hide()
 
 ------------------------------------------------------------------------
@@ -96,6 +119,7 @@ local TINTS = {
 -- Styles that keep the terrain's shapes but take the noise out:
 -- { how much colour to remove (0-1), r, g, b }
 local STYLES = {
+  slate      = { 0.82, 0.76, 0.86, 1.00 }, -- cooler roads over warm terrain
   muted      = { 0.75, 0.62, 0.62, 0.66 }, -- mostly grey, a hint of the zone's colour, dimmed
   silhouette = { 1, 0.20, 0.22, 0.27 },    -- a dark shape: roads, walls and water read by outline
 }
@@ -308,10 +332,14 @@ local function clearTiles()
   for _, t in ipairs(tiles) do t:Hide() end
 end
 
+local retryMap, retryAt
 local function buildTiles(mapID, W, H)
   local s = NW.db.settings
   if tileMapID == mapID and tileScale == W and tileTint == s.tint then return end
-  tileMapID, tileScale, tileTint = mapID, W, s.tint
+  -- Forever can return no art during a zone change. Cache only complete tiles.
+  if retryMap == mapID and GetTime() < retryAt then return end
+  retryMap, retryAt = mapID, GetTime() + 0.5
+  tileMapID = nil
   clearTiles()
   canvas:SetSize(W, H)
   if s.tint == "none" then return end
@@ -319,7 +347,9 @@ local function buildTiles(mapID, W, H)
   local layer = layers and layers[1]
   if not layer then return end
   local textures = C_Map.GetMapArtLayerTextures(mapID, 1)
-  if not textures then return end
+  if not textures or #textures == 0 then return end
+  retryMap = nil
+  tileMapID, tileScale, tileTint = mapID, W, s.tint
   local cols = math.ceil(layer.layerWidth / layer.tileWidth)
   local tw = W * layer.tileWidth / layer.layerWidth
   local th = H * layer.tileHeight / layer.layerHeight
@@ -429,6 +459,8 @@ end
 
 local function styleMarker(m, kind, size, state, icon)
   m:SetSize(size, size)
+  m.icon:SetAlpha(1)
+  m.fill:SetAlpha(1)
   if icon then
     m.icon:SetTexture(icon)
     m.icon:SetDesaturated(state == "picked")
@@ -445,6 +477,11 @@ local function styleMarker(m, kind, size, state, icon)
   m.fill:SetColorTexture(fill[1], fill[2], fill[3], 1)
   m.edge:SetColorTexture(edge[1], edge[2], edge[3], 1)
   if state == "next" then
+    if icon then
+      -- A dark inlay keeps the gold rim from bleeding through a faded icon.
+      m.fill:SetColorTexture(0.045, 0.035, 0.02, 1)
+      m.fill:Show()
+    end
     m.edge:SetColorTexture(C.next[1], C.next[2], C.next[3], 1)
     m.glow:SetColorTexture(1, 0.84, 0.47, 0.35)
     m.glow:Show()
@@ -475,6 +512,7 @@ local function getLine()
   l:SetColorTexture(C.route[1], C.route[2], C.route[3], 0.95)
   l:SetThickness(3)
   l.under:SetThickness(5.5)
+  l.under:SetColorTexture(0, 0, 0, 0.5)
   l:Show()
   l.under:Show()
   return l
@@ -897,6 +935,7 @@ local function drawInner(force)
     canvas:SetPoint("TOPLEFT", view, "CENTER", -cx * W, cy * H)
   end
 
+  player:Show()
   arrow:SetRotation(NW.Facing())
   local now = GetTime()
   if not force and built.mapID == mapID and built.W == W and now - lastBuild < 0.15 then
@@ -926,7 +965,7 @@ local function drawInner(force)
     if not it then it = {} items[nItems] = it end
     it.vx, it.vy, it.rank = vx, vy, rank
     it.cluster, it.stopCount, it.nodeCount, it.names = nil, 0, 0, nil
-    it.stop, it.node, it.picked = nil, nil, nil
+    it.stop, it.node, it.picked, it.members = nil, nil, nil, 0
     return it
   end
 
@@ -960,6 +999,7 @@ local function drawInner(force)
 
   -- Route stops
   local nextIndex
+  NW.overlayDestination = nil
   local stops = route and #route.stops > 1 and route.stops
   local prog = NW.progress[mapID]
   local respawn = s.respawnMinutes * 60
@@ -974,10 +1014,13 @@ local function drawInner(force)
       local label, base = stopName(mapID, st)
       stopItem[i] = nil
       local state, seen
-      if onScreen(vx, vy) and not NW.IsHidden(base) then
-        state = "stop"
+      local visible = onScreen(vx, vy)
+      if (visible or i == nextIndex) and not NW.IsHidden(base) then
+        state = i == nextIndex and "next" or "stop"
         seen = prog and prog.visited[i]
         if seen and now - seen < respawn then state = "picked" end
+        if state == "next" then NW.overlayDestination = st end
+        if not visible then state = nil end
         -- gathered spots can be left off (Minimal)
         if state == "picked" and s.hidePicked then state = nil end
         if state and state ~= "picked" and vx * vx + vy * vy < nearPx * nearPx then near = true end
@@ -1013,6 +1056,7 @@ local function drawInner(force)
           end
           it.cluster = head
           if not it.picked then
+            head.members = head.members + 1
             local c = it.stop and (it.st.count or 1) or 1
             if it.stop then head.stopCount = head.stopCount + c else head.nodeCount = head.nodeCount + 1 end
             head.names = head.names or {}
@@ -1033,7 +1077,8 @@ local function drawInner(force)
     local GAP = 11 -- lines stop short of the icons so corners don't stab through them
     local fadeRadius = math.max(1, math.min(view:GetWidth(), view:GetHeight()) / 2)
     -- one straight piece of a leg, short of the icons at either end
-    local function piece(ax, ay, bx, by, ga, gb)
+    local reverse = route.open and prog and prog.direction == -1
+    local function piece(ax, ay, bx, by, ga, gb, active)
       if not (onScreen(ax, ay) or onScreen(bx, by)) then return end
       local dx, dy = bx - ax, by - ay
       local len = math.sqrt(dx * dx + dy * dy)
@@ -1045,9 +1090,13 @@ local function drawInner(force)
       local far = math.sqrt(mx0 * mx0 + my0 * my0) / fadeRadius
       local alpha = far < 0.3 and 0.95 or math.max(0.18, 0.95 - (far - 0.3) * 1.1)
       local l = getLine()
-      l:SetThickness(alpha > 0.7 and 3.5 or (alpha > 0.4 and 2.5 or 1.5))
-      l:SetColorTexture(C.route[1], C.route[2], C.route[3], alpha)
-      l.under:SetColorTexture(0, 0, 0, 0.5 * alpha)
+      local color = active and C.next or C.route
+      local width = active and 4 or (alpha > 0.4 and 2.5 or 1.5)
+      if active then alpha = math.max(0.8, alpha) end
+      l:SetThickness(width)
+      l.under:SetThickness(width + 2.5)
+      l:SetColorTexture(color[1], color[2], color[3], alpha)
+      l.under:SetColorTexture(0.04, 0.025, 0.01, 0.85 * alpha)
       l:SetStartPoint("CENTER", pan, ax, ay)
       l:SetEndPoint("CENTER", pan, bx, by)
       l.under:SetStartPoint("CENTER", pan, ax, ay)
@@ -1057,7 +1106,8 @@ local function drawInner(force)
         local mx, my = (ax + bx) / 2, (ay + by) / 2
         local t1, t2 = getTick(), getTick()
         local c, sn = math.cos(2.6), math.sin(2.6) -- about 150 degrees back from the heading
-        local w = 8
+        if reverse then ux, uy = -ux, -uy end
+        local w = active and 10 or 8
         t1:SetColorTexture(1, 1, 1, alpha)
         t2:SetColorTexture(1, 1, 1, alpha)
         t1:SetStartPoint("CENTER", pan, mx, my)
@@ -1080,8 +1130,10 @@ local function drawInner(force)
         -- stop short of an icon, but only where one is actually drawn
         local ga = ia and (ia.cluster.picked and 7 or GAP) or 0
         local gb = ib and (ib.cluster.picked and 7 or GAP) or 0
+        local target = reverse and i or j
+        local active = target == nextIndex and stopItem[target] and stopItem[target].state == "next"
         for q = 1, #pts - 1 do
-          piece(vx[q], vy[q], vx[q + 1], vy[q + 1], q == 1 and ga or 0, q == #pts - 1 and gb or 0)
+          piece(vx[q], vy[q], vx[q + 1], vy[q + 1], q == 1 and ga or 0, q == #pts - 1 and gb or 0, active)
         end
       end
     end
@@ -1110,9 +1162,13 @@ local function drawInner(force)
         elseif state == "picked" then
           m:SetAlpha(0.45)
         else
-          -- the next stop is marked by its gold ring, not by brightness:
-          -- bright always means a herb or vein was seen there
-          m:SetAlpha(s.fadedAlpha or 0.35)
+          -- Only the rim marks a destination. A dim icon is still unconfirmed.
+          if state == "next" then
+            m.icon:SetAlpha(s.fadedAlpha or 0.35)
+            if not icon then m.fill:SetAlpha(s.fadedAlpha or 0.35) end
+          else
+            m:SetAlpha(s.fadedAlpha or 0.35)
+          end
         end
         if state ~= "next" then m:SetAlpha(m:GetAlpha() * edgeFade(vx, vy)) end
         local sub = ("Stop %d of %d"):format(it.stop, #stops)
@@ -1137,9 +1193,7 @@ local function drawInner(force)
       end
       m:SetPoint("CENTER", pan, "CENTER", vx, vy)
       -- several spots under one icon: show how many, and list them on hover
-      local members = 0
-      for kk = 1, nItems do if items[kk].cluster == it and not items[kk].picked then members = members + 1 end end
-      if members > 1 and count > 1 then
+      if it.members > 1 and count > 1 then
         m.count:SetText(count)
         m.count:Show()
         local lines = {}
@@ -1154,23 +1208,22 @@ local function drawInner(force)
     end
   end
 
-  -- Next-stop label
-  if false then -- the next stop is no longer called out on the map
-    local st = route.stops[nextIndex]
-    local vx, vy = toView(st.x, st.y)
-    -- keep the label inside the window, even when the stop is past its edge
-    vx = math.max(-halfW + 30, math.min(halfW - 220, vx))
-    vy = math.max(-halfH + 70, math.min(halfH - 30, vy))
-    local d = math.floor(NW.Yards(mapID, px, py, st.x, st.y) or 0)
-    nextLabel.title:SetText("Next: " .. stopName(mapID, st))
-    nextLabel.sub:SetText(("%d yd · stop %d of %d"):format(d, nextIndex, #route.stops))
-    nextLabel:SetSize(math.max(nextLabel.title:GetStringWidth(), nextLabel.sub:GetStringWidth()) + 20, 40)
-    nextLabel:ClearAllPoints()
-    nextLabel:SetPoint("TOPLEFT", view, "CENTER", vx + 18, vy - 10)
-    nextLabel:Show()
-  else
-    nextLabel:Hide()
+  -- Fixed at the faded top edge so it never follows a stop under the player.
+  local dest = NW.overlayDestination
+  local show = false
+  if s.showNextLabel and dest and view:GetWidth() >= 180 and view:GetHeight() >= 160 then
+    local name = stopName(mapID, dest)
+    local yards = NW.Yards(mapID, px, py, dest.x, dest.y)
+    if yards then
+      local width = math.min(238, view:GetWidth() - 24)
+      nextLabel:SetSize(width, 42)
+      nextLabel.title:SetWidth(width - 20)
+      nextLabel.title:SetText(name)
+      nextLabel.sub:SetText(("%d yd   /   Stop %d of %d"):format(math.floor(yards + 0.5), nextIndex, #stops))
+      show = true
+    end
   end
+  nextLabel:SetShown(show)
 
   -- the active hunting route (Materials/Hunt.lua): rings and legs, drawn with the same pooled lines
   if NW.Hunt and NW.Hunt.DrawOverlay then
@@ -1210,6 +1263,7 @@ end
 
 local function draw(force)
   local rebuilt = drawInner(force)
+  if rebuilt == nil then NW.overlayDestination = nil; player:Hide(); nextLabel:Hide() end
   if rebuilt == nil and built.mapID then
     -- nowhere to draw: clear what's there
     built.mapID = nil
@@ -1278,7 +1332,7 @@ overlay:SetScript("OnUpdate", function(_, dt)
   canvas:SetAlpha(a)
   terrain:SetAlpha(a)
   indoor:SetAlpha(a)
-  local marks = math.min(1, a + 0.4)
+  local marks = math.min(1, a + 0.55)
   lineLayer:SetAlpha(marks)
   markerLayer:SetAlpha(marks)
   draw()
@@ -1308,7 +1362,7 @@ function NW.ToggleOverlay()
   end
 end
 
-function NW.RefreshOverlayArt() tileMapID = nil end
+function NW.RefreshOverlayArt() tileMapID, retryMap = nil, nil end
 
 table.insert(NW.OnLoad, function()
   -- the "Next" label is off unless turned on in the options

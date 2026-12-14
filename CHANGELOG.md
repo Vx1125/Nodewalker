@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The map overlay frames the player arrow, marks the next stop and active leg in gold, and reverses arrows on the return trip. The compass shares the destination.
+- Map & Overlay settings now offer a Slate terrain tint and an optional next-stop distance label. Zone art retries if it was unavailable during loading.
+
 - Keep known recipes while Forever loads incomplete profession data and avoid refreshing hidden tabs.
 - Subtract mail-ready materials from alt auction searches and keep Fishing details aligned with filters.
 - Preserve route progress through nearby stops and retry map sizing when the client is still loading.

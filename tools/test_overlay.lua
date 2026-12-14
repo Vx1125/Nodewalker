@@ -1,0 +1,86 @@
+-- Exercise the actual draw path in the Forever UI mock.
+local function up(fn, name)
+  for i=1,100 do
+    local k,v=debug.getupvalue(fn,i)
+    if k==name then return v end
+    if not k then break end
+  end
+  error("missing "..name)
+end
+for _,templates in ipairs({true,false}) do
+T.case("overlay destination and reuse "..tostring(templates),{templates=templates},function()
+  SC.character{profs={herbalism=50}}
+  local NW=SC.load()
+  local s=NW.db.settings
+  s.tint,s.showNextLabel,s.liveDots,s.showRangeRing="none",true,false,false
+  s.groupSpots,s.groupPx,s.scale=true,26,1
+  local map=85
+  NW.PlayerPos=function() return map,0.5,0.5 end
+  NW.MapSize=function() return 1000,1000 end
+  NW.Facing=function() return 0 end
+  NW.UpdateProgress=function() end
+  NW.db.nodes[85]={}
+  NW.db.routes[85]={open=3,stops={{x=.37,y=.5,kind="herb"},{x=.50,y=.56,kind="herb"},{x=.63,y=.5,kind="herb"}}}
+  NW.progress[85]={index=2,visited={},direction=1}
+  local draw=up(up(NW.DrawOverlay,"draw"),"drawInner")
+  local view=up(draw,"view")
+  view:SetSize(640,420)
+  NW.DrawOverlay()
+  local label=up(draw,"nextLabel")
+  T.eq(NW.overlayDestination,NW.db.routes[85].stops[2])
+  T.ok(label:IsShown(),"label shown")
+  T.ok(label.sub:GetText():find("Stop 2 of 3",1,true))
+  local lines=up(up(draw,"getLine"),"lines")
+  T.eq(lines[1]:GetThickness(),4,"forward leg")
+  T.ok(lines[2]:GetThickness()<4)
+  local marks=up(up(draw,"getMarker"),"markers")
+  T.eq(marks[1]:GetWidth(),28)
+  T.eq(marks[2]:GetWidth(),34)
+  T.eq(marks[2].icon:GetAlpha(),s.fadedAlpha)
+  NW.progress[85].index=3
+  NW.DrawOverlay()
+  T.eq(marks[2].icon:GetAlpha(),1)
+  T.eq(marks[3]:GetWidth(),34)
+  NW.progress[85].direction=-1
+  NW.progress[85].index=2
+  s.showNextLabel=false
+  NW.DrawOverlay()
+  T.ok(not label:IsShown())
+  T.eq(lines[2]:GetThickness(),4,"return leg")
+  T.ok(lines[1]:GetThickness()<4)
+  NW.progress[85].visited[2]=GetTime()
+  NW.DrawOverlay()
+  T.ok(lines[2]:GetThickness()<4,"picked stops lose gold")
+  T.eq(marks[2]:GetWidth(),12)
+  T.ok(not NW.overlayDestination,"compass must not highlight a picked stop")
+  NW.db.routes[85]=nil
+  NW.DrawOverlay()
+  T.ok(not marks[1]:IsShown())
+  map=nil
+  NW.DrawOverlay()
+  T.ok(not up(draw,"player"):IsShown())
+end)
+end
+
+T.case("zone map retries missing Forever art and caches success",function()
+  SC.character{profs={}}
+  local NW=SC.load()
+  local draw=up(up(NW.DrawOverlay,"draw"),"drawInner")
+  local build=up(draw,"buildTiles")
+  NW.db.settings.tint="slate"
+  local calls=0
+  C_Map.GetMapArtLayers=function()
+    calls=calls+1
+    if calls==1 then return nil end
+    return {{layerWidth=256,layerHeight=256,tileWidth=256,tileHeight=256}}
+  end
+  C_Map.GetMapArtLayerTextures=function() return {123} end
+  build(85,500,500)
+  build(85,500,500)
+  T.eq(calls,1)
+  WOW.advance(0.6)
+  build(85,500,500)
+  build(85,500,500)
+  T.eq(calls,2)
+  T.ok(up(build,"tiles")[1]:IsShown())
+end)

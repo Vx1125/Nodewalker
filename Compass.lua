@@ -125,11 +125,10 @@ function NW.UpdateCompass()
   local route = mapID and NW.db.routes[mapID]
   local w, h = NW.MapSize(mapID)
   if not route or not w then return end
-  local prog = NW.progress[mapID]
-  for i, st in ipairs(route.stops) do
+  for _, st in ipairs(route.stops) do
     local dx, dy = (st.x - px) * w, (st.y - py) * h
     local d = math.sqrt(dx * dx + dy * dy)
-    local isNext = false -- every stop is drawn alike
+    local isNext = st == NW.overlayDestination
     if isNext or d < 300 then
       local x = barX(math.atan2(-dx, -dy), facing)
       if x then

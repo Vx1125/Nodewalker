@@ -407,7 +407,7 @@ whileTerrain(place(1, UI.Dropdown(page, COL_W, "Map style", {
   "With Terrain colour off, no map is drawn."), 30))
 track("tint", "Terrain colour")
 place(1, UI.Dropdown(page, COL_W, "Terrain colour", {
-  { "natural", "Natural" }, { "muted", "Muted" }, { "silhouette", "Silhouette (dark)" },
+  { "natural", "Natural" }, { "slate", "Slate" }, { "muted", "Muted" }, { "silhouette", "Silhouette (dark)" },
   { "gold", "Gold tint" }, { "blue", "Blue tint" }, { "none", "Off (icons and route only)" },
 }, function() return s().tint end, function(v) s().tint = v; noteTweak("tint", v); changed(); refreshAll() end, 190), 30)
 -- says why the two above do nothing while it's off
@@ -460,6 +460,7 @@ dependsOn(slider(2, "Fade to", 0.2, 1, 0.05, pct, "fadeMovingAlpha", nil, "Needs
 heading(2, "On screen")
 check(2, "Compass bar", "showCompass")
 checkBeside(2, "Session panel", "showSession", "Loops, nodes and gold per hour while you farm.")
+check(2, "Next stop label", "showNextLabel", "Show the destination, distance and stop number above the overlay.")
 check(2, "Zone arrival banner", "zoneBanner", "The zone, its known spots and its route as you enter.")
 defaultsButton(function() if NW.SizeOverlay then NW.SizeOverlay() end end)
 
