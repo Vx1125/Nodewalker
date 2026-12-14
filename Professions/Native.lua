@@ -259,6 +259,7 @@ function build.leveling(key, rank)
     end
   end
   local prep = NW.PlanPrep and NW.PlanPrep(key, plan) or {}
+  local lockedName = {}
   -- what a step makes that a later step uses (Fine Leather Gloves for Dark Leather Gloves): keep those
   local keepOf = {}
   for i, a in ipairs(plan.steps) do
@@ -306,6 +307,8 @@ function build.leveling(key, rank)
       -- a recipe you don't have yet is grey
       local can = r and NW.CanCraft(key, r) or 0
       local locked = r and (stp.needsRecipe or stp.fee)
+      -- (the plan marks only the first step of a recipe you don't have: its later steps are grey too)
+      if locked then lockedName[r.name] = true elseif r and lockedName[r.name] then locked = true end
       out[#out + 1] = { id = "s:" .. n .. ":" .. (r and r.name or "-"), step = stp,
         range = ("%d-%d"):format(stp.shownFrom or stp.from, stp.to),
         label = r and r.name or "No recipe", can = can > 0 and can or nil, keep = keepOf[stp],
