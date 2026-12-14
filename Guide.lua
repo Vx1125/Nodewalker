@@ -396,6 +396,7 @@ W.filters = UI.CheckMenu(page, "Filters", 100, {
   { "Sort by name", function() return st().matSort == "name" end, sortSet("name") },
   { "Sort by price", function() return st().matSort == "price" or st().matSort == "priceAsc" end, sortSet("price") },
   { "Sort by owned", function() return st().matSort == "have" end, sortSet("have") },
+  filter = true,
 }, function() W.listOffset = 0; refresh() end)
 W.filters:SetPoint("TOPRIGHT", page, "TOPLEFT", 16 + L_W, -38)
 

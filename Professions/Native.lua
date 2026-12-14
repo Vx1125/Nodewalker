@@ -28,6 +28,8 @@ local function viewOK(key, v)
   return not FISH_ONLY[v]
 end
 local resync -- (set below: lay the tabs and page out again)
+local layoutButtons -- (set below: the bottom buttons right to left)
+local rowMenu -- (set below: a row's right-click menu)
 
 local frame      -- ProfessionsFrame
 local holder     -- the bottom tabs
@@ -373,19 +375,37 @@ local GROUPS = {
   { "known", "Known" },
 }
 local GROUP_OF = { dim = "later" } -- the two trainer kinds share one heading
+-- Missing's Filter > Sources: one check box each (the recipe list's Sources submenu); by default
+-- every source but an unknown one. Saved as st().missingShow = { [source] = bool } once changed.
 local MISSING_FILTER = {
-  { "all", "All sources" }, { "trainer", "Trainer" }, { "vendor", "Vendor" }, { "merchant", "Merchant's Favor" },
-  { "drop", "World drop" }, { "quest", "Quest" }, { "unknown", "Unknown source" },
+  { "trainer", "Trainer" }, { "vendor", "Vendor" }, { "merchant", "Merchant's Favor" },
+  { "drop", "World drop" }, { "quest", "Quest" }, { "other", "Other" }, { "unknown", UNKNOWN or "Unknown source" },
 }
-local FILTER_KINDS = {
-  trainer = { now = true, later = true, dim = true }, vendor = { vendor = true }, merchant = { merchant = true },
-  drop = { drop = true }, quest = { quest = true }, unknown = { unknown = true },
-}
+local SOURCE_OF = { now = "trainer", later = "trainer", dim = "trainer" } -- (the rest are their own)
+local function sourceShown(kind)
+  local s = st()
+  -- (an older single choice, "vendor" or the like: that one source)
+  if type(s.missingSource) == "string" then
+    if s.missingSource ~= "all" then
+      s.missingShow = {}
+      for _, o in ipairs(MISSING_FILTER) do s.missingShow[o[1]] = o[1] == s.missingSource end
+    end
+    s.missingSource = nil
+  end
+  local src = SOURCE_OF[kind] or kind
+  if s.missingShow then return s.missingShow[src] and true or false end
+  return src ~= "unknown"
+end
+local function sourcesDefault()
+  local t = st().missingShow
+  if not t then return true end
+  for _, o in ipairs(MISSING_FILTER) do if (t[o[1]] and true or false) ~= (o[1] ~= "unknown") then return false end end
+  return true
+end
 
 function build.missing(key, rank)
   local out = {}
   if not (NW.MissingList and NW.RecipeSource) then return out, "Not loaded" end
-  local want = FILTER_KINDS[st().missingSource or "all"]
   local by, total = {}, 0
   for _, r in ipairs(NW.MissingList(key, search ~= "")) do
     if r.knownNow then
@@ -398,7 +418,7 @@ function build.missing(key, rank)
     elseif matches(r) then
       local text, kind = NW.RecipeSource(key, r, rank)
       kind = kind or "other"
-      if (want and want[kind]) or (not want and kind ~= "unknown") then
+      if sourceShown(kind) then
         local g = GROUP_OF[kind] or kind
         by[g] = by[g] or {}
         table.insert(by[g], { r = r, source = text })
@@ -683,11 +703,15 @@ local function setHead(icon, name, _, sub, item, spell, yield)
   setCooldown(nil)
 end
 
-local function setCreate(key, r, n)
+-- Create [n]: as many as your bags allow (up to what the step needs); disabled, its tooltip
+-- says why in red, as the recipe page's FailValidationTooltips (Crafting.lua:627-645)
+local function setCreate(key, r, n, reason)
   if key ~= tradeKey() then W.create:Hide() return end
   W.create:Show()
-  W.create:SetText(("%s [%d]"):format(CREATE_PROFESSION or "Create", n))
+  local ok, text = pcall(string.format, PROFESSIONS_CREATE_ALL_FORMAT or "%s [%d]", CREATE_PROFESSION or "Create", n)
+  W.create:SetText(ok and text or ("%s [%d]"):format(CREATE_PROFESSION or "Create", n))
   W.create:SetEnabled(n > 0)
+  W.create.reason = n <= 0 and (reason or PROFESSIONS_INSUFFICIENT_REAGENTS or "Missing reagents") or nil
   W.create.go = function()
     local ok, msg = NW.Craft(key, r, n)
     if not ok and msg and UIErrorsFrame then UIErrorsFrame:AddMessage(msg, 1, 0.1, 0.1) end
@@ -1041,7 +1065,7 @@ function build.characters()
         right = left == 0 and HEX.green .. "Done|r" or money(total) }
     end
   end
-  return out, #out == 0 and "No saved lists.\n\nLeveling: Shopping list, Save for alts." or nil
+  return out, #out == 0 and "No saved lists.\n\nTick Save for alts on Leveling." or nil
 end
 
 function detail.characters(_, _, row)
@@ -1141,8 +1165,25 @@ local function offerRecipe(key, r)
   end
 end
 
+-- your own profession: keep its shopping list where your other characters see it (Characters)
+local function showAltCheck(key, rank)
+  local M = MSx()
+  if not (M and M.setTracked and NW.AltTracked and NW.ProfSkill(key)) then return end
+  local ck = M.charKey()
+  local ac = W.altCheck
+  ac.get = function() return NW.AltTracked(ck, key) end
+  ac.set = function(on)
+    M.setTracked(ck, key, on)
+    if on and rows.plan then N.saveForAlts(key, rank or 1, rows.to or 300, rows.plan) end
+    N.Render()
+  end
+  ac:Show()
+  ac:Refresh()
+end
+
 function detail.leveling(key, rank, row)
   W.reagentsLabel:SetText(REAGENTS)
+  showAltCheck(key, rank)
   N.curRecipe = (row.step and not row.prep and not row.train and row.step.recipe) or nil
   N.curPrep = row.prep and row or nil
   if row.shop then
@@ -1177,20 +1218,6 @@ function detail.leveling(key, rank, row)
         NW.Money(rcost), NW.Money(total), NW.Money(rcost + (total or 0))))
     else
       W.stats:SetText(("|cffffd100To buy:|r  %s"):format(NW.Money(total)))
-    end
-    -- your own profession: keep the list where your other characters see it (Characters)
-    local M = MSx()
-    if M and M.setTracked and NW.ProfSkill(key) then
-      local ck = M.charKey()
-      local on = NW.AltTracked(ck, key)
-      W.alt2:SetText(on and "Saved for alts" or "Save for alts")
-      W.alt2:Show()
-      W.alt2:SetEnabled(true)
-      W.alt2.go = function()
-        M.setTracked(ck, key, not on)
-        if not on then N.saveForAlts(key, rank or 1, rows.to or 300, rows.plan) end
-        N.Render()
-      end
     end
     return
   end
@@ -1386,7 +1413,7 @@ function detail.cooldowns(key, rank, row)
   W.stats:SetText(table.concat(l, "\n"))
   if recipe and row.mine and r.key == key then
     local can = NW.CanCraft(key, recipe) or 0
-    setCreate(key, recipe, r.left == 0 and math.min(can, 1) or 0)
+    setCreate(key, recipe, r.left == 0 and math.min(can, 1) or 0, r.left > 0 and (PROFESSIONS_RECIPE_COOLDOWN or "On cooldown") or nil)
   end
 end
 
@@ -1464,7 +1491,9 @@ local function getLine(i)
       self.can:SetTextColor(c[1], c[2], c[3])
     end
     UI.RowHighlight(b)
-    b:SetScript("OnClick", function(self)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(self, button)
+      if button == "RightButton" then return rowMenu(self) end
       -- shift-click links the item, as in the recipe list
       if self.item and IsModifiedClick and IsModifiedClick() then
         local link = select(2, NW.ItemInfo(self.item))
@@ -1499,12 +1528,88 @@ local function getLine(i)
   return b
 end
 
+-- Right-click on a row: the row's own actions, as the recipe list's context menu
+-- (MenuUtil.CreateContextMenu): Skip for a step or a make-first row, then what the
+-- bottom buttons offer for it (Show vendor, Search AH, Show recipe, Remove ...).
+local function context() return MenuUtil and MenuUtil.CreateContextMenu and true or false end
+function rowMenu(b)
+  if not context() or b.onPick then return end
+  local key = pageKey()
+  if not key then return end
+  sel[view] = b.id
+  N.Render()
+  local row
+  for _, r in ipairs(rows) do if r.id == b.id and not r.header then row = r end end
+  if not row then return end
+  local acts = {}
+  if view == "leveling" and not rows.gather then
+    if row.prep and row.prepId then
+      acts[#acts + 1] = { "Skip", function()
+        NW.charDB.prepSkip = NW.charDB.prepSkip or {}
+        NW.charDB.prepSkip[key] = NW.charDB.prepSkip[key] or {}
+        NW.charDB.prepSkip[key][row.prepId] = true
+        N.curPrep, sel.leveling = nil, nil
+        N.Refresh()
+      end }
+    elseif row.step and row.step.recipe and not (row.train or row.tool or row.shop) and NW.SkipRecipe then
+      local name = row.step.recipe.name
+      acts[#acts + 1] = { "Skip", function() NW.SkipRecipe(key, name, true); sel.leveling = nil; N.Refresh() end }
+    end
+  end
+  for _, w in ipairs({ W.map, W.search, W.alt, W.alt2 }) do
+    if w:IsShown() and w:IsEnabled() and w.go and (w:GetText() or "") ~= "" then acts[#acts + 1] = { w:GetText(), w.go } end
+  end
+  if #acts == 0 then return end
+  MenuUtil.CreateContextMenu(b, function(_, root)
+    for _, a in ipairs(acts) do root:CreateButton(a[1], function() a[2]() end) end
+  end)
+end
+
 local controls = {} -- [view] = { frames shown in the list's top row }
 local searchBox
 
 local emptyText
 local shownFor -- "key:rank" the rank bar and background were last set for
 local lastView
+
+-- The bottom buttons, as the recipe page's: the main one (Create, or Show vendor/trainer in its
+-- place) at the bottom right, the others to its left; each as wide as its text + 30, never under 80
+-- (SharedButtonSmallTemplate's fit-to-text padding; Create is 80 wide). Squeezed to the text + 12
+-- if they'd run past the details' left edge.
+local function buttonTextW(b)
+  local t = b.GetFontString and b:GetFontString()
+  return math.ceil((b.GetTextWidth and b:GetTextWidth()) or (t and t:GetStringWidth()) or 0)
+end
+function layoutButtons()
+  local shown, total = {}, 0
+  for _, b in ipairs(W.buttons) do
+    if b:IsShown() then
+      local w = math.max(80, buttonTextW(b) + 30)
+      shown[#shown + 1] = { b, w }
+      total = total + w + (#shown > 1 and 6 or 0)
+    end
+  end
+  local room = (W.det:GetWidth() or 0) - 3
+  if room > 0 and total > room then
+    for i = #shown, 2, -1 do
+      local e = shown[i]
+      local tight = buttonTextW(e[1]) + 12
+      if total > room and e[2] > tight then
+        local cut = math.min(e[2] - tight, total - room)
+        e[2], total = e[2] - cut, total - cut
+      end
+    end
+  end
+  local prev
+  for _, e in ipairs(shown) do
+    local b = e[1]
+    b:SetWidth(e[2])
+    b:ClearAllPoints()
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", -6, 0) else b:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -9, 7) end
+    prev = b
+  end
+  W.buttonsOver = room > 0 and total > room
+end
 
 -- Draw the rows already built: what a click on a row needs (no re-planning, no re-pricing)
 function N.Render()
@@ -1601,34 +1706,34 @@ function N.Render()
   W.empty:SetText(emptyText or "")
   W.empty:SetShown(#rows == 0)
   W.alt2:Hide()
+  W.altCheck:Hide()
   if rows.fdetail then
     -- the fishing guide: its own detail, selection or not
     setDetailShown(true)
     W.note:SetText("")
     W.create:Hide()
     guideDetail(rows.fdetail, rows.sum)
-    return
-  end
-  if rows.gather and selIndex then
+  elseif rows.gather and selIndex then
     setDetailShown(true)
     W.note:SetText("")
     W.create:Hide()
     guideDetail(gatherDetail(key, rank, rows[selIndex]))
-    return
-  end
-  hideGuide()
-  if selIndex then
-    setDetailShown(true)
-    W.note:SetText("")
-    W.map:Hide()
-    W.map:SetEnabled(true)
-    W.create:Hide()
-    W.alt:Hide()
-    W.stats:SetText("")
-    detail[view](key, rank, rows[selIndex])
   else
-    setDetailShown(false)
+    hideGuide()
+    if selIndex then
+      setDetailShown(true)
+      W.note:SetText("")
+      W.map:Hide()
+      W.map:SetEnabled(true)
+      W.create:Hide()
+      W.alt:Hide()
+      W.stats:SetText("")
+      detail[view](key, rank, rows[selIndex])
+    else
+      setDetailShown(false)
+    end
   end
+  layoutButtons()
 end
 
 -- Build the rows again (plans, prices, bags or filters changed), then draw
@@ -1701,7 +1806,9 @@ end
 -- Controls on top of the list
 ------------------------------------------------------------------------
 -- A game dropdown button whose menu is built by gen(root); text() is its label.
-local function menuButton(parent, w, filterStyle, text, gen)
+-- isDefault() / reset(): a filter's red reset X shows while it isn't at its defaults (the
+-- filter template's ResetButton, MenuTemplates.lua:905-967)
+local function menuButton(parent, w, filterStyle, text, gen, isDefault, reset)
   local b = UI.TryTemplate("DropdownButton", nil, parent, filterStyle and "WowStyle1FilterDropdownTemplate" or "WowStyle1DropdownTemplate")
   if not (b and b.SetupMenu) then
     if b then b:Hide() end
@@ -1711,6 +1818,10 @@ local function menuButton(parent, w, filterStyle, text, gen)
   end
   -- (the filter style keeps its own size: 18 high, as wide as its text plus 60, as the recipe list's Filter)
   if not filterStyle then b:SetSize(w, 25) end
+  if filterStyle and isDefault and b.SetIsDefaultCallback and b.SetDefaultCallback then
+    b:SetIsDefaultCallback(function() local ok, v = pcall(isDefault); return not ok or v and true or false end)
+    b:SetDefaultCallback(function() reset(); N.Refresh() end)
+  end
   local built
   function b:Refresh()
     if not built then
@@ -1720,6 +1831,7 @@ local function menuButton(parent, w, filterStyle, text, gen)
     if self.OverrideText then pcall(self.OverrideText, self, text())
     elseif filterStyle and self.SetText then pcall(self.SetText, self, text())
     elseif self.Text then self.Text:SetText(text()) end
+    if self.ValidateResetState then pcall(self.ValidateResetState, self) end
   end
   return b
 end
@@ -1803,10 +1915,10 @@ local function buildControls(list)
     local skippedNow = key and NW.SkippedRecipes and NW.SkippedRecipes(key) or {}
     local cp = N.curPrep
     local hid = key and NW.charDB.prepSkip and NW.charDB.prepSkip[key] or {}
-    if (cur and key) or #skippedNow > 0 or cp or next(hid) then
+    if (not context() and ((cur and key) or cp)) or #skippedNow > 0 or next(hid) then
       root:CreateDivider()
       -- a "make first" row you don't want (you'll buy them, or have them elsewhere): off the list
-      if cp and key then
+      if cp and key and not context() then
         root:CreateButton(("Skip %s x%d"):format(cp.prep.recipe.name, cp.prep.crafts), function()
           NW.charDB.prepSkip = NW.charDB.prepSkip or {}
           NW.charDB.prepSkip[key] = NW.charDB.prepSkip[key] or {}
@@ -1820,7 +1932,7 @@ local function buildControls(list)
         local a, b = pid:match("^(.-)>(.*)$")
         root:CreateCheckbox(("Skipped: %s (%s)"):format(b or pid, a or ""), function() return true end, function() hid[pid] = nil; N.Refresh() end)
       end
-      if cur and key then
+      if cur and key and not context() then
         root:CreateButton(("Skip %s"):format(cur.name), function() NW.SkipRecipe(key, cur.name, true); sel.leveling = nil; N.Refresh() end)
       end
       for _, name in ipairs(skippedNow) do
@@ -1858,7 +1970,8 @@ local function buildControls(list)
     root:CreateCheckbox("Catchable now", function() return fcfg().fNow end, function() fcfg().fNow = not fcfg().fNow or nil; N.Refresh() end)
     root:CreateCheckbox("Used in Cooking", function() return fcfg().fCook end, function() fcfg().fCook = not fcfg().fCook or nil; N.Refresh() end)
     root:CreateCheckbox("In my Fishing + Cooking plan", function() return fcfg().fPlan end, function() fcfg().fPlan = not fcfg().fPlan or nil; N.Refresh() end)
-  end)
+  end, function() local c = fcfg(); return not (c.fNow or c.fCook or c.fPlan) end,
+  function() local c = fcfg(); c.fNow, c.fCook, c.fPlan = nil, nil, nil end)
   finderFilter:SetPoint("TOPRIGHT", -8, -9)
   controls["f:finder"] = { finderFilter }
   local journalFilter = menuButton(list, 90, true, function() return FILTER or "Filter" end, function(root)
@@ -1868,7 +1981,8 @@ local function buildControls(list)
       function() return fcfg().jScope or "char" end, function(v) fcfg().jScope = v end)
     radios(root, "Sort by", { { "n", "Most caught" }, { "name", "Name" }, { "first", "First caught" }, { "last", "Latest" },
       { "value", "Value" }, { "cook", "Cooking uses" } }, function() return fcfg().jSort or "n" end, function(v) fcfg().jSort = v end)
-  end)
+  end, function() local c = fcfg(); return (c.jView or "fish") == "fish" and (c.jScope or "char") == "char" and (c.jSort or "n") == "n" end,
+  function() local c = fcfg(); c.jView, c.jScope, c.jSort = nil, nil, nil; NW.FISHING.sel = nil end)
   journalFilter:SetPoint("TOPRIGHT", -8, -9)
   controls["f:journal"] = { journalFilter }
   local caps = { { 75, "75" }, { 150, "150" }, { 225, "225" }, { 300, "300" } }
@@ -1886,12 +2000,23 @@ local function buildControls(list)
   controls["f:combined"] = { fishTitle("Fishing + Cooking plan"), comboOpts }
 
   -- Missing and Profit: the recipe list's search box and Filter button
+  local function setSources(fn)
+    local t = {}
+    for _, o in ipairs(MISSING_FILTER) do t[o[1]] = fn(o[1]) end
+    st().missingShow = t
+    N.Refresh()
+  end
   local missingFilter = menuButton(list, 90, true, function() return FILTER or "Filter" end, function(root)
-    root:CreateTitle("Source")
+    local sub = root:CreateButton(SOURCES or "Sources")
+    sub:CreateButton(CHECK_ALL or "Check All", function() setSources(function() return true end); return MenuResponse and MenuResponse.Refresh end)
+    sub:CreateButton(UNCHECK_ALL or "Uncheck All", function() setSources(function() return false end); return MenuResponse and MenuResponse.Refresh end)
     for _, o in ipairs(MISSING_FILTER) do
-      root:CreateRadio(o[2], function() return (st().missingSource or "all") == o[1] end, function() st().missingSource = o[1] ~= "all" and o[1] or nil; N.Refresh() end)
+      sub:CreateCheckbox(o[2], function() return sourceShown(o[1]) end, function()
+        local on = sourceShown(o[1])
+        setSources(function(k) if k == o[1] then return not on end return sourceShown(k) end)
+      end)
     end
-  end)
+  end, sourcesDefault, function() st().missingShow = nil end)
   missingFilter:SetPoint("TOPRIGHT", -8, -9)
   local profitFilter = menuButton(list, 90, true, function() return FILTER or "Filter" end, function(root)
     root:CreateTitle("Sort by")
@@ -1903,10 +2028,17 @@ local function buildControls(list)
       root:CreateRadio(o[2], function() return (st().profitMin or 1000) == o[1] end, function() st().profitMin = o[1]; N.Refresh() end)
     end
     root:CreateDivider()
-    root:CreateCheckbox("Have materials", function() return st().profitHaveMats end, function() st().profitHaveMats = not st().profitHaveMats or nil; N.Refresh() end)
+    root:CreateCheckbox(CRAFT_IS_MAKEABLE or "Have materials", function() return st().profitHaveMats end, function() st().profitHaveMats = not st().profitHaveMats or nil; N.Refresh() end)
     root:CreateCheckbox("Complete prices only", function() return st().profitComplete end, function() st().profitComplete = not st().profitComplete or nil; N.Refresh() end)
     root:CreateCheckbox("10% return or more", function() return st().profitMinRoi end, function() st().profitMinRoi = not st().profitMinRoi or nil; N.Refresh() end)
     root:CreateCheckbox("Recent prices only", function() return st().profitFresh end, function() st().profitFresh = not st().profitFresh or nil; N.Refresh() end)
+  end, function()
+    local s = st()
+    return (s.profitSort or "profit") == "profit" and (s.profitMin or 1000) == 1000 and not s.profitHaveMats
+      and not s.profitComplete and not s.profitMinRoi and not s.profitFresh
+  end, function()
+    local s = st()
+    s.profitSort, s.profitMin, s.profitHaveMats, s.profitComplete, s.profitMinRoi, s.profitFresh = nil, nil, nil, nil, nil, nil
   end)
   profitFilter:SetPoint("TOPRIGHT", -8, -9)
   controls.missing = { missingFilter }
@@ -2030,6 +2162,7 @@ local function buildPage()
 
   -- the details, where the recipe page has the recipe
   local det = CreateFrame("Frame", nil, page)
+  W.det = det
   det:SetPoint("TOPLEFT", list, "TOPRIGHT", 2, 0)
   det:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -6, 38)
   W.detBg = det:CreateTexture(nil, "BACKGROUND")
@@ -2160,6 +2293,41 @@ local function buildPage()
   W.map = bottomButton("Show vendor", 126)
   W.map:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -9, 7)
   W.map:Hide()
+  -- Save for alts: a check box at the details' bottom right, as the recipe page's Track Recipe
+  -- (CheckboxWithLabelTemplate 26x26, light grey text, BOTTOMRIGHT -(text + 20), 11)
+  local ALTS = "Save for alts"
+  local ac = UI.TryTemplate("CheckButton", nil, det, "CheckboxWithLabelTemplate")
+  if ac and ac.Text then
+    ac:SetSize(26, 26)
+    ac.Text:SetText(ALTS)
+    ac.Text:SetTextColor(S.lightgray[1], S.lightgray[2], S.lightgray[3])
+    ac:SetScript("OnClick", function(self)
+      local kit = SOUNDKIT and (SOUNDKIT.UI_PROFESSION_TRACK_RECIPE_CHECKBOX or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+      if PlaySound and kit then PlaySound(kit) end
+      if self.set then self.set(self:GetChecked() and true or false) end
+    end)
+    function ac:Refresh() self:SetChecked(self.get and self.get() and true or false) end
+  else
+    if ac then ac:Hide() end
+    ac = UI.Check(det, ALTS, function() return ac.get and ac.get() end, function(v) if ac.set then ac.set(v) end end)
+    ac.Text = ac.label
+  end
+  ac:ClearAllPoints()
+  ac:SetPoint("BOTTOMRIGHT", det, "BOTTOMRIGHT", -((ac.Text:GetStringWidth() or 0) + 20), 11)
+  ac:Hide()
+  W.altCheck = ac
+
+  -- right to left: the main one, then the others (laid out after each redraw)
+  W.buttons = { W.create, W.map, W.search, W.alt, W.alt2 }
+  -- a disabled Create says why (the template's own tooltip shows only while enabled)
+  if W.create.SetMotionScriptsWhileDisabled then W.create:SetMotionScriptsWhileDisabled(true) end
+  W.create:HookScript("OnEnter", function(self)
+    if self:IsEnabled() or not self.reason then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(self.reason, S.red[1], S.red[2], S.red[3], 1, true)
+    GameTooltip:Show()
+  end)
+  W.create:HookScript("OnLeave", GameTooltip_Hide)
   setDetailShown(false)
 
   page:SetScript("OnShow", N.Refresh)

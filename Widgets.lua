@@ -542,11 +542,33 @@ local function flatCheckMenu(parent, text, w, items, onChange)
   return b
 end
 
+-- items.filter = true: a filter menu. Its button then shows the game's red reset X while any
+-- check box differs from its default (item.default, else off), as the Professions Filter does,
+-- instead of a count in its text; the X sets them all back.
+local function atDefaults(items)
+  for _, it in ipairs(items) do
+    if not it.action and (safeGet(it[2]) and true or false) ~= (it.default and true or false) then return false end
+  end
+  return true
+end
 function UI.CheckMenu(parent, text, w, items, onChange)
   local b = make("DropdownButton", nil, parent, "WowStyle1FilterDropdownTemplate")
   if not (b and b.SetupMenu and b.Text) then return flatCheckMenu(parent, text, w, items, onChange) end
-  b.resizeToText = false
-  b:SetSize(w, 22)
+  local resets = items.filter and b.SetIsDefaultCallback and b.SetDefaultCallback and true or false
+  if resets then
+    -- (the template's own size: as wide as its text plus 60)
+    b:SetIsDefaultCallback(function() return atDefaults(items) end)
+    b:SetDefaultCallback(function()
+      for _, it in ipairs(items) do
+        if not it.action and (safeGet(it[2]) and true or false) ~= (it.default and true or false) then it[3](it.default and true or false) end
+      end
+      if onChange then onChange() end
+      b:Refresh()
+    end)
+  else
+    b.resizeToText = false
+    b:SetSize(w, 22)
+  end
   -- built on first show: saved settings aren't loaded when the addon builds its pages
   local built
   local function build()
@@ -569,9 +591,14 @@ function UI.CheckMenu(parent, text, w, items, onChange)
     end
     end)
   end
-  -- the button shows how many are on
+  -- a filter: the reset X says it's on; anything else: the button shows how many are on
   function b:Refresh()
     build()
+    if resets then
+      if self.SetText then pcall(self.SetText, self, text) else self.Text:SetText(text) end
+      if self.ValidateResetState then pcall(self.ValidateResetState, self) end
+      return
+    end
     local n = 0
     for _, it in ipairs(items) do if not it.action and safeGet(it[2]) then n = n + 1 end end
     self.Text:SetText(n > 0 and ("%s (%d)"):format(text, n) or text)

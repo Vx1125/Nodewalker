@@ -27,7 +27,8 @@ local TEMPLATES = {
   { "ScrollFrame", "ScrollFrameTemplate" }, { "ScrollFrame", "UIPanelScrollFrameTemplate" },
   { "Frame", "ProfessionsRankBarTemplate" },
   -- (the UI polish pass: each one has a fallback; this says which ones this client has)
-  { "Button", "ProfessionsOutputButtonTemplate" },
+  { "Button", "ProfessionsOutputButtonTemplate" }, { "CheckButton", "CheckboxWithLabelTemplate" },
+  { "Button", "SharedButtonSmallTemplate" }, { "Button", "ProfessionsButtonTemplate" }, { "Button", "TabSystemButtonTemplate" },
 }
 
 -- Atlases worth knowing about that the walk may not reach
