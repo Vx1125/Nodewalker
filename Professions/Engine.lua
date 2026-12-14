@@ -783,6 +783,9 @@ table.insert(NW.OnLoad, function()
   if not s.planRecipesOn2 then s.planRecipeItems = true s.planRecipesOn2 = true end
   if s.planUseBags == nil then s.planUseBags = true end
   if s.planSellBack == nil then s.planSellBack = false end
+  -- plans follow the guide's route by default (settings.planMode: nil or "guide" | "cheapest");
+  -- a strategy you chose for the price planner keeps it
+  if s.planMode == nil and s.planStrategy then s.planMode = "cheapest" end
   if s.planOwnMats == nil then s.planOwnMats = false end
   -- Auctionator tells us when it has new prices
   local api = Auctionator and Auctionator.API and Auctionator.API.v1
@@ -1834,9 +1837,184 @@ local function runsOf(pick, recipes, from, to)
 end
 
 ------------------------------------------------------------------------
+-- Guide plans: the route in Professions/Routes.lua, step by step, with the guide's own craft
+-- counts. A step whose recipe this character can't use (skipped, not obtainable, a purchasable
+-- recipe with those switched off, not a leveling recipe) gives way to the route's alternative,
+-- and where there is none that can be used, to the price planner for just those points.
+------------------------------------------------------------------------
+local G = { index = {} }
+
+-- "guide" (follow the route) or "cheapest" (the price planner), for a profession
+function NW.PlanMode(key)
+  if NW.db.settings.planMode == "cheapest" then return "cheapest" end
+  return (key == nil or (NW.ROUTES and NW.ROUTES[key])) and "guide" or "cheapest"
+end
+
+-- the leveling recipe a route entry names: the item it makes, or "s" .. spell id
+function G.recipe(key, id)
+  local ix = G.index[key]
+  if not ix then
+    ix = {}
+    for _, r in ipairs(NW.RECIPES[key] or {}) do
+      local k = r.item or (r.spell and ("s" .. r.spell))
+      if k and not ix[k] then ix[k] = r end
+    end
+    G.index[key] = ix
+  end
+  return ix[id]
+end
+
+-- may the plan count on this recipe at skill sk? (bad: names ruled out by the caller)
+function G.usable(key, r, sk, bad)
+  if not r or (bad and bad[r.name]) or NW.NO_LEVEL[r.name] or onCooldown(r) then return false end
+  local ok, _, _, how = NW.Obtainable(key, r)
+  if not ok then return false end
+  -- "Include purchasable recipes" off: only what you know, the trainer's, or a recipe item you hold
+  if not NW.db.settings.planRecipeItems and not (how == "known" or how == "rank" or how == "trainer" or how == "owned") then return false end
+  if key == "cooking" and NW.CookAllow and not NW.CookAllow(r, sk) then return false end
+  return true
+end
+
+-- A route step's own craft count, spread over its skill points: cum[sk] = crafts made before
+-- skill sk. A point the recipe is sure to give takes one craft; the rest of the count goes to
+-- the other points in proportion to the tries each takes. So a part of a step (you start
+-- mid-range, or level to below its end) gets its share, and the parts add up to the count.
+function G.spread(r, a, b, n)
+  local cum, w, sure, W = { [a] = 0 }, {}, 0, 0
+  for sk = a, b - 1 do
+    local p = NW.SkillUpChance(r, sk)
+    if p >= 1 then sure = sure + 1 elseif p > 0 then w[sk] = 1 / p; W = W + w[sk] end
+  end
+  local extra = n - sure
+  local even = extra < 0 or (extra > 0 and W == 0)
+  local acc = 0
+  for sk = a, b - 1 do
+    if even then acc = acc + n / (b - a)
+    elseif w[sk] then acc = acc + extra * w[sk] / W
+    elseif NW.SkillUpChance(r, sk) >= 1 then acc = acc + 1 end
+    cum[sk + 1] = acc
+  end
+  return cum
+end
+-- crafts of kit step ks (a route step with a count) that fall on skill point sk
+function G.at(memo, ks, r, sk)
+  local cum = memo[ks]
+  if not cum then
+    cum = G.spread(r, ks.r0 or ks[1], ks.r1 or ks[2], ks.n)
+    memo[ks] = cum
+  end
+  return math.floor((cum[sk + 1] or 0) + 0.5 + 1e-6) - math.floor((cum[sk] or 0) + 0.5 + 1e-6)
+end
+
+-- The route from skill lo to hi as steps: { from, to, name, recipe = , g = true, n = the guide's
+-- count for its whole range, r0, r1 = that range where the step covers only part of it }, and
+-- for points the route can't do, the price planner's steps ({ from, to, name, recipe = }).
+-- opt.bad: recipe names not to use; opt.exclude: names the price planner may not use either.
+function G.resolve(key, lo, hi, opt)
+  local route = NW.ROUTES[key]
+  local bad = opt and opt.bad
+  local cover, names = {}, {}
+  local i = 1
+  while i <= #route do
+    local e = route[i]
+    local opts = { {} }
+    for j = i, i + (e.with or 0) do opts[1][#opts[1] + 1] = route[j] end
+    for _, a in ipairs(e.alt or {}) do opts[#opts + 1] = a end
+    i = i + (e.with or 0) + 1
+    local first = opts[1]
+    if first[#first][2] > lo and first[1][1] < hi then
+      -- the guide's own choice, else the first alternative every step of which can be used
+      local take
+      for _, o in ipairs(opts) do
+        local all = true
+        for _, st in ipairs(o) do
+          if not G.usable(key, G.recipe(key, st[3]), st[1], bad) then all = false break end
+        end
+        if all then take = o break end
+      end
+      for _, st in ipairs(take or first) do
+        local r = G.recipe(key, st[3])
+        if G.usable(key, r, st[1], bad) then
+          -- (not before it can be learned, not once it is grey)
+          local c = { st = st, r = r }
+          for sk = math.max(st[1], lo, required(key, r)), math.min(st[2], hi, r.grey) - 1 do cover[sk] = cover[sk] or c end
+          names[r.name] = true
+        end
+      end
+    end
+  end
+  local out = {}
+  local sk = lo
+  while sk < hi do
+    local c = cover[sk]
+    local e = sk + 1
+    while e < hi and cover[e] == c do e = e + 1 end
+    if c then
+      local st = c.st
+      out[#out + 1] = { sk, e, c.r.name, recipe = c.r, g = true, n = st[4], r0 = st[1] ~= sk and st[1] or nil, r1 = st[2] ~= e and st[2] or nil }
+    else
+      -- nothing of the route here: the price planner, kept off the route's other recipes (the
+      -- steps on either side may run on)
+      local ex = {}
+      for name in pairs(opt and opt.exclude or {}) do ex[name] = true end
+      for name in pairs(names) do ex[name] = true end
+      for _, nb in ipairs({ cover[sk - 1] or false, cover[e] or false }) do if nb then ex[nb.r.name] = nil end end
+      for name in pairs(bad or {}) do ex[name] = true end
+      local pick, _, recipes = pickPoints(key, sk, e, { exclude = ex })
+      for _, run in ipairs(runsOf(pick, recipes, sk, e)) do
+        if run[3] then out[#out + 1] = { run[1], run[2], run[3].name, recipe = run[3] } end
+      end
+    end
+    sk = e
+  end
+  return out
+end
+
+-- Which parts each of those steps makes first (step.mk = { [itemID] = recipe }): a route step
+-- makes the route's own parts (NW.ROUTES[key].make) and buys the rest, as the guide's material
+-- lists do; the price planner's steps decide by price, in line with the route's.
+-- fixed: decisions already taken elsewhere in the plan ({ [itemID] = recipe, or false for bought }).
+function G.parts(key, steps, fixed)
+  local make = NW.ROUTES[key].make or {}
+  fixed = fixed or {}
+  local used = {}
+  for _, st in ipairs(steps) do
+    if st.g then
+      local mk = {}
+      local function reach(r, depth)
+        for _, re in ipairs(r.reagents) do
+          local id = re[1]
+          used[id] = true
+          local pr = make[id] and fixed[id] ~= false and (fixed[id] or craftOf[id] or teachOf[id]) or nil
+          if pr and pr ~= st.recipe and pr ~= r and not mk[id] and depth <= 3 and (isKnown(key, pr) or required(key, pr) <= st[1]) then
+            mk[id] = pr
+            fixed[id] = pr
+            reach(pr, depth + 1)
+          end
+        end
+      end
+      reach(st.recipe, 1)
+      st.mk = mk
+    end
+  end
+  for id in pairs(used) do if fixed[id] == nil then fixed[id] = false end end
+  local runs, at = {}, {}
+  for _, st in ipairs(steps) do
+    if not st.g then runs[#runs + 1] = { st[1], st[2], st.recipe }; at[#runs] = st end
+  end
+  if #runs > 0 then
+    local parts = decideParts(key, runs, fixed)
+    for n, st in ipairs(at) do st.mk = parts[n] end
+  end
+end
+
+------------------------------------------------------------------------
 -- The plan you bought for ("kit"), per character and profession, learned or not:
 --   charDB.planKit[key] = { v = 2, state = "draft" | "locked", to = 300, made, sig,
---     steps = { { from, to, recipe name, mk = { [part itemID] = recipe name that makes it } } },
+--     mode = "guide" for a plan that follows the route (nil: the price planner's),
+--     steps = { { from, to, recipe name, mk = { [part itemID] = recipe name that makes it },
+--       g = true for a step of the route, n = the guide's craft count for it, r0, r1 = the range
+--       that count is for where the step covers only part of it } },
 --     seen = { [itemID] = how many you had when the draft was made }   (draft only)
 --     list = { [itemID] = pieces the whole list asked for when it locked },
 --     why = "bought" | "shopped" | "crafted" | "asked" | "migrated", lockedAt, skill, legacy }
@@ -1920,15 +2098,26 @@ local function draftInputs(key)
   return epoch.price .. ":" .. epoch.known .. ":" .. ownedSig(key) .. ":" .. (NW.FavorKey and NW.FavorKey() or "") .. ":"
     .. tostring(NW.ProfSkill(key) ~= nil) .. ":" .. tostring(UnitFactionGroup and UnitFactionGroup("player")) .. ":" .. table.concat(skip, ",")
 end
+-- a step of G.resolve as the kit keeps it
+local function kitStep(st)
+  return { st[1], st[2], st[3], mk = partNames(st.mk or {}), g = st.g, n = st.n, r0 = st.r0, r1 = st.r1 }
+end
 local function draftKit(key)
   useCraftTable(key)
-  local pick, _, recipes = pickPoints(key, 1, 300)
   local kit = { v = 2, state = "draft", to = 300, made = kitStamp(), sig = kitSig(key), steps = {}, skill = NW.ProfSkill(key),
     waited = waitingFor(key) == "recipes" or nil } -- (made before the profession's recipes were read: never locked as it is)
-  local runs = runsOf(pick, recipes, 1, 300)
-  local parts = decideParts(key, runs)
-  for n, run in ipairs(runs) do
-    if run[3] then kit.steps[#kit.steps + 1] = { run[1], run[2], run[3].name, mk = partNames(parts[n]) } end
+  if NW.PlanMode(key) == "guide" then
+    kit.mode = "guide"
+    local steps = G.resolve(key, 1, 300)
+    G.parts(key, steps)
+    for _, st in ipairs(steps) do kit.steps[#kit.steps + 1] = kitStep(st) end
+  else
+    local pick, _, recipes = pickPoints(key, 1, 300)
+    local runs = runsOf(pick, recipes, 1, 300)
+    local parts = decideParts(key, runs)
+    for n, run in ipairs(runs) do
+      if run[3] then kit.steps[#kit.steps + 1] = { run[1], run[2], run[3].name, mk = partNames(parts[n]) } end
+    end
   end
   NW.charDB.planKit = NW.charDB.planKit or {}
   NW.charDB.planKit[key] = kit
@@ -1963,7 +2152,16 @@ local function kitNames(kit)
   return t
 end
 -- a replacement for points a .. b - 1 of a kit: { { from, to, name, recipe } } (recipe nil: nothing found)
-local function proposeFor(key, kit, a, b)
+-- name: the recipe being replaced. A guide plan asks the route first (its alternative, cut to
+-- these points), and its entries carry what a kit step of the route does (g, n, r0, r1).
+local function proposeFor(key, kit, a, b, name)
+  if kit.mode == "guide" and NW.ROUTES and NW.ROUTES[key] then
+    local out = {}
+    for _, st in ipairs(G.resolve(key, a, b, { bad = name and { [name] = true } or nil, exclude = kitNames(kit) })) do
+      out[#out + 1] = { from = st[1], to = st[2], name = st[3], recipe = st.recipe, g = st.g, n = st.n, r0 = st.r0, r1 = st.r1 }
+    end
+    return out
+  end
   local pick, _, recipes = pickPoints(key, a, b, { exclude = kitNames(kit) })
   local out = {}
   for _, run in ipairs(runsOf(pick, recipes, a, b)) do
@@ -2016,7 +2214,8 @@ local checkedKit
 local kitChecked = {}
 local function currentKit(key)
   local kit = NW.Kit(key)
-  local stamp = epoch.price .. ":" .. epoch.known .. ":" .. epoch.bags .. ":" .. kitSig(key)
+  local stamp = epoch.price .. ":" .. epoch.known .. ":" .. epoch.bags .. ":" .. kitSig(key) .. ":" .. NW.PlanMode(key)
+    .. (NW.db.settings.planModeAt or "")
   local done = kitChecked[key]
   if kit and done and done.kit == kit and done.stamp == stamp then return kit end
   kit = checkedKit(key, kit)
@@ -2028,6 +2227,13 @@ end
 checkedKit = function(key, kit)
   if kit and not kit.v then kit = migrateKit(key, kit) end
   if kit and sigOpts(kit.sig) ~= sigOpts(kitSig(key)) then kit = nil end
+  -- Guide or Cheapest: a draft follows the option. A locked plan stays as it was made (plans
+  -- locked before there were guide plans are the price planner's) until you choose the other
+  -- way yourself, on any character, after it locked.
+  if kit and (kit.mode or "cheapest") ~= NW.PlanMode(key)
+    and (kit.state ~= "locked" or (NW.db.settings.planModeAt or 0) > (kit.lockedAt or 0)) then
+    kit = nil
+  end
   if kit and kit.state == "draft" then
     if kit.waited then
       -- drawn before the recipes were read: a new draft, and what's in the bags counted afresh
@@ -2097,6 +2303,24 @@ function NW.RebuildKit(key)
   if key and NW.RECIPES[key] and #NW.RECIPES[key] > 0 then draftKit(key) end
 end
 function NW.ClearKit(key) NW.RebuildKit(key) end
+-- Choose how plans are made: "guide" or "cheapest". Your choice: this character's plans made the
+-- other way are drawn again now, locked or not (another character's when it next plans).
+function NW.SetPlanMode(mode)
+  local s = NW.db.settings
+  mode = mode == "cheapest" and "cheapest" or "guide"
+  local changed = (s.planMode or "guide") ~= mode
+  s.planMode = mode
+  if changed then s.planModeAt = time() end
+  for key, kit in pairs(NW.charDB.planKit or {}) do
+    if type(kit) == "table" and (kit.mode or "cheapest") ~= NW.PlanMode(key) then
+      NW.charDB.planKit[key] = nil
+      draftAt[key] = nil
+      changed = true
+    end
+  end
+  if changed then NW.InvalidatePlans() end
+  return changed
+end
 -- Take the proposed replacement for a recipe of the locked plan (every step of it from your
 -- skill on). True when the plan changed.
 function NW.ReplaceBlocked(key, name)
@@ -2124,13 +2348,22 @@ function NW.ReplaceBlocked(key, name)
   for _, ks in ipairs(kit.steps) do
     if ks[3] == name and ks[2] > sk then
       local a = math.max(ks[1], sk)
-      if a > ks[1] then out[#out + 1] = { ks[1], a, ks[3], mk = ks.mk } end
-      local runs = {}
-      for _, pr in ipairs(proposeFor(key, kit, a, ks[2])) do
-        if pr.recipe then runs[#runs + 1] = { pr.from, pr.to, pr.recipe } end
+      if a > ks[1] then out[#out + 1] = { ks[1], a, ks[3], mk = ks.mk, g = ks.g, n = ks.n, r0 = ks.r0 or (ks.n and ks[1]) or nil, r1 = ks.r1 or (ks.n and ks[2]) or nil } end
+      if kit.mode == "guide" and NW.ROUTES and NW.ROUTES[key] then
+        local steps = {}
+        for _, pr in ipairs(proposeFor(key, kit, a, ks[2], name)) do
+          if pr.recipe then steps[#steps + 1] = { pr.from, pr.to, pr.name, recipe = pr.recipe, g = pr.g, n = pr.n, r0 = pr.r0, r1 = pr.r1 } end
+        end
+        G.parts(key, steps, fixed)
+        for _, st in ipairs(steps) do out[#out + 1] = kitStep(st) end
+      else
+        local runs = {}
+        for _, pr in ipairs(proposeFor(key, kit, a, ks[2])) do
+          if pr.recipe then runs[#runs + 1] = { pr.from, pr.to, pr.recipe } end
+        end
+        local parts = decideParts(key, runs, fixed)
+        for n, run in ipairs(runs) do out[#out + 1] = { run[1], run[2], run[3].name, mk = partNames(parts[n]) } end
       end
-      local parts = decideParts(key, runs, fixed)
-      for n, run in ipairs(runs) do out[#out + 1] = { run[1], run[2], run[3].name, mk = partNames(parts[n]) } end
       changed = true
     else
       out[#out + 1] = ks
@@ -2185,20 +2418,27 @@ local function stepsFrom(key, from, to, at, kit)
   local _, maxSkill = NW.ProfSkill(key)
   local steps, gaps = {}, 0
   local cur
+  local spreads = {} -- (G.at's memo: the counts of the route's steps, spread over their points)
   for sk = from, to - 1 do
     local e = at[sk]
     local r = e and e.r or nil
     local rankUp = RANK_AT[sk]
     if rankUp and maxSkill and maxSkill >= rankUp.cap then rankUp = nil end -- already trained
     if not cur or cur.recipe ~= r or rankUp then
-      cur = { from = sk, to = sk + 1, crafts = 0, var = 0, skew = 0, recipe = r, rankUp = rankUp, ks = e and e.ks or nil }
+      cur = { from = sk, to = sk + 1, crafts = 0, var = 0, skew = 0, fixed = 0, sure = 0, recipe = r, rankUp = rankUp, ks = e and e.ks or nil }
       steps[#steps + 1] = cur
     else
       cur.to = sk + 1
     end
     if r then
       local p = NW.SkillUpChance(r, sk)
-      if p > 0 then
+      if e.ks and e.ks.n then
+        -- a step of the route with the guide's own count: its share for this point, no luck added
+        local c = G.at(spreads, e.ks, r, sk)
+        cur.fixed, cur.sure = cur.fixed + c, cur.sure + c
+        if p <= 0 then cur.blocked = cur.blocked or ("No skill-ups from %d"):format(sk) end
+      elseif p > 0 then
+        cur.sure = cur.sure + 1
         cur.crafts = cur.crafts + 1 / p
         cur.var = cur.var + (1 - p) / (p * p) -- luck: how much the crafts needed can vary
         cur.skew = cur.skew + (1 - p) * (2 - p) / (p * p * p) -- and how lopsided (a long unlucky tail)
@@ -2233,7 +2473,7 @@ local function stepsFrom(key, from, to, at, kit)
     local r = st.recipe
     if r then
       st.needsRecipe = not (isKnown(key, r) or r.src == "trainer" or r.src == "rank")
-      st.crafts = math.ceil(st.crafts - 0.05)
+      st.crafts = math.ceil(st.crafts - 0.05) + st.fixed
       st.crafts = st.crafts + st.spare
       st.costEach, st.unknown = craftCost(r, sell)
       st.cost = st.costEach * st.crafts
@@ -2288,11 +2528,11 @@ local function stepsFrom(key, from, to, at, kit)
   -- a blocked step of a locked plan comes with what would take its place
   if kit then
     for _, st in ipairs(steps) do
-      if st.blocked and st.recipe then st.proposal = proposeFor(key, kit, st.from, st.to) end
+      if st.blocked and st.recipe then st.proposal = proposeFor(key, kit, st.from, st.to, st.recipe.name) end
     end
   end
   local plan = { steps = steps, total = total, fees = fees, unknown = unknownTotal, gaps = gaps, from = from, to = to, kit = kit,
-    state = kit and kit.state or nil, blocked = blocked }
+    state = kit and kit.state or nil, blocked = blocked, guide = kit and kit.mode == "guide" or nil }
   NW.PlanCosts(key, plan) -- plan.spend, plan.costs and each step's spend: the one total every page shows
   return plan
 end
@@ -2366,13 +2606,14 @@ local function keepsProducts(key) return key == "cooking" or not NW.db.settings.
 -- One walk over a plan in the order you craft it: the shopping list, the make-first rows, Keep
 -- and each step's share of the cost all come from here, so they can't disagree.
 --   A step's reagent comes, in this order, from: what earlier steps are sure to leave (one craft
---   per skill point: spare and unlucky crafts aren't counted on), your bags and bank ("Use what's
+--   per skill point: spare and unlucky crafts aren't counted on; in a guide plan every craft of
+--   the guide's own count, and the route's parts are kept whatever "Crafted items" says), your bags and bank ("Use what's
 --   in my bags"), a part the plan has you make first (st.make: that part's own parts the same
 --   way, one level further and no deeper), and the rest is bought.
 -- Returns { need = { [id] = pieces to have in all }, steps = { [n] = { mats, tools, quest: { [id] = pieces
 -- bought for step n } } }, prep = { [step] = { { recipe, crafts } } }, quest = { [id] = rank name } }
 local function walkOnce(key, plan, useBags, surplus)
-  local keep = keepsProducts(key)
+  local keep = keepsProducts(key) or plan.guide or false
   local stock, made, need, forQuest = {}, {}, {}, {}
   local W = { need = need, steps = {}, prep = {}, quest = forQuest, useBags = useBags }
   local toolsAt = {}
@@ -2432,7 +2673,7 @@ local function walkOnce(key, plan, useBags, surplus)
       if #prep > 0 then W.prep[st] = prep end
       if r.item and not st.blocked then
         made[r.item] = made[r.item] or {}
-        table.insert(made[r.item], { n = (st.to - st.from) * (r.yield or 1), step = st })
+        table.insert(made[r.item], { n = (plan.guide and st.sure or (st.to - st.from)) * (r.yield or 1), step = st })
       end
     end
     -- a tool: made from its materials when the plan has you make it (Runed Copper Rod), else bought
@@ -2533,8 +2774,15 @@ function NW.PlanTools(key, plan)
     end
     return false
   end
+  -- a guide plan makes some tools as steps of its own (Arclight Spanner, the rods): not bought or made twice
+  local stepMakes = {}
+  if plan.guide then
+    for _, st in ipairs(plan.steps) do
+      if st.recipe and st.recipe.item and not st.blocked then stepMakes[st.recipe.item] = true end
+    end
+  end
   for ti, t in ipairs(list) do
-    if plan.to > t[2] then
+    if plan.to > t[2] and not stepMakes[t[1]] then
       local at
       for _, st in ipairs(plan.steps) do
         if st.recipe and st.to > t[2] then at = st break end
@@ -2560,6 +2808,9 @@ function NW.ShoppingList(key, plan)
     local have = useBags and NW.ItemCount(id) or 0
     local buy = math.max(0, n - have)
     local price, src = NW.Price(id)
+    -- what a vendor sells is bought there, at the vendor's price, whatever the auction house asks
+    local vendor = NW.db.vendorPrices[id] or VENDOR[id]
+    if vendor then price, src = vendor, "vendor" end
     local cost = price and price * buy or nil
     if cost then total = total + cost end
     local e = { id = id, need = n, have = have, buy = buy, price = price, src = src, cost = cost, quest = W.quest[id] }
@@ -2631,6 +2882,7 @@ function NW.ShoppingList(key, plan)
     for _, r in ipairs(toolsAt[st] or {}) do partRecipe(r, st) end
     for _, e in ipairs(W.prep[st] or {}) do partRecipe(e.recipe, st) end
     st.matSpend, st.toolSpend, st.questSpend = sum(a.mats), sum(a.tools), sum(a.quest)
+    st.bought = a -- { mats, tools, quest: { [itemID] = pieces bought for this step } }
     st.recipeCost, st.recipeHow, st.recipeOwned = nil, nil, nil
     local r = st.recipe
     if r and st.needsRecipe and st.recipeFirst then
@@ -2650,13 +2902,18 @@ function NW.ShoppingList(key, plan)
       + (st.partFee or 0) + (st.partRecipeCost or 0)
   end
   c.total = c.materials + c.tools + c.questItems + c.recipes + c.trainerFees + c.rankFees
+  -- the list's two trips: what vendors sell, and the rest (the auction house)
+  c.vendor = 0
+  for _, e in ipairs(list) do if e.src == "vendor" and e.cost then c.vendor = c.vendor + e.cost end end
+  c.auction = math.max(0, c.materials + c.tools + c.questItems - c.vendor)
   c.list, c.listTotal = list, total
   plan.costs, plan.spend = c, c.total
   return list, total
 end
 
 -- What the plan still costs you, every part of it once: { materials, tools, questItems, recipes,
--- trainerFees, rankFees, total, recipeList = { { recipe, step, item, cost, how, owned, fee, blocked, part } },
+-- trainerFees, rankFees, total, vendor + auction (= materials + tools + questItems: what vendors
+-- sell, at the vendor's price, and the rest), recipeList = { { recipe, step, item, cost, how, owned, fee, blocked, part } },
 -- (part: the recipe of a part made first or a tool, paid on the step it's first made for)
 -- list, listTotal (the shopping list and its own total: materials + tools + questItems) }.
 -- Bags count when "Use what's in my bags" is on. The same numbers are on the plan (plan.costs,

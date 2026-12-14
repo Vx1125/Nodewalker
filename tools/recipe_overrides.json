@@ -1715,5 +1715,14 @@
   "evidence": "The game client's own hotfix cache (Cache/ADB/enUS/DBCache.bin, build 1.60.1.71346, read 2026-12-13): SpellReagents record pushed with the December 9, 2026 hotfix (191 recipes need fewer reagents; Blizzard: reputation recipe costs significantly reduced). One For All 6.15.0 still has 4305:8,2321:4,249409:3,3182:3.",
   "kind": "game facts (client hotfix data)",
   "approved": true
+ },
+ {
+  "recipe": "leatherworking/Nightscape Pants",
+  "learn": 205,
+  "evidence": "wow-professions.com/forever leatherworking leveling guide (read 2026-12-14) levels with it from 205 (205-235, 36 crafts; 20 of them on its 150-225 material list). Consistent with the client's colours: yellow 225 is Classic's 250 less 25, and Classic's learn level 230 less 25 is 205. The earlier value 210 came from One For All's req.",
+  "kind": "guide, consistent with the client's colours",
+  "approved": true,
+  "upstream": "One For All: req 210",
+  "scope": "learn level only"
  }
 ]

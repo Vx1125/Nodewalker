@@ -4,6 +4,7 @@
 T.case("planner as tables: steps, shopping list, make-first, tools", function()
   SC.character{ profs = { enchanting = 1, engineering = 1 }, known = { enchanting = "trainer", engineering = "trainer" } }
   SC.load()
+  SC.NW.SetPlanMode("cheapest") -- (the price planner's plan: a Guide plan makes the rod as a step of its own, tests/11)
   local p = SC.plan("enchanting", 1, 75)
   T.ok(#p.steps > 0, "enchanting 1-75 has steps (" .. #p.steps .. ")")
   T.eq(p.steps[1].from, 1, "the first step starts at 1")

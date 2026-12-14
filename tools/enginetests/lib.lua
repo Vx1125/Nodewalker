@@ -82,6 +82,8 @@ function H.setup(c)
   M.faction = c.faction or "Horde"
   local s = NW.db.settings
   s.planSellBack, s.planStrategy, s.planRecipeItems, s.planUseBags, s.planFavor = false, nil, true, true, nil
+  -- these properties are the price planner's (NW_PLAN_MODE=guide runs them over guide plans, to see what differs)
+  s.planMode = PLAN_MODE or "cheapest"
   H.prices(c.seed or 1, c.pm or 0.1, c.pr or 0.5, c.ps or 0.3, c.mode)
   if c.rep then for id, v in pairs(c.rep) do M.rep[id] = v end end
   if c.altVendors then local _, il = ids(); for _, id in ipairs(il) do NW.db.vendorPrices[id] = 500 end end

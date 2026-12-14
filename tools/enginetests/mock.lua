@@ -45,7 +45,7 @@ function M.boot()
   local function load(f) local fn = assert(loadfile(SRC .. f)); fn("Nodewalker", NW) end
   load("Professions/Engine.lua")
   for _, f in ipairs({ "DisenchantData", "DisenchantSkill", "Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking",
-    "Tailoring", "Cooking", "FirstAid", "Catalog", "Trainers" }) do load("Professions/" .. f .. ".lua") end
+    "Tailoring", "Cooking", "FirstAid", "Catalog", "Trainers", "Routes" }) do load("Professions/" .. f .. ".lua") end
   for _, fn in ipairs(NW.OnLoad) do fn() end
   -- the game then tells the addon it is in the world and what the bags hold
   M.fire("PLAYER_ENTERING_WORLD"); M.fire("BAG_UPDATE_DELAYED"); M.advance(12)

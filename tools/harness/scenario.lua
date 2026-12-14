@@ -459,11 +459,17 @@ function SC.detail()
       if label then out.money[label] = SC.coins(l:GetText()) end
     end
   end
+  -- (a group's header row isn't an item: out.groups lists them, and each item says which it is under)
+  out.groups = {}
+  local group
   for _, r in ipairs(W.reagents) do
-    if r:IsVisible() then
+    if r:IsVisible() and rawget(r, "header") then
+      group = rawget(r, "header")
+      out.groups[#out.groups + 1] = group
+    elseif r:IsVisible() then
       local text = t(r.text)
       local have, need = text:match("^(%d+)/(%d+) ")
-      out.items[#out.items + 1] = { id = rawget(r, "id"), text = text, have = tonumber(have), need = tonumber(need), right = t(r.price),
+      out.items[#out.items + 1] = { id = rawget(r, "id"), text = text, have = tonumber(have), need = tonumber(need), right = t(r.price), group = group,
         cost = r.price:GetText() and r.price:GetText():find("MoneyFrame", 1, true) and SC.coins(r.price:GetText()) or nil }
     end
   end

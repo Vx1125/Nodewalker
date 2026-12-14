@@ -18,7 +18,7 @@ sys.path.insert(0, HERE)
 import templates  # noqa: E402
 
 BLIZZ = os.environ.get("NW_BLIZZARD_ROOT", templates.ROOT_DEFAULT)
-CACHE = os.path.join("/tmp", "nw_harness_cache")
+CACHE = os.environ.get("NW_HARNESS_CACHE") or os.path.join("/tmp", "nw_harness_cache")
 
 
 def prepare():

@@ -188,7 +188,14 @@ T.case("plan state: Search AH on the Shopping list locks first and searches the 
   selectShop()
   local c = NW().PlanCosts("engineering", D().rows.plan)
   local want = {}
-  for _, e in ipairs(c.list) do if e.buy > 0 and NW().ItemName(e.id) then want[NW().ItemName(e.id)] = e.buy end end
+  -- (what a vendor sells is not searched for)
+  local vendorOnes = 0
+  for _, e in ipairs(c.list) do
+    if e.buy > 0 and NW().ItemName(e.id) then
+      if NW().IsVendor(e.id) then vendorOnes = vendorOnes + 1 else want[NW().ItemName(e.id)] = e.buy end
+    end
+  end
+  T.ok(vendorOnes > 0, "the list has vendor items too (" .. vendorOnes .. ")")
   for _, r in ipairs(c.recipeList) do
     if r.how == "ah" and not r.owned and not r.blocked and r.item and NW().ItemName(r.item) then want[NW().ItemName(r.item)] = 1 end
   end
@@ -438,9 +445,11 @@ local function checkShop(where, key)
   local mats = c.materials + c.tools + c.questItems
   if m.Recipes then T.eq(m.Recipes, SC.coins(NW().Money(c.recipes)), where .. ": Recipes") else T.ok(c.recipes == 0, where .. ": no recipe cost, no line") end
   if m.Training then T.eq(m.Training, SC.coins(NW().Money(train)), where .. ": Training") else T.ok(train == 0, where .. ": no training cost, no line") end
-  if m.Materials then T.eq(m.Materials, SC.coins(NW().Money(mats)), where .. ": Materials")
-  else T.ok(c.recipes == 0 and train == 0, where .. ": Materials shown whenever there's more than materials") end
-  T.ok(math.abs(c.recipes + train + mats - c.total) < 1, where .. ": Recipes + Training + Materials = To buy")
+  T.ok(not m.Materials, where .. ": no Materials line (Auction and Vendor instead)")
+  if m.Auction then T.eq(m.Auction, SC.coins(NW().Money(c.auction)), where .. ": Auction") else T.ok(c.auction == 0, where .. ": nothing from the auction house, no line") end
+  if m.Vendor then T.eq(m.Vendor, SC.coins(NW().Money(c.vendor)), where .. ": Vendor") else T.ok(c.vendor == 0, where .. ": nothing from vendors, no line") end
+  T.ok(math.abs(c.auction + c.vendor - mats) < 1, where .. ": Auction + Vendor = materials, tools and quest items")
+  T.ok(math.abs(c.recipes + train + c.auction + c.vendor - c.total) < 1, where .. ": Recipes + Training + Auction + Vendor = To buy")
   -- the lines: every recipe, then every material with have/need as the planner counts it
   local rl, ml = {}, {}
   for _, it in ipairs(d.items) do if it.need then ml[#ml + 1] = it else rl[#rl + 1] = it end end
@@ -487,7 +496,8 @@ end
 -- Spares: the option changes quantities and the total; back again restores them
 ------------------------------------------------------------------------
 T.case("spares: Fewer spares lowers counts and the total, Buy once brings them back", function()
-  start("leatherworking", 1)
+  -- (the price planner's plan: a Guide plan's counts are the guide's own, with no spares to lower)
+  start("leatherworking", 1, { settings = { planMode = "cheapest" } })
   local m = SC.menu("Options")
   local tip
   for _, e in ipairs(SC.entries(m)) do if e.text == "Fewer spares" then tip = e.desc.tooltip end end
