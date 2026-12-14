@@ -485,8 +485,8 @@ def("C_TradeSkillUI", {
 -- open a profession the character has: the Blizzard window shows its recipe page
 function WOW.openProfession(key)
   if not WOW.char.profs[key] then error("[mock] openProfession: the character has no " .. tostring(key)) end
-  WOW.trade.open = key
   WOW.ensureProfessionsLoaded()
+  WOW.trade.open = key
   local f = G.ProfessionsFrame
   WOW.fire("TRADE_SKILL_DATA_SOURCE_CHANGING")
   if f.BookPage then f.BookPage:Hide() end

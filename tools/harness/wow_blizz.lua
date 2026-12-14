@@ -223,7 +223,7 @@ WOW.ATLAS_SIZES = {
   ["uiframe-activetab-left"] = { 20, 42 }, ["uiframe-activetab-right"] = { 20, 42 }, ["_uiframe-activetab-center"] = { 1, 42 },
   ["common-dropdown-a-button"] = { 27, 26 }, ["common-dropdown-textholder"] = { 120, 33 }, ["common-dropdown-b-button"] = { 135, 26 },
   ["common-search-magnifyingglass"] = { 14, 14 }, ["common-search-clearbutton"] = { 14, 14 },
-  ["common-button-list-plus"] = { 14, 14 }, ["common-button-list-minus"] = { 14, 14 },
+  ["common-button-list-plus"] = { 14, 14 }, ["common-sidetab"] = { 50, 55 }, ["common-button-list-minus"] = { 14, 14 },
 }
 function WOW.atlasInfo(name)
   if WOW.templatesOff or WOW.noAtlases then return nil end
@@ -708,14 +708,14 @@ function WOW.ensureProfessionsLoaded()
   WOW.building = nil
   if not f then error("[mock] could not build ProfessionsFrame: " .. tostring(err)) end
   -- (game-art mode off: the skeleton is the same frame minus every template; the addon needs its pages)
-  if not f.CraftingPage then
+  if not rawget(f, "CraftingPage") then
     f.CraftingPage = WOW.CreateFrame("Frame", nil, f); f.CraftingPage:SetAllPoints()
     for k, v in pairs(CraftingPageMixin) do f.CraftingPage[k] = v end
     f.BookPage = WOW.CreateFrame("Frame", nil, f); f.BookPage:SetAllPoints(); f.BookPage:Hide()
     for k, v in pairs(ProfessionsMixin) do f[k] = v end
   end
   f:HookScript("OnHide", ProfessionsMixin.OnHide)
-  f:SetWidth(G.professionsFrameWidthOverride or 750)
+  f:SetWidth(750) -- (Camelot: professionsFrameWidthOverride)
   f:SetHeight(594)
   if #f.__s.pointOrder == 0 then f:SetPoint("TOPLEFT", G.UIParent, "TOPLEFT", 16, -116) end
   f:Hide()

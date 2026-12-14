@@ -405,16 +405,18 @@ local function resolveRel(o, rel)
   return rel
 end
 
+-- One axis from its anchors. ASSUMPTION (see README): edges win over centres. Two edges
+-- (left+right, top+bottom) fix the size; a centre (the vertical one of LEFT/RIGHT/CENTER,
+-- the horizontal one of TOP/BOTTOM/CENTER) places the region only when no edge does.
+-- So TOPLEFT + RIGHT sets the left, right and top, and the height stays the region's own.
 local function axis(constraints, explicit, natural)
-  -- constraints: { {frac, pos}, ... } -> start, size
-  local a, b
+  -- constraints: { {frac, pos}, ... } -> start, size, sizeFixedByAnchors
+  local lo, hi, mid
   for _, c in ipairs(constraints) do
-    if not a then a = c elseif c[1] ~= a[1] then b = c end
+    if c[1] == 0 then lo = c elseif c[1] == 1 then hi = c else mid = c end
   end
-  if a and b then
-    local size = (b[2] - a[2]) / (b[1] - a[1])
-    return a[2] - a[1] * size, size, true
-  end
+  if lo and hi then return lo[2], hi[2] - lo[2], true end
+  local a = lo or hi or mid
   local size = explicit
   if (not size or size == 0) and natural then size = natural end
   size = size or 0
@@ -809,11 +811,8 @@ function WOW.drawnText(o)
     -- two horizontal anchors fix the width; two vertical fix the height
     local fh, fv = {}, {}
     for _, name in ipairs(s.pointOrder) do fh[HF[name]] = true; fv[VF[name]] = true end
-    local nh, nv = 0, 0
-    for _ in pairs(fh) do nh = nh + 1 end
-    for _ in pairs(fv) do nv = nv + 1 end
-    if nh >= 2 then availW = w / sc end
-    if nv >= 2 then fixedH = h / sc end
+    if fh[0] and fh[1] then availW = w / sc end
+    if fv[0] and fv[1] then fixedH = h / sc end
   end
   local wrap = s.wordWrap ~= false
   return layoutText(s.text, font, availW, wrap, s.maxLines, fixedH, s.spacing, s.nonSpaceWrap), availW, fixedH
@@ -1822,6 +1821,7 @@ local function addRegion(o, item, layer, sub, ctx)
     r = newObject(item.tag == "Line" and "Line" or item.tag == "MaskTexture" and "MaskTexture" or "Texture", name, o, true)
   end
   r.__s.layer, r.__s.sublevel = layer, sub or 0
+  r.__s.fromTemplate = true
   local regs = o.__s.regions
   regs[#regs + 1] = r
   applyRegionDef(r, item, ctx)
@@ -1877,6 +1877,7 @@ applyDef = function(o, def, ctx, skipInherits)
   end
   for _, child in ipairs(def.frames or {}) do
     local c = CreateFrameRaw(child.tag, subst(child.name, o), o, child.inherits, ctx)
+    c.__s.fromTemplate = true
     applyDef(c, child, ctx, true)
     if child.parentKey then rawset(o, child.parentKey, c) end
     if child.parentArray then
@@ -1929,9 +1930,10 @@ applyDef = function(o, def, ctx, skipInherits)
     ctx.texts[#ctx.texts + 1] = { o, tostring(rawget(_G, a.text) or a.text) }
   end
   if def.anchors or a.setAllPoints == "true" then ctx.anchors[#ctx.anchors + 1] = { o, def.anchors, a.setAllPoints == "true" } end
-  -- (the Blizzard frames the mock builds itself run no XML scripts: their Lua isn't loaded)
-  for _, sc in ipairs(WOW.building ~= "blizzard" and def.scripts or {}) do
-    local h = scriptHandler(o, sc)
+  -- (the Blizzard frames the mock builds itself run only scripts bound to mixin methods the mock
+  -- has: their inline XML scripts call Blizzard Lua the mock doesn't load)
+  for _, sc in ipairs(def.scripts or {}) do
+    local h = (WOW.building ~= "blizzard" or (sc.method and rawtype(o[sc.method]) == "function")) and scriptHandler(o, sc)
     if h then
       local old = s.scripts[sc.name]
       local fn = h

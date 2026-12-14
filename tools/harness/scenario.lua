@@ -39,6 +39,24 @@ end
 -- data has one, else 900000 + n. NOTE: this is the addon's data used as the
 -- game's truth; a recipe the real game lists differently is not caught here.
 local recipeSeq = 900000
+-- GetRecipeSourceText, in the game's style ("|cFFFFD200Drop: |rName|n|cFFFFD200Zone: |rZone"),
+-- made from the addon's own source data (Catalog "where": D = drop, V<faction> = vendor, T/B = trainer).
+-- The real client's wording for Forever is not known here.
+function SC.sourceText(r)
+  local w = r.where
+  if not w or w == "" then return r.src == "trainer" and "|cFFFFD200Trainer|r" or nil end
+  local lines = {}
+  for part in w:gmatch("[^;]+") do
+    local k = part:sub(1, 1)
+    local rest = part:sub(2)
+    local label = "Drop"
+    if k == "V" then label = "Vendor"; rest = rest:sub(2) elseif k == "T" or k == "B" then label = "Trainer" elseif k ~= "D" then rest = part end
+    local who, zone = rest:match("^(.-), (.+)$")
+    lines[#lines + 1] = ("|cFFFFD200%s: |r%s"):format(label, who or rest)
+    if zone then lines[#lines + 1] = ("|cFFFFD200Zone: |r%s"):format(zone) end
+  end
+  return table.concat(lines, "|n")
+end
 local function buildRecipes(key)
   if WOW.recipes[key] then return WOW.recipes[key] end
   local list, seen = {}, {}
@@ -53,7 +71,7 @@ local function buildRecipes(key)
         list[#list + 1] = { id = id, name = r.name, item = r.item, yield = r.yield or 1, reagents = reagents,
           orange = r.orange, yellow = r.yellow, green = r.green, grey = r.grey,
           learn = r.orange or r.yellow or 1, src = r.src, category = r.cat or "Recipes",
-          source = r.where, recipeItem = r.recipeItem }
+          source = SC.sourceText(r), recipeItem = r.recipeItem }
       end
     end
   end
