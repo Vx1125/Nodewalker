@@ -7,6 +7,7 @@ local ADDON, NW = ...
 -- top, the selected entry on the right, the buttons where Create sits.
 ------------------------------------------------------------------------
 local UI, S = NW.UI, NW.STYLE
+local HEX = S.HEX -- (the colour scheme: red short/unmet/loss, green ready/done/gain, dim notes)
 local N = {}
 NW.Native = N
 
@@ -42,15 +43,21 @@ local search = ""
 
 local function st() return NW.db.settings end
 
-local ORANGE, YELLOW, GREEN, GREY = { 1, 0.5, 0.25 }, { 1, 1, 0 }, { 0.25, 0.75, 0.25 }, { 0.5, 0.5, 0.5 }
-local RED = { 1, 0.13, 0.13 }
+-- The skill-up chance at a skill, as the recipe list shows it: an icon left of the name
+-- ("High" orange, "Medium" yellow, "Low" green; nothing for grey). The name's own colour says
+-- only whether you have the recipe (white) or not (grey).
 local function difficulty(r, skill)
-  if not (r.yellow and r.grey) then return S.text end
-  if skill < r.yellow then return ORANGE end
-  if skill >= r.grey then return GREY end
-  if skill < (r.yellow + r.grey) / 2 then return YELLOW end
-  return GREEN
+  if not (r.yellow and r.grey) then return nil end
+  if skill < r.yellow then return "High" end
+  if skill >= r.grey then return nil end
+  if skill < (r.yellow + r.grey) / 2 then return "Medium" end
+  return "Low"
 end
+local SKILL_COLOR = { High = S.optimal, Medium = S.medium, Low = S.easy }
+local SKILL_TIP = { High = PROFESSIONS_SKILL_UP_OPTIMAL, Medium = PROFESSIONS_SKILL_UP_MEDIUM, Low = PROFESSIONS_SKILL_UP_EASY }
+local SKILL_W = 16 -- (the icon's slot)
+local SKILL_ICONS = UI.HasAtlas("Professions-Icon-Skill-High") and true or false
+local function diffColor(r, skill) return SKILL_COLOR[difficulty(r, skill) or ""] or S.disabled end
 
 local function font(name, fallback) return _G[name] and name or fallback end
 local function fs(parent, obj, justify)
@@ -108,8 +115,8 @@ local function MSx() return NW.ProfMS end -- the old page's helpers (Professions
 
 local function money(c) return NW.Money(c, "mid") end
 local function signed(c)
-  if c >= 0 then return "|cff20ff20+|r" .. money(c) end
-  return "|cffff2020-|r" .. money(-c)
+  if c >= 0 then return HEX.green .. "+|r" .. money(c) end
+  return HEX.red .. "-|r" .. money(-c)
 end
 
 -- the target you set, unless you're already past it
@@ -216,12 +223,12 @@ local function fishDrive(t)
         F.planSummary(plan, rows)
         F.detail("Plan", nil, "", "", rows)
       end
-      out.sum = ("|cffffd100To pay:|r  %s%s\n|cffffd100Catch worth:|r  %s"):format(NW.Money(plan.pay), plan.unknownPrice and "  |cffff2020+?|r" or "",
+      out.sum = ("|cffffd100To pay:|r  %s%s\n|cffffd100Catch worth:|r  %s"):format(NW.Money(plan.pay), plan.unknownPrice and "  " .. HEX.red .. "+?|r" or "",
         plan.value > 0 and ("~" .. NW.Money(plan.value)) or "-")
     end
   end)
   F.drawRows, F.detail = oDraw, oDetail
-  if not ok then return out, "Couldn't build this page.\n|cff808080" .. tostring(err) .. "|r" end
+  if not ok then return out, "Couldn't build this page.\n" .. HEX.dim .. tostring(err) .. "|r" end
   if t == "journal" then out.sum = F.W.jsum:GetText() end
 
   for i, it in ipairs(F.items or {}) do
@@ -280,7 +287,7 @@ function build.leveling(key, rank)
   end
   N.saveForAlts(key, rank, to, plan)
   out[#out + 1] = { id = "shop", shop = true, range = "|TInterface\\Icons\\INV_Misc_Bag_08:16:16:0:0:64:64:5:59:5:59|t",
-    label = "Shopping list", color = S.gold, right = money(plan.spend or plan.total), gap = 6 }
+    label = "Shopping list", color = S.recipe, right = money(plan.spend or plan.total), gap = 6 }
   local cur
   for n, stp in ipairs(plan.steps) do
     local rk = rankOf(stp.from)
@@ -291,12 +298,15 @@ function build.leveling(key, rank)
     if not folded(rk.name) then
       if stp.rankUp then
         out[#out + 1] = { id = "t:" .. stp.rankUp.name, train = true, step = stp, range = tostring(stp.from),
-          label = ("Train %s"):format(stp.rankUp.name), color = S.gold }
+          label = ("Train %s"):format(stp.rankUp.name), color = S.recipe }
       end
       for _, t in ipairs(toolAt[stp] or {}) do
         local tn = NW.ItemName(t.item) or (t.recipe and t.recipe.name) or "tool"
-        out[#out + 1] = { id = "tool:" .. t.item, tool = t, toolName = tn, range = tostring(stp.from),
-          label = (t.recipe and "Make " or "Get ") .. tn, color = ORANGE }
+        -- (marked by the tool's own icon, not a colour)
+        local ti = NW.ItemIcon(t.item)
+        out[#out + 1] = { id = "tool:" .. t.item, tool = t, toolName = tn,
+          range = ti and ("|T%s:16:16:0:0:64:64:5:59:5:59|t"):format(tostring(ti)) or tostring(stp.from),
+          label = (t.recipe and "Make " or "Get ") .. tn, color = S.recipe }
       end
       -- parts of your own profession the step uses and the plan makes rather than buys
       for pn, e in ipairs(prep[stp] or {}) do
@@ -304,7 +314,8 @@ function build.leveling(key, rank)
        if not (hidden[key] and hidden[key][pid]) then
         local pc = NW.CanCraft(key, e.recipe) or 0
         out[#out + 1] = { id = "prep:" .. n .. ":" .. e.recipe.name, prep = e, prepId = pid, step = stp, range = "",
-          label = e.recipe.name, can = pc > 0 and pc or nil, color = difficulty(e.recipe, math.max(rank, stp.from)),
+          label = e.recipe.name, can = pc > 0 and pc or nil, skill = difficulty(e.recipe, math.max(rank, stp.from)),
+          color = NW.CanCraft(key, e.recipe) and S.recipe or S.disabled,
           right = ("x%d"):format(e.crafts) }
        end
       end
@@ -318,7 +329,8 @@ function build.leveling(key, rank)
       out[#out + 1] = { id = "s:" .. n .. ":" .. (r and r.name or "-"), step = stp,
         range = ("%d-%d"):format(stp.shownFrom or stp.from, stp.to),
         label = r and r.name or "No recipe", can = can > 0 and can or nil, keep = keepOf[stp],
-        color = (not r or locked) and S.dim or difficulty(r, math.max(rank, stp.from)),
+        skill = r and difficulty(r, math.max(rank, stp.from)) or nil,
+        color = (not r or locked) and S.disabled or S.recipe,
         right = r and ("x%d"):format(stp.crafts or 0) or "" }
     end
   end
@@ -404,8 +416,8 @@ function build.missing(key, rank)
           -- the name in the item's quality; a skill you don't have yet is red
           local low = rank and req and rank < req
           local need = req and req > 0 and tostring(req) or "?"
-          out[#out + 1] = { id = "m:" .. r.name, recipe = r, source = e.source, range = low and ("|cffff2020%s|r"):format(need) or need,
-            label = r.name, color = qualityColor(r), right = "" }
+          out[#out + 1] = { id = "m:" .. r.name, recipe = r, source = e.source, range = low and (HEX.red .. "%s|r"):format(need) or need,
+            label = r.name, color = qualityColor(r), right = "", skill = rank and not low and difficulty(r, rank) or nil }
         end
       end
     end
@@ -465,10 +477,9 @@ function build.profit(key)
     return a.r.name < b.r.name
   end)
   for _, x in ipairs(list) do
-    local good = x.profit and x.profit > 0
     out[#out + 1] = { id = "p:" .. x.r.name, profit = x, range = "", narrow = true,
-      label = x.r.name, can = x.count > 0 and x.count or nil, color = good and S.text or S.dim,
-      right = x.profit and ((x.unknown and "~" or "") .. signed(x.profit)) or "|cff808080?|r" }
+      label = x.r.name, can = x.count > 0 and x.count or nil, color = S.recipe,
+      right = x.profit and ((x.unknown and "~" or "") .. signed(x.profit)) or HEX.dim .. "?|r" }
   end
   local empty
   if #out == 0 then
@@ -502,14 +513,14 @@ function build.cooldowns()
     local list = by[first.ck]
     local ready = 0
     for _, r in ipairs(list) do if r.left == 0 then ready = ready + 1 end end
-    out[#out + 1] = { header = first.who, id = "h:" .. first.ck, right = ready > 0 and ("|cff94ba78%d|r"):format(ready) or "" }
+    out[#out + 1] = { header = first.who, id = "h:" .. first.ck, right = ready > 0 and (HEX.green .. "%d|r"):format(ready) or "" }
     if not folded(first.who) then
       for _, r in ipairs(list) do
         local icon = r.icon or (NW.PROF_BY_KEY[r.key] and NW.PROF_BY_KEY[r.key].icon)
         out[#out + 1] = { id = "c:" .. r.ck .. ":" .. r.name, cd = r, mine = r.ck == me,
           range = icon and ("|T%s:16:16:0:0:64:64:5:59:5:59|t"):format(icon) or "",
           label = r.name, color = S.text,
-          right = r.left == 0 and "|cff94ba78Ready|r" or CD.Text(r.left) }
+          right = r.left == 0 and HEX.green .. "Ready|r" or CD.Text(r.left) }
       end
     end
   end
@@ -591,11 +602,11 @@ local function fillItems(items)
       local name = NW.ItemName(id)
       if not name then wantItem(id) end
       local count = ("%d/%d"):format(have, need)
-      if have < need then count = "|cffff2020" .. count .. "|r" end
-      r.text:SetText(count .. " " .. (name or ("|cff808080" .. (RETRIEVING_ITEM_INFO or "Retrieving item information") .. "|r")))
+      if have < need then count = HEX.red .. count .. "|r" end
+      r.text:SetText(count .. " " .. (name or (HEX.dim .. (RETRIEVING_ITEM_INFO or "Retrieving item information") .. "|r")))
       local buy = math.max(0, need - have)
       -- what you'd pay for the part you're short; in grey, what the ones you have are worth
-      r.price:SetText((buy > 0 and it[4] and NW.Money(it[4])) or (buy == 0 and it[5] and ("|cff808080" .. NW.Money(it[5]) .. "|r")) or "")
+      r.price:SetText((buy > 0 and it[4] and NW.Money(it[4])) or (buy == 0 and it[5] and (HEX.dim .. NW.Money(it[5]) .. "|r")) or "")
       if buy > 0 and name then W.short[#W.short + 1] = { name, buy } end
     end
     r:Show()
@@ -856,7 +867,7 @@ function build.gather(key, rank)
     while NW.RANKS[ri] and b[2] > NW.RANKS[ri - 1].cap do
       local cap = NW.RANKS[ri - 1].cap
       out[#out + 1] = { id = "t:" .. NW.RANKS[ri].name, train = true, rankUp = NW.RANKS[ri], range = tostring(cap),
-        label = ("Train %s"):format(NW.RANKS[ri].name), color = (rank and rank > cap) and S.dim or S.gold }
+        label = ("Train %s"):format(NW.RANKS[ri].name), color = (rank and rank > cap) and S.disabled or S.recipe }
       ri = ri + 1
     end
     local br = { from = b[1], to = b[2], nodes = b[3], zones = b[4], note = b[5], gather = true }
@@ -867,7 +878,7 @@ function build.gather(key, rank)
     if now then out.first = id end
     out[#out + 1] = { id = id, bracket = br, range = ("%d-%d"):format(br.from, br.to),
       label = #names > 0 and table.concat(names, ", ") or (br.note or ""),
-      color = now and S.text or (rank and rank >= br.to) and S.dim or GREY, right = now and "|cffffd100now|r" or "" }
+      color = (rank and rank >= br.to) and S.disabled or S.recipe, right = now and (HEX.green .. "Now|r") or "" }
   end
   return out
 end
@@ -884,7 +895,7 @@ local function gatherDetail(key, rank, row)
   local b = row.bracket
   local skill = rank or b.from -- (not learned: as if at the bracket's start)
   local d = { icon = p.icon, title = ("Skill %d-%d"):format(b.from, b.to), head = "",
-    sub = rank and ("%s %d"):format(p.name, rank) or (p.name .. "  |cff808080Not learned|r"), rows = {} }
+    sub = rank and ("%s %d"):format(p.name, rank) or (p.name .. "  " .. HEX.dim .. "Not learned|r"), rows = {} }
   local R = d.rows
   local items = M.bracketItems(key, b)
   local best = M.bestResource(key, b, skill)
@@ -922,7 +933,7 @@ local function gatherDetail(key, rank, row)
     for i, e in ipairs(ranked) do
       if i > 8 then break end
       local mark = e == zsel and "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t " or "      "
-      R[#R + 1] = { mark .. e.name, e.count and (e.count == 0 and "|cff808080none known|r"
+      R[#R + 1] = { mark .. e.name, e.count and (e.count == 0 and HEX.dim .. "none known|r"
         or ("%d of %d"):format(e.useful or 0, e.count)) or "",
         click = function() gzone[zk] = e.name; N.Render() end,
         tip = e.count and function(tt)
@@ -945,8 +956,11 @@ local function gatherDetail(key, rank, row)
         if i > 4 then break end
         local make = math.huge
         for _, re in ipairs(r.reagents) do make = math.min(make, math.floor((NW.ItemCount(re[1]) or 0) / re[2])) end
-        R[#R + 1] = { item = { r.item }, text = r.name, color = difficulty(r, skill),
-          info = make > 0 and make < math.huge and ("[%d]"):format(make * (r.yield or 1)) or "" }
+        -- (the skill-up icon before the count; its colour where the client lacks the icon)
+        local d = difficulty(r, skill)
+        local mark = d and UI.HasAtlas("Professions-Icon-Skill-" .. d) and ("|A:Professions-Icon-Skill-%s:0:0|a "):format(d) or ""
+        R[#R + 1] = { item = { r.item }, text = r.name, color = (mark == "" and SKILL_COLOR[d or ""]) or S.text,
+          info = mark .. (make > 0 and make < math.huge and ("[%d]"):format(make * (r.yield or 1)) or "") }
       end
     end
   elseif key == "skinning" then
@@ -986,8 +1000,8 @@ function build.characters()
     if ok then
       out[#out + 1] = { id = p.ck .. "|" .. p.key, alt = p, all = all, total = total, unpriced = unpriced, left = left,
         narrow = true, range = prof and prof.icon and ("|T%s:16:16:0:0:64:64:5:59:5:59|t"):format(prof.icon) or "",
-        label = ("%s  |cff808080%s|r"):format(p.label, prof and prof.name or p.key), color = p.me and S.gold or S.text,
-        right = left == 0 and "|cff40bf40Done|r" or money(total) }
+        label = ("%s  " .. HEX.dim .. "%s|r"):format(p.label, prof and prof.name or p.key), color = S.recipe,
+        right = left == 0 and HEX.green .. "Done|r" or money(total) }
     end
   end
   return out, #out == 0 and "No saved lists.\n\nLeveling: Shopping list, Save for alts." or nil
@@ -1016,7 +1030,7 @@ function detail.characters(_, _, row)
     end
   end
   fillItems(items)
-  local l = { ("|cffffd100Remaining:|r  %s%s"):format(NW.Money(row.total or 0), (row.unpriced or 0) > 0 and "  |cffff2020+?|r" or "") }
+  local l = { ("|cffffd100Remaining:|r  %s%s"):format(NW.Money(row.total or 0), (row.unpriced or 0) > 0 and "  " .. HEX.red .. "+?|r" or "") }
   local send, types, units = M.altSendable(p, row.all)
   if types > 0 then l[#l + 1] = ("|cffffd100In your bags:|r  %d"):format(units) end
   W.stats:SetText(table.concat(l, "\n"))
@@ -1113,7 +1127,7 @@ function detail.leveling(key, rank, row)
         local src = NW.RecipeSource and NW.RecipeSource(key, r, rank) or ""
         items[#items + 1] = { id, text = (id and NW.ItemName(id)) or (stp.fee and ("Train: " .. r.name) or ("Recipe: " .. r.name)),
           icon = (id and NW.ItemIcon(id)) or "Interface\\Icons\\INV_Scroll_03",
-          right = owned and "|cff40bf40In bags|r" or (price and NW.Money(price)) or src,
+          right = owned and HEX.green .. "In bags|r" or (price and NW.Money(price)) or src,
           -- an auction-house recipe goes into Search AH with the materials: one trip buys the lot
           buy = (not owned and not stp.fee and id and psrc ~= "vendor" and NW.ItemName(id)) or nil }
       end
@@ -1146,7 +1160,7 @@ function detail.leveling(key, rank, row)
   if row.prep then
     local e, pr = row.prep, row.prep.recipe
     local forName = row.step.recipe and row.step.recipe.name or ""
-    setHead(recipeIcon(pr), pr.name, difficulty(pr, math.max(rank or 0, row.step.from)), "For " .. forName, pr.item, pr.spell)
+    setHead(recipeIcon(pr), pr.name, diffColor(pr, math.max(rank or 0, row.step.from)), "For " .. forName, pr.item, pr.spell)
     fillItems(reagentItems(pr, e.crafts))
     W.stats:SetText(("|cffffd100Crafts:|r  %d"):format(e.crafts))
     local can = NW.CanCraft(key, pr)
@@ -1158,14 +1172,14 @@ function detail.leveling(key, rank, row)
     local tr = t.recipe
     local from = ("Needed in your bags from skill %d"):format(t.step.from)
     if tr then
-      setHead(NW.ItemIcon(t.item) or recipeIcon(tr), "Make " .. row.toolName, ORANGE, from, t.item)
+      setHead(NW.ItemIcon(t.item) or recipeIcon(tr), "Make " .. row.toolName, S.text, from, t.item)
       fillItems(reagentItems(tr, 1))
       local can = NW.CanCraft(key, tr)
       if can then setCreate(key, tr, math.min(can, 1)); offerRecipe(key, tr) else offerSource(key, tr, rank) end
     else
       local v = NW.RecipeVendors and NW.RecipeVendors(t.item)[1]
       local shown = v and v.ok and v.mapID
-      setHead(NW.ItemIcon(t.item) or "Interface\\Icons\\INV_Misc_QuestionMark", "Get " .. row.toolName, ORANGE,
+      setHead(NW.ItemIcon(t.item) or "Interface\\Icons\\INV_Misc_QuestionMark", "Get " .. row.toolName, S.text,
         from .. "\n" .. (shown and ("%s, %s"):format(v.name, v.zone) or "Trade Supplies vendors"), t.item)
       fillItems({})
       local price = NW.Price(t.item)
@@ -1198,10 +1212,10 @@ function detail.leveling(key, rank, row)
     fillItems({})
     return
   end
-  setHead(recipeIcon(r), r.name, difficulty(r, math.max(rank or 0, stp.from)), ("Skill %d - %d"):format(stp.shownFrom or stp.from, stp.to), r.item, r.spell)
+  setHead(recipeIcon(r), r.name, diffColor(r, math.max(rank or 0, stp.from)), ("Skill %d - %d"):format(stp.shownFrom or stp.from, stp.to), r.item, r.spell)
   fillItems(reagentItems(r, stp.crafts))
   local l = {}
-  local spare = stp.spare and stp.spare > 0 and ("  |cff808080(%d spare)|r"):format(stp.spare) or ""
+  local spare = stp.spare and stp.spare > 0 and ("  " .. HEX.dim .. "(%d spare)|r"):format(stp.spare) or ""
   l[#l + 1] = ("|cffffd100Crafts:|r  %d%s"):format(stp.crafts or 0, spare)
   if stp.spend or stp.cost then l[#l + 1] = ("|cffffd100Cost:|r  %s"):format(NW.Money(stp.spend or stp.cost)) end
   if stp.fee then l[#l + 1] = ("|cffffd100Trainer:|r  %s"):format(NW.Money(stp.fee)) end
@@ -1209,15 +1223,15 @@ function detail.leveling(key, rank, row)
     -- what the recipe itself costs, and how long since one was listed
     local rp, rsrc = NW.Price(r.recipeItem)
     local age = rp and rsrc == "ah" and NW.PriceAge and NW.PriceAge(r.recipeItem)
-    l[#l + 1] = ("|cffffd100Recipe:|r  %s%s"):format(rp and NW.Money(rp) or "|cffff2020no price|r",
-      age and age >= 1 and ("  |cff808080(last seen %dd ago)|r"):format(age) or "")
+    l[#l + 1] = ("|cffffd100Recipe:|r  %s%s"):format(rp and NW.Money(rp) or HEX.red .. "no price|r",
+      age and age >= 1 and ("  " .. HEX.dim .. "(last seen %dd ago)|r"):format(age) or "")
   end
   W.stats:SetText(table.concat(l, "\n"))
   -- a step you can't craft yet: where its recipe comes from (no Create until you know it);
   -- one you can: Create and its recipe page
   if stp.needsRecipe or stp.fee then
     local src = NW.RecipeSource and NW.RecipeSource(key, r, rank)
-    W.note:SetText(("|cffff8040%s|r%s"):format(stp.needsRecipe and "Needs recipe" or "Learn at trainer",
+    W.note:SetText((HEX.red .. "%s|r%s"):format(stp.needsRecipe and (TRADESKILL_UNLEARNED_RECIPE_HEADER or "Needs recipe") or "Learn at trainer",
       src and src ~= "" and ("  |cffffffff%s|r"):format(src) or ""))
     W.create:Hide()
     offerSource(key, r, rank)
@@ -1232,7 +1246,7 @@ function detail.leveling(key, rank, row)
       -- none at all: say which reagent, and whether it's only in the bank
       local id, have, per, bank = NW.CraftShort(r)
       if id then
-        W.note:SetText(("|cffff8040%d/%d %s in bags%s|r"):format(have, per, NW.ItemName(id) or "",
+        W.note:SetText((HEX.red .. "%d/%d %s in bags%s|r"):format(have, per, NW.ItemName(id) or "",
           bank > 0 and (", %d in bank"):format(bank) or ""))
       end
     end
@@ -1247,7 +1261,7 @@ function detail.missing(key, rank, row)
   local r = row.recipe
   local req = r.orange or r.yellow
   local low = rank and req and rank < req
-  setHead(recipeIcon(r), r.name, qualityColor(r), req and req > 0 and ((low and "|cffff2020%s|r" or "%s"):format(("Requires skill %d"):format(req))) or nil, r.item, r.spell)
+  setHead(recipeIcon(r), r.name, qualityColor(r), req and req > 0 and ((low and HEX.red .. "%s|r" or "%s"):format(("Requires skill %d"):format(req))) or nil, r.item, r.spell)
   W.reagentsLabel:SetText(REAGENTS)
   fillItems(reagentItems(r, 1))
   local l = { ("|cffffd100Source:|r  %s"):format(row.source or "Unknown") }
@@ -1268,7 +1282,7 @@ function detail.missing(key, rank, row)
       unknown = true
     end
   end
-  l[#l + 1] = ("|cffffd100Materials:|r  %s%s%s"):format(NW.Money(total), unknown and "  |cffff2020+?|r" or "",
+  l[#l + 1] = ("|cffffd100Materials:|r  %s%s%s"):format(NW.Money(total), unknown and "  " .. HEX.red .. "+?|r" or "",
     buy ~= total and ("   |cffffd100To buy:|r  %s"):format(NW.Money(buy)) or "")
   W.stats:SetText(table.concat(l, "\n"))
   if r.knownNow then
@@ -1290,14 +1304,14 @@ function detail.profit(key, rank, row)
   setHead(recipeIcon(r), r.name, S.text, table.concat(parts, "  ·  "), r.item, r.spell)
   W.reagentsLabel:SetText(REAGENTS)
   fillItems(reagentItems(r, 1))
-  local l = { ("|cffffd100Materials:|r  %s%s"):format(money(x.cost), x.unknown and "  |cffff2020+?|r" or "") }
-  l[#l + 1] = ("|cffffd100Sells for:|r  %s"):format(x.sale and money(x.sale) or "|cff808080?|r")
+  local l = { ("|cffffd100Materials:|r  %s%s"):format(money(x.cost), x.unknown and "  " .. HEX.red .. "+?|r" or "") }
+  l[#l + 1] = ("|cffffd100Sells for:|r  %s"):format(x.sale and money(x.sale) or HEX.dim .. "?|r")
   if x.profit then
-    local roi = x.roi and not x.unknown and ("  |cff808080(%s%d%%)|r"):format(x.roi > 0 and "+" or "", x.roi) or ""
+    local roi = x.roi and not x.unknown and ("  " .. HEX.dim .. "(%s%d%%)|r"):format(x.roi > 0 and "+" or "", x.roi) or ""
     l[#l + 1] = ("|cffffd100Profit:|r  %s%s"):format(signed(x.profit), roi)
   end
   W.stats:SetText(table.concat(l, "\n"))
-  if x.age and x.age >= 3 then W.note:SetText(("|cffff8040Price %d days old|r"):format(x.age)) end
+  if x.age and x.age >= 3 then W.note:SetText((HEX.yellow .. "Price %d days old|r"):format(x.age)) end
   setCreate(key, r, x.count)
   offerRecipe(key, r)
 end
@@ -1323,11 +1337,11 @@ function detail.cooldowns(key, rank, row)
   if #(r.list or {}) > 1 then
     for _, x in ipairs(r.list) do
       local left = CD.Left(x.e)
-      l[#l + 1] = ("|cffffd100%s:|r  %s"):format(x.e.n or "?", left == 0 and "|cff94ba78Ready|r" or CD.Text(left))
+      l[#l + 1] = ("|cffffd100%s:|r  %s"):format(x.e.n or "?", left == 0 and HEX.green .. "Ready|r" or CD.Text(left))
       if #l == 3 then break end
     end
   else
-    l[1] = r.left == 0 and "|cff94ba78Ready|r" or ("|cffffd100Ready in:|r  %s"):format(CD.Text(r.left))
+    l[1] = r.left == 0 and HEX.green .. "Ready|r" or ("|cffffd100Ready in:|r  %s"):format(CD.Text(r.left))
   end
   W.stats:SetText(table.concat(l, "\n"))
   if recipe and row.mine and r.key == key then
@@ -1365,14 +1379,50 @@ local function getLine(i)
     b.range = fs(b, "GameFontDisableSmall")
     b.range:SetPoint("LEFT", 6, 0)
     b.range:SetWidth(50)
+    -- the skill-up chance, the recipe list's SkillUps icon, between the range and the name
+    b.skill = CreateFrame("Button", nil, b)
+    b.skill:SetSize(SKILL_W, 15)
+    b.skill:SetPoint("LEFT", b.range, "RIGHT", 0, 0)
+    b.skill:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b.skill.icon = b.skill:CreateTexture(nil, "OVERLAY")
+    b.skill.icon:SetPoint("RIGHT", 0, -1)
+    b.skill:SetScript("OnClick", function(self, button)
+      local row = self:GetParent()
+      local fn = row:GetScript("OnClick")
+      if fn then fn(row, button) end
+    end)
+    b.skill:SetScript("OnEnter", function(self)
+      local row = self:GetParent()
+      if row.setHover then row:setHover(true) end
+      local tip = SKILL_TIP[self.level or ""]
+      if not tip then return end
+      local ok, text = pcall(string.format, tip, 1)
+      if not ok then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(text, S.gold[1], S.gold[2], S.gold[3], 1, true)
+      GameTooltip:Show()
+    end)
+    b.skill:SetScript("OnLeave", function(self)
+      local row = self:GetParent()
+      if row.setHover then row:setHover(false) end
+      GameTooltip_Hide()
+    end)
     b.count = fs(b, "GameFontHighlightSmall", "RIGHT")
     b.count:SetPoint("RIGHT", -6, 0)
+    -- Keep N (gold): what a later step uses, at the right beside the count
+    b.keep = fs(b, "GameFontNormalSmall", "RIGHT")
+    b.keep:SetPoint("RIGHT", b.count, "LEFT", -6, 0)
     b.label = fs(b, font("GameFontHighlight_NoShadow", "GameFontHighlight"))
-    b.label:SetPoint("LEFT", b.range, "RIGHT", 4, 0)
-    -- [how many you can make]: its own text, so a long name is what gets cut short
-    b.can = fs(b, "GameFontHighlightSmall", "RIGHT")
-    b.can:SetPoint("RIGHT", b.count, "LEFT", -6, 0)
-    b.label:SetPoint("RIGHT", b.can, "LEFT", -4, 0)
+    b.label:SetPoint("LEFT", b.skill, "RIGHT", 4, 0)
+    -- [how many your bags make] right after the name, in the name's colour (the recipe list's Count)
+    b.can = fs(b, font("GameFontHighlight_NoShadow", "GameFontHighlight"))
+    b.can:SetPoint("LEFT", b.label, "RIGHT", 0, 0)
+    -- the name and count white under the mouse, their own colour again after
+    function b:setHover(on)
+      local c = on and S.text or (self.color or S.text)
+      self.label:SetTextColor(c[1], c[2], c[3])
+      self.can:SetTextColor(c[1], c[2], c[3])
+    end
     UI.RowHighlight(b)
     b:SetScript("OnClick", function(self)
       -- shift-click links the item, as in the recipe list
@@ -1388,6 +1438,7 @@ local function getLine(i)
       N.Render()
     end)
     b:SetScript("OnEnter", function(self)
+      self:setHover(true)
       if self.tip then
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         self.tip(GameTooltip)
@@ -1399,7 +1450,10 @@ local function getLine(i)
       GameTooltip:SetText(self.label:GetText() or "", 1, 1, 1)
       GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", GameTooltip_Hide)
+    b:SetScript("OnLeave", function(self)
+      self:setHover(false)
+      GameTooltip_Hide()
+    end)
     lines[i] = b
   end
   return b
@@ -1457,19 +1511,39 @@ function N.Render()
       nl = nl + 1
       local b = getLine(nl)
       b.id, b.onPick, b.tip = row.id, row.onPick, row.tip
-      b.range:SetWidth(row.narrow and 20 or 50)
+      local rangeW = row.narrow and 20 or 50
+      b.range:SetWidth(rangeW)
       b.item = (row.prep and row.prep.recipe.item) or (row.step and row.step.recipe and not row.train and row.step.recipe.item)
         or (row.recipe and row.recipe.item) or (row.profit and row.profit.r.item) or nil
       b.range:SetText(row.range or "")
-      b.label:SetText(row.label or "")
+      -- the skill-up icon; where the client lacks it, the range in the chance's colour
+      local slot = (not row.narrow and SKILL_ICONS) and SKILL_W or 1
+      b.skill:SetWidth(slot)
+      b.skill.level = row.skill
+      local shown = SKILL_ICONS and row.skill and UI.SetAtlas(b.skill.icon, "Professions-Icon-Skill-" .. row.skill, true)
+      b.skill.icon:SetShown(shown and true or false)
+      b.skill:EnableMouse(shown and true or false)
+      local rc = (not SKILL_ICONS and SKILL_COLOR[row.skill or ""]) or S.disabled
+      b.range:SetTextColor(rc[1], rc[2], rc[3])
       local c = row.color or S.text
+      b.color = c
       b.label:SetTextColor(c[1], c[2], c[3])
+      b.can:SetTextColor(c[1], c[2], c[3])
       b.count:SetText(row.right or "")
-      b.can:SetText((row.keep and ("|cffffd100Keep %d|r"):format(row.keep[1]) or "")
-        .. (row.keep and row.can and " " or "") .. (row.can and ("[%d]"):format(row.can) or ""))
+      b.keep:SetText(row.keep and ("Keep %d"):format(row.keep[1]) or "")
+      b.can:SetText(row.can and (" [%d] "):format(row.can) or "")
+      local rowW = width - (underHead and INDENT or 0)
+      -- the name as wide as it is, up to the room the count and Keep leave (RecipeList.lua:347-353)
+      local function sw(t) return (t:GetText() or "") ~= "" and (t:GetStringWidth() or 0) or 0 end
+      local rightW = sw(b.count) + sw(b.keep) + (sw(b.keep) > 0 and 6 or 0)
+      local room = rowW - 6 - rangeW - slot - 4 - sw(b.can) - (rightW > 0 and (rightW + 6) or 0) - 6
+      b.label:SetWidth(math.max(1, rowW))
+      b.label:SetText(row.label or "")
+      local natural = (b.label.GetUnboundedStringWidth and b.label:GetUnboundedStringWidth()) or b.label:GetStringWidth() or 0
+      b.label:SetWidth(math.max(1, math.min(room, natural)))
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", underHead and INDENT or 0, -y)
-      b:SetWidth(width - (underHead and INDENT or 0))
+      b:SetWidth(rowW)
       b:SetSelected(i == selIndex)
       b:Show()
       y = y + 20 + SPACE + (row.gap or 0)
@@ -1538,7 +1612,7 @@ function N.Refresh()
     if wide then
       W.barText:SetText("")
     elseif browsing then
-      W.barText:SetText(("%s  |cff808080%s|r"):format(prof.name, rank and ("%d"):format(rank) or "Not learned"))
+      W.barText:SetText(("%s  " .. HEX.dim .. "%s|r"):format(prof.name, rank and ("%d"):format(rank) or "Not learned"))
     elseif W.bar and W.bar.Update and info then
       pcall(W.bar.Update, W.bar, info)
     end
@@ -1856,7 +1930,7 @@ local function buildPage()
     local function add(p)
       local rank = NW.ProfSkill(p.key)
       local label = ("|T%s:16:16:0:0:64:64:5:59:5:59|t %s  %s"):format(p.icon, p.name,
-        rank and ("|cffffffff%d|r"):format(rank) or "|cff808080Not learned|r")
+        rank and ("|cffffffff%d|r"):format(rank) or HEX.dim .. "Not learned|r")
       root:CreateRadio(label, function() return pageKey() == p.key end, function()
         if p.key == tradeKey() then browse = nil; resync()
         elseif rank and not isGather(p.key) and N.Open(p.key, view, true) then browse = nil
@@ -2330,7 +2404,11 @@ function N.Check()
   local itemW = w(W.rchild, 380)
   local headFont = (headers[1] and headers[1].GetFontString and headers[1]:GetFontString() and headers[1]:GetFontString():GetFontObject()) or "Game15Font_Shadow"
   if type(headFont) ~= "string" and not (headFont and headFont.GetFont) then headFont = "GameFontNormal" end
-  local labelRoom = function(countText) return listW - 6 - 50 - 4 - 8 - 6 - (countText ~= "" and natural("GameFontHighlightSmall", countText) or 0) end
+  -- a row under a heading: 10 in, the range, the skill-up slot, the name, [n], the count at the right
+  local labelRoom = function(countText, can)
+    return listW - 10 - 6 - 50 - (SKILL_ICONS and SKILL_W or 1) - 4 - (can and natural(LABEL, " [99] ") or 0)
+      - (countText ~= "" and (natural("GameFontHighlightSmall", countText) + 6) or 0) - 6
+  end
   local priceText = NW.Money(999999)
   local itemRoom = itemW - 42 - natural("GameFontHighlight", priceText) - 8 - 4
 
@@ -2369,11 +2447,11 @@ function N.Check()
           if r.name and not seen[r.name] then
             seen[r.name] = true
             -- list rows: Leveling (a craft count), Missing (none), Profit (its profit)
-            line(LABEL, labelRoom("x999"), r.name, "Leveling row")
+            line(LABEL, labelRoom("x999", true), r.name, "Leveling row")
             line(LABEL, labelRoom(""), r.name, "Missing row")
             if r.item then
               local profit = NW.RecipeProfit(r)
-              line(LABEL, labelRoom(profit and ("~" .. signed(profit)) or "?"), r.name, "Profit row")
+              line(LABEL, labelRoom(profit and ("~" .. signed(profit)) or "?", true) + 10 + (50 - 20) + ((SKILL_ICONS and SKILL_W or 1) - 1), r.name, "Profit row") -- (no headings: not indented; a narrow range, no skill slot)
             end
             wrapped(font("GameFontHighlightLarge2", "GameFontHighlightLarge"), titleW, r.name, 2, "title")
             for _, re in ipairs(r.reagents or {}) do

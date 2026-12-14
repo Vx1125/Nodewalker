@@ -33,8 +33,18 @@ local S = {
   disabled = rgb(DISABLED_FONT_COLOR, 0.5, 0.5, 0.5),
   bad      = rgb(RED_FONT_COLOR, 1, 0.125, 0.125),
   good     = rgb(GREEN_FONT_COLOR, 0.1, 1, 0.1),
+  -- one meaning each (the client's own values where it has them):
+  -- a recipe row's name, a warning that isn't an error, the skill-up chances
+  recipe   = rgb(PROFESSION_RECIPE_COLOR, 1, 1, 1),
+  yellow   = rgb(YELLOW_FONT_COLOR, 1, 1, 0),
+  lightgray = rgb(LIGHTGRAY_FONT_COLOR, 0.75, 0.75, 0.75),
+  optimal  = rgb(DIFFICULT_DIFFICULTY_COLOR, 1, 0.5, 0.25),
+  medium   = rgb(FAIR_DIFFICULTY_COLOR, 1, 1, 0),
+  easy     = rgb(EASY_DIFFICULTY_COLOR, 0.25, 0.75, 0.25),
 }
-S.HEX = { gold = hex(S.gold), text = hex(S.text), dim = hex(S.dim), good = hex(S.good), bad = hex(S.bad) }
+S.red, S.green = S.bad, S.good -- short, unmet, a loss / ready, done, a gain
+S.HEX = { gold = hex(S.gold), text = hex(S.text), dim = hex(S.dim), good = hex(S.good), bad = hex(S.bad),
+  red = hex(S.bad), green = hex(S.good), yellow = hex(S.yellow), disabled = hex(S.disabled) }
 S.PAD, S.GAP, S.ROW_H, S.ICON = 16, 10, 34, 24
 NW.STYLE = S
 
