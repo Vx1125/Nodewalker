@@ -552,7 +552,7 @@ end
 -- Right side
 ------------------------------------------------------------------------
 local function setDetailShown(on)
-  for _, k in ipairs({ "icon", "name", "sub", "reagentsLabel", "rscroll", "stats", "note", "create", "map", "search", "alt" }) do
+  for _, k in ipairs({ "icon", "name", "sub", "cd", "reagentsLabel", "rscroll", "stats", "note", "create", "map", "search", "alt" }) do
     if W[k] then W[k]:SetShown(on) end
   end
 end
