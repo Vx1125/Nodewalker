@@ -730,13 +730,29 @@ function UI.ListHeader(parent, text, onClick)
     h.text = h.ButtonText or h:GetFontString()
     local icon = h.CollapseButton.Icon
     h.CollapseButton:EnableMouse(false)
+    -- the recipe list's category: ListHeaderMixin (pushed text 1,-1, the +/- held lit under the
+    -- mouse, the whole title on hover when it's cut short), gold title turning white under the mouse
+    local mixed = ListHeaderMixin and h.CheckHighlightTitle and h.SetTitleColor and NORMAL_FONT_COLOR and true or false
+    if mixed then
+      Mixin(h, ListHeaderMixin)
+      h:SetTitleColor(false, NORMAL_FONT_COLOR)
+      h:SetTitleColor(true, HIGHLIGHT_FONT_COLOR)
+      if h.OnLoad then pcall(h.OnLoad, h) end
+      for _, k in ipairs({ "OnEnter", "OnLeave", "OnMouseDown", "OnMouseUp" }) do
+        if h[k] then h:SetScript(k, h[k]) end
+      end
+    end
     function h:SetCollapsed(c)
+      c = c and true or false
+      if self.UpdateCollapsedState and self.CollapseButton.UpdateCollapsedState then
+        pcall(self.UpdateCollapsedState, self, c)
+        return
+      end
       local a = c and "common-button-list-plus" or "common-button-list-minus"
       if icon then atlas(icon, a, true) end
     end
     h:SetCollapsed(false)
-    -- gold title, white under the mouse, as the recipe list's categories
-    if h.SetTitleColor and h.CheckHighlightTitle and NORMAL_FONT_COLOR then
+    if not mixed and h.SetTitleColor and h.CheckHighlightTitle and NORMAL_FONT_COLOR then
       h:SetTitleColor(false, NORMAL_FONT_COLOR)
       h:SetTitleColor(true, HIGHLIGHT_FONT_COLOR)
       h:HookScript("OnEnter", function(self) self:CheckHighlightTitle(true) end)
