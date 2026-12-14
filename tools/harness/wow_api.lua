@@ -556,6 +556,9 @@ function WOW.craft(id, n)
     local up = 0
     -- orange: always; yellow and green: (grey - skill) / (grey - yellow), as a running share (deterministic)
     if d == 0 then up = 1
+    elseif d <= 2 and WOW.trade.rng then
+      -- seeded luck (WOW.trade.rng(): a number in [0, 1)): a point with chance (grey - skill) / (grey - yellow)
+      if WOW.trade.rng() < (r.grey - s.rank) / max(1, r.grey - r.yellow) then up = 1 end
     elseif d <= 2 then
       local acc = (WOW.trade.greenAcc[id] or 0) + (r.grey - s.rank) / max(1, r.grey - r.yellow)
       if acc >= 1 then up = 1; acc = acc - 1 end
@@ -577,9 +580,24 @@ function WOW.craft(id, n)
   WOW.fire("UNIT_SPELLCAST_START", "player", "Cast-1", id)
   local ct = WOW.trade.castTime or 0
   local stopped = false
+  local gen = (WOW.trade.castGen or 0) + 1
+  WOW.trade.castGen = gen
+  WOW.trade.casting = n
   for i = 1, n do
-    WOW.addTimer(ct * i, function() if not stopped and not one(i) then stopped = true end end)
+    WOW.addTimer(ct * i, function()
+      if WOW.trade.castGen ~= gen then stopped = true end -- (interrupted: WOW.stopCraft)
+      if not stopped and not one(i) then stopped = true end
+      if i == n or stopped then if WOW.trade.castGen == gen then WOW.trade.casting = nil end end
+    end)
   end
+  return true
+end
+-- stop the crafts still queued (the player moves or presses Escape)
+function WOW.stopCraft()
+  if not WOW.trade.casting then return false end
+  WOW.trade.castGen = (WOW.trade.castGen or 0) + 1
+  WOW.trade.casting = nil
+  WOW.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "Cast-1", 0)
   return true
 end
 
@@ -876,7 +894,12 @@ local Auctionator = {
     MultiSearchAdvanced = function(caller, terms) WOW.ahSearches[#WOW.ahSearches + 1] = { kind = "MultiSearchAdvanced", terms = terms } end,
   } },
   Database = { GetPriceHistory = function(self, id) local e = WOW.ah[tonumber(id)] return e and e.history or {} end },
-  EventBus = { Register = function() end, Unregister = function() end, RegisterSource = function() end, Fire = function() end },
+  EventBus = {
+    Register = function(self, listener, events)
+      WOW.ahBus = WOW.ahBus or {}
+      for _, ev in ipairs(events or {}) do WOW.ahBus[#WOW.ahBus + 1] = { ev = ev, l = listener } end
+    end,
+    Unregister = function() end, RegisterSource = function() end, Fire = function() end },
   AH = { Events = { ScanResultsUpdate = "ScanResultsUpdate" } },
 }
 WOW.Auctionator = Auctionator
@@ -885,6 +908,21 @@ function WOW.setAuctionator(on)
   WOW.addonsLoaded.Auctionator = on or nil
 end
 function WOW.ahUpdated() for _, fn in ipairs(WOW.ahDBCallbacks or {}) do WOW.safecall("Auctionator DB update", fn) end end
+-- Auctionator's ScanResultsUpdate after a search (Shopping tab): listings = { [itemID] = { { unit price, count }, ... } }.
+-- Entries as Auctionator sends them (the engine reads info[3] count, info[10] buyout, info[14] owner, info[17] item ID).
+function WOW.ahListings(listings, gotAll, query)
+  local results = {}
+  for id, rows in pairs(listings) do
+    for _, r in ipairs(rows) do
+      local info = {}
+      info[3], info[10], info[14], info[17] = r[2], r[1] * r[2], "Seller", id
+      results[#results + 1] = { info = info, query = query or "q", page = 0 }
+    end
+  end
+  for _, b in ipairs(WOW.ahBus or {}) do
+    if b.ev == "ScanResultsUpdate" and b.l.ReceiveEvent then WOW.safecall("Auctionator ScanResultsUpdate", b.l.ReceiveEvent, b.l, b.ev, results, gotAll ~= false) end
+  end
+end
 
 ------------------------------------------------------------------------
 -- Settings, misc frames and globals the addon expects

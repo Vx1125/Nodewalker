@@ -252,6 +252,18 @@ local function fishDrive(t)
   return out, (#out == 0 and empty ~= "") and empty or nil
 end
 
+-- What a draft plan still waits for, said instead of a plan that would change
+local WAITING = {
+  recipes = "Waiting for your recipes.\n\nOpen the profession once.",
+  prices = "Waiting for auction prices.\n\nScan the auction house.",
+}
+-- The plan's state at the top of the list (the Shopping list entry): blocked steps, else Locked or Draft
+local function planTag(plan, state)
+  if (plan.blocked or 0) > 0 then return { ("%d blocked"):format(plan.blocked), S.red } end
+  if state == "locked" then return { "Locked", S.text } end
+  if state == "draft" then return { "Draft", S.dim } end
+end
+
 function build.leveling(key, rank)
   local out = {}
   rank = rank or 1 -- not learned: the plan from the start
@@ -259,6 +271,14 @@ function build.leveling(key, rank)
   if rank >= to then return out, ("Skill %d. Nothing left to level."):format(rank) end
   local plan = NW.BuildPlan(key, rank, to)
   out.plan, out.to = plan, to
+  local state, info = "none", {}
+  if NW.KitState then state, info = NW.KitState(key) end
+  out.state, out.info = state, info or {}
+  if state ~= "locked" and out.info.waiting then
+    -- (open now: its recipes are being read)
+    if out.info.waiting == "recipes" and tradeKey() == key then return out, "Reading your recipes..." end
+    return out, WAITING[out.info.waiting]
+  end
   -- a tool the plan reaches that isn't in your bags or bank: its own row before that step
   local toolAt = {}
   if NW.PlanTools then
@@ -266,29 +286,17 @@ function build.leveling(key, rank)
       if not t.have then toolAt[t.step] = toolAt[t.step] or {}; table.insert(toolAt[t.step], t) end
     end
   end
+  -- make-first rows, Keep and every total come from the planner's one walk over the plan
   local prep = NW.PlanPrep and NW.PlanPrep(key, plan) or {}
+  local costs = NW.PlanCosts and NW.PlanCosts(key, plan)
   local lockedName = {}
   -- "make first" rows you've skipped (Options: Skip), per character
   NW.charDB.prepSkip = NW.charDB.prepSkip or {}
   local hidden = NW.charDB.prepSkip
-  -- what a step makes that a later step uses (Fine Leather Gloves for Dark Leather Gloves): keep those
-  local keepOf = {}
-  for i, a in ipairs(plan.steps) do
-    local made = a.recipe and a.recipe.item
-    if made then
-      local n, name = 0, nil
-      for j = i + 1, #plan.steps do
-        local b = plan.steps[j]
-        for _, re in ipairs(b.recipe and b.recipe.reagents or {}) do
-          if re[1] == made then n = n + re[2] * (b.crafts or 0); name = name or b.recipe.name end
-        end
-      end
-      if n > 0 then keepOf[a] = { math.min(n, (a.crafts or n) * (a.recipe.yield or 1)), name } end
-    end
-  end
   N.saveForAlts(key, rank, to, plan)
   out[#out + 1] = { id = "shop", shop = true, range = "|TInterface\\Icons\\INV_Misc_Bag_08:16:16:0:0:64:64:5:59:5:59|t",
-    label = "Shopping list", color = S.recipe, right = money(plan.spend or plan.total), gap = 6 }
+    label = "Shopping list", color = S.recipe, right = money(costs and costs.total or plan.spend or plan.total), gap = 6,
+    tag = planTag(plan, state) }
   local cur
   for n, stp in ipairs(plan.steps) do
     local rk = rankOf(stp.from)
@@ -327,12 +335,20 @@ function build.leveling(key, rank)
       local locked = r and (stp.needsRecipe or stp.fee)
       -- (the plan marks only the first step of a recipe you don't have: its later steps are grey too)
       if locked then lockedName[r.name] = true elseif r and lockedName[r.name] then locked = true end
-      out[#out + 1] = { id = "s:" .. n .. ":" .. (r and r.name or "-"), step = stp,
+      local e = { id = "s:" .. n .. ":" .. (r and r.name or "-"), step = stp,
         range = ("%d-%d"):format(stp.shownFrom or stp.from, stp.to),
-        label = r and r.name or "No recipe", can = can > 0 and can or nil, keep = keepOf[stp],
+        label = r and r.name or "No recipe", can = can > 0 and can or nil, keep = stp.keep,
         skill = r and difficulty(r, math.max(rank, stp.from)) or nil,
         color = (not r or locked) and S.disabled or S.recipe,
         right = r and ("x%d"):format(stp.crafts or 0) or "" }
+      if r and stp.blocked then
+        -- a locked step that can't be done: why, in red, in place of its count (cut to "Blocked"
+        -- where the reason would leave the name no room; the whole reason is in the tooltip)
+        local why = tostring(stp.blocked)
+        e.right, e.rightShort, e.keep, e.can = HEX.red .. why .. "|r", HEX.red .. "Blocked|r", nil, nil
+        e.tip = function(tt) tt:SetText(r.name, 1, 1, 1) tt:AddLine(why, S.red[1], S.red[2], S.red[3], true) end
+      end
+      out[#out + 1] = e
     end
   end
   return out
@@ -1192,14 +1208,17 @@ local function showAltCheck(key, rank)
   local ac = W.altCheck
   ac.get = function() return NW.AltTracked(ck, key) end
   ac.set = function(on)
+    -- a list kept for your other characters is a list you'll buy: the plan locks first
+    if on and NW.LockPlan then NW.LockPlan(key) end
     M.setTracked(ck, key, on)
-    if on and rows.plan then N.saveForAlts(key, rank or 1, rows.to or 300, rows.plan) end
-    N.Render()
+    N.Refresh()
   end
   ac:Show()
   ac:Refresh()
 end
 
+-- what locked a plan (NW.KitState's why), after "Locked 14 Dec"
+local LOCK_WHY = { bought = ": you bought from it", shopped = ": searched on the auction house", crafted = ": you crafted from it" }
 function detail.leveling(key, rank, row)
   W.reagentsLabel:SetText(REAGENTS)
   N.curRecipe = (row.step and not row.prep and not row.train and row.step.recipe) or nil
@@ -1208,37 +1227,59 @@ function detail.leveling(key, rank, row)
     -- (Save for alts is the shopping list's: only on its entry)
     showAltCheck(key, rank)
     setHead("Interface\\Icons\\INV_Misc_Bag_08", "Shopping list", S.gold, ("Whole plan to %d"):format(rows.to or 300))
-    local list, total = NW.ShoppingList(key, rows.plan)
-    local items = {}
+    -- every number here is the planner's one walk (NW.PlanCosts): the same as the list's total
+    local c = NW.PlanCosts(key, rows.plan)
+    local items, nRecipes = {}, 0
     -- the recipes the plan has you get, first: bought ones with their price, a trainer's with its fee
-    local seen, recipes, rcost = {}, 0, 0
-    for _, stp in ipairs(rows.plan.steps) do
-      local r = (stp.needsRecipe or stp.fee) and stp.recipe
-      if r and not seen[r.name] then
-        seen[r.name] = true
-        local id = r.recipeItem
-        local owned = id and (NW.ItemCount(id) or 0) > 0
-        local price, psrc = stp.fee, nil
-        if not price and id then price, psrc = NW.Price(id) end
-        recipes = recipes + 1
-        if price and not owned then rcost = rcost + price end
-        local src = NW.RecipeSource and NW.RecipeSource(key, r, rank) or ""
-        items[#items + 1] = { id, text = (id and NW.ItemName(id)) or (stp.fee and ("Train: " .. r.name) or ("Recipe: " .. r.name)),
-          icon = (id and NW.ItemIcon(id)) or "Interface\\Icons\\INV_Scroll_03",
-          right = owned and HEX.green .. "In bags|r" or (price and NW.Money(price)) or src,
-          -- an auction-house recipe goes into Search AH with the materials: one trip buys the lot
-          buy = (not owned and not stp.fee and id and psrc ~= "vendor" and NW.ItemName(id)) or nil }
-      end
+    for _, e in ipairs(c.recipeList or {}) do
+      local r, id = e.recipe, e.item
+      nRecipes = nRecipes + 1
+      local right
+      if e.blocked then right = HEX.red .. "Blocked|r"
+      elseif e.owned then right = HEX.green .. "In bags|r"
+      elseif e.fee then right = NW.Money(e.fee)
+      elseif e.cost then right = NW.Money(e.cost)
+      else right = HEX.red .. "No price|r" end
+      local name = id and NW.ItemName(id)
+      items[#items + 1] = { id, text = name or (e.fee and ("Train: " .. r.name) or ("Recipe: " .. r.name)),
+        icon = (id and NW.ItemIcon(id)) or "Interface\\Icons\\INV_Scroll_03", right = right,
+        -- an auction-house recipe goes into Search AH with the materials: one trip buys the lot
+        buy = (e.how == "ah" and not e.owned and not e.blocked and name) or nil }
     end
-    for _, e in ipairs(list) do items[#items + 1] = { e.id, e.have or 0, e.need, e.cost } end
-    W.reagentsLabel:SetText(recipes > 0 and "Recipes and materials" or "Materials")
+    for _, e in ipairs(c.list or {}) do items[#items + 1] = { e.id, e.have or 0, e.need, e.cost } end
+    W.reagentsLabel:SetText(nRecipes > 0 and "Recipes and materials" or "Materials")
     fillItems(items)
-    if recipes > 0 and rcost > 0 then
-      W.stats:SetText(("|cffffd100Recipes:|r  %s\n|cffffd100Materials:|r  %s\n|cffffd100To buy:|r  %s"):format(
-        NW.Money(rcost), NW.Money(total), NW.Money(rcost + (total or 0))))
-    else
-      W.stats:SetText(("|cffffd100To buy:|r  %s"):format(NW.Money(total)))
+    W.search.lockKey = key
+    local l = {}
+    local unpriced = (c.unpricedRecipes or 0) > 0 and (" " .. HEX.red .. "+?|r") or ""
+    if nRecipes > 0 and (c.recipes > 0 or unpriced ~= "") then l[#l + 1] = ("|cffffd100Recipes:|r  %s%s"):format(NW.Money(c.recipes), unpriced) end
+    local train = (c.trainerFees or 0) + (c.rankFees or 0)
+    if train > 0 then l[#l + 1] = ("|cffffd100Training:|r  %s"):format(NW.Money(train)) end
+    local mats = (c.materials or 0) + (c.tools or 0) + (c.questItems or 0)
+    if #l > 0 then l[#l + 1] = ("|cffffd100Materials:|r  %s"):format(NW.Money(mats)) end
+    l[#l + 1] = ("|cffffd100To buy:|r  %s%s"):format(NW.Money(c.total), unpriced)
+    W.stats:SetText(table.concat(l, "\n"))
+    -- the plan's state: a draft follows prices until you act on it; locked, it stays as it is
+    local state, info = rows.state, rows.info or {}
+    local note
+    if state == "locked" then
+      if info.legacy or info.why == "migrated" then note = "Locked: kept from an earlier version"
+      else
+        local when = info.lockedAt and date and date("%d %b", info.lockedAt)
+        note = ("Locked%s%s"):format(when and (" " .. when) or "", LOCK_WHY[info.why or ""] or "")
+      end
+    elseif state == "draft" then
+      note = HEX.dim .. "Draft: changes with prices until you buy from it|r"
+      W.alt:SetText("Lock plan")
+      W.alt:Show()
+      W.alt:SetEnabled(true)
+      W.alt.go = function() if NW.LockPlan(key) then N.Refresh() end end
     end
+    if (rows.plan.blocked or 0) > 0 then
+      local b = rows.plan.blocked
+      note = (note and (note .. "\n") or "") .. HEX.red .. ("%d step%s blocked"):format(b, b == 1 and "" or "s") .. "|r"
+    end
+    W.note:SetText(note or "")
     return
   end
   if row.prep then
@@ -1297,19 +1338,43 @@ function detail.leveling(key, rank, row)
     return
   end
   setHead(recipeIcon(r), r.name, nil, ("Skill %d - %d"):format(stp.shownFrom or stp.from, stp.to), r.item, r.spell, r.yield)
-  fillItems(reagentItems(r, stp.crafts))
   local l = {}
   local spare = stp.spare and stp.spare > 0 and ("  " .. HEX.dim .. "(%d spare)|r"):format(stp.spare) or ""
   l[#l + 1] = ("|cffffd100Crafts:|r  %d%s"):format(stp.crafts or 0, spare)
+  -- (the planner's: materials bought for this step, its recipe, the trainer and the next rank)
   if stp.spend or stp.cost then l[#l + 1] = ("|cffffd100Cost:|r  %s"):format(NW.Money(stp.spend or stp.cost)) end
   if stp.fee then l[#l + 1] = ("|cffffd100Trainer:|r  %s"):format(NW.Money(stp.fee)) end
-  if stp.needsRecipe and r.recipeItem then
-    -- what the recipe itself costs, and how long since one was listed
-    local rp, rsrc = NW.Price(r.recipeItem)
-    local age = rp and rsrc == "ah" and NW.PriceAge and NW.PriceAge(r.recipeItem)
-    l[#l + 1] = ("|cffffd100Recipe:|r  %s%s"):format(rp and NW.Money(rp) or HEX.red .. "no price|r",
+  if stp.needsRecipe and stp.recipeFirst then
+    -- what the recipe itself costs (paid on its first step), and how long since one was listed
+    local age = stp.recipeHow == "ah" and stp.recipeCost and r.recipeItem and NW.PriceAge and NW.PriceAge(r.recipeItem)
+    l[#l + 1] = ("|cffffd100Recipe:|r  %s%s"):format(stp.recipeOwned and (HEX.green .. "In bags|r")
+      or (stp.recipeCost and NW.Money(stp.recipeCost)) or (HEX.red .. "No price|r"),
       age and age >= 1 and ("  " .. HEX.dim .. "(last seen %dd ago)|r"):format(age) or "")
   end
+  if stp.blocked then
+    -- a locked step that can't be done: why, what would take its place, and Replace
+    W.stats:SetText(table.concat(l, "\n"))
+    W.note:SetText(HEX.red .. tostring(stp.blocked) .. "|r")
+    local items, any = {}, false
+    for _, pr in ipairs(stp.proposal or {}) do
+      any = any or pr.recipe ~= nil
+      items[#items + 1] = { nil, text = pr.recipe and pr.name or (HEX.red .. "Nothing found|r"),
+        icon = pr.recipe and recipeIcon(pr.recipe) or "Interface\\Icons\\INV_Misc_QuestionMark",
+        right = ("%d-%d"):format(pr.from, pr.to) }
+    end
+    W.reagentsLabel:SetText("Replace with")
+    fillItems(items)
+    W.search:Hide()
+    W.map:SetText("Replace")
+    W.map:Show()
+    W.map:SetEnabled(any)
+    W.map.go = function()
+      if NW.ReplaceBlocked(key, r.name) then sel.leveling = nil end
+      N.Refresh()
+    end
+    return
+  end
+  fillItems(reagentItems(r, stp.crafts))
   W.stats:SetText(table.concat(l, "\n"))
   -- a step you can't craft yet: where its recipe comes from (no Create until you know it);
   -- one you can: Create and its recipe page
@@ -1337,7 +1402,7 @@ function detail.leveling(key, rank, row)
   end
   if row.keep then
     local was = W.note:GetText()
-    W.note:SetText((was and was ~= "" and (was .. "   ") or "") .. ("|cffffd100Keep %d for %s|r"):format(row.keep[1], row.keep[2]))
+    W.note:SetText((was and was ~= "" and (was .. "   ") or "") .. ("|cffffd100Keep %d for %s|r"):format(row.keep[1], tostring(row.keep[2])))
   end
 end
 
@@ -1716,11 +1781,15 @@ function N.Render()
       b.label:SetTextColor(c[1], c[2], c[3])
       b.can:SetTextColor(c[1], c[2], c[3])
       b.count:SetText(row.right or "")
-      b.keep:SetText(row.keep and ("Keep %d"):format(row.keep[1]) or "")
+      -- Keep N (gold) for a step; the plan's state (Draft, Locked, n blocked) on the Shopping list
+      local kc = row.tag and row.tag[2] or S.gold
+      b.keep:SetTextColor(kc[1], kc[2], kc[3])
+      b.keep:SetText((row.tag and row.tag[1]) or (row.keep and ("Keep %d"):format(row.keep[1])) or "")
       b.can:SetText(row.can and (" [%d] "):format(row.can) or "")
       local rowW = width - (underHead and INDENT or 0)
       -- the name as wide as it is, up to the room the count and Keep leave (RecipeList.lua:347-353)
       local function sw(t) return (t:GetText() or "") ~= "" and (t:GetStringWidth() or 0) or 0 end
+      if row.rightShort and sw(b.count) > rowW * 0.45 then b.count:SetText(row.rightShort) end
       local rightW = sw(b.count) + sw(b.keep) + (sw(b.keep) > 0 and 6 or 0)
       local room = rowW - 6 - rangeW - slot - 4 - sw(b.can) - (rightW > 0 and (rightW + 6) or 0) - 6
       b.label:SetWidth(math.max(1, rowW))
@@ -1769,6 +1838,7 @@ function N.Render()
       W.create:Hide()
       W.alt:Hide()
       W.stats:SetText("")
+      W.search.lockKey = nil
       detail[view](key, rank, rows[selIndex])
     else
       setDetailShown(false)
@@ -1980,6 +2050,16 @@ local function buildControls(list)
         root:CreateRadio(o[2], function() return (st().planSellBack or false) == o[1] end, function() st().planSellBack = o[1]; changed() end)
       end
     end
+    -- spare crafts against bad luck: enough to buy once, or fewer (cheaper, more often short)
+    root:CreateTitle("Spares")
+    for _, o in ipairs({ { false, "Buy once: extra spares", "About 1 plan in 250 runs short." },
+      { "few", "Fewer spares", "Cheaper. About 1 plan in 5 runs short." } }) do
+      local d = root:CreateRadio(o[2], function() return (st().planSpares or false) == o[1] end,
+        function() st().planSpares = o[1] or nil; NW.InvalidatePlans("bags"); N.Refresh() end)
+      if d and d.SetTooltip then
+        d:SetTooltip(function(tt) tt:SetText(o[2], 1, 1, 1) tt:AddLine(o[3], S.gold[1], S.gold[2], S.gold[3], true) end)
+      end
+    end
     root:CreateDivider()
     root:CreateCheckbox("Include purchasable recipes", function() return st().planRecipeItems end, function() st().planRecipeItems = not st().planRecipeItems; changed() end)
     root:CreateCheckbox("Merchant's Favor recipes", function() return st().planFavor end, function() st().planFavor = not st().planFavor; changed() end)
@@ -2014,6 +2094,12 @@ local function buildControls(list)
       end
     end
     root:CreateDivider()
+    -- a draft follows prices; Lock plan keeps it as it is (as buying from it would)
+    local ks, ki = "none", nil
+    if key and NW.KitState then ks, ki = NW.KitState(key) end
+    if ks == "draft" and not (ki and ki.waiting) and NW.LockPlan then
+      root:CreateButton("Lock plan", function() if NW.LockPlan(key) then N.Refresh() end end)
+    end
     root:CreateButton("Re-plan at today's prices", function() if key then NW.RebuildKit(key) end; changed() end)
   end)
   planOpts:SetPoint("TOPRIGHT", -8, -9)
@@ -2377,7 +2463,7 @@ local function buildPage()
   -- totals: one line each, bottom up, wrapping inside the panel; the materials end above them
   -- (one font string per line: coins in multi-line text drift off their line)
   local statLines = {}
-  for i = 1, 3 do
+  for i = 1, 4 do
     local t = fs(det, "GameFontHighlight")
     -- (its natural size, as the reagent prices are: coins sit off the line in a sized, wrapping string)
     if i == 1 then t:SetPoint("BOTTOMLEFT", det, "BOTTOMLEFT", 28, 16) else t:SetPoint("BOTTOMLEFT", statLines[i - 1], "TOPLEFT", 0, 8) end
@@ -2425,6 +2511,9 @@ local function buildPage()
   W.search = bottomButton("Search AH", 104)
   W.search:SetPoint("RIGHT", W.create, "LEFT", -6, 0)
   W.search.go = function()
+    -- searching for the Shopping list is shopping from it: the plan locks first
+    local lk = W.search.lockKey
+    if lk and NW.LockPlan and NW.LockPlan(lk) then N.Refresh() end
     if not (W.short and #W.short > 0 and NW.SearchAH(W.short)) then ahError() end
   end
   W.alt = bottomButton("Journal", 104)

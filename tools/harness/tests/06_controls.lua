@@ -83,8 +83,13 @@ local function rules(where, D, row, kind, p)
   if kind ~= "fishing" then T.ok(not p.fishMap, where .. ": no fishing map") end
   if kind == "gather" or kind == "gather-train" or kind == "fishing" then T.eq(p.reagents, 0, where .. ": no reagent rows") end
   if kind == "needs-recipe" or kind == "learn-at-trainer" then T.ok(p.note ~= "", where .. ": says where the recipe comes from") end
-  if kind == "train" or kind == "shop" or kind == "character" or kind == "cooldown" or kind == "missing" then
+  if kind == "train" or kind == "character" or kind == "cooldown" or kind == "missing" then
     T.eq(p.note, "", where .. ": no note")
+  end
+  -- the Shopping list's note is the plan's state and nothing else (Draft..., Locked..., n blocked)
+  if kind == "shop" then
+    local first = p.note:match("^[^\n]*")
+    T.ok(first:find("^Draft: ") or first:find("^Locked"), where .. ": the note is the plan's state (" .. p.note .. ")")
   end
   if D.view == "cooldowns" or D.view == "characters" then
     T.ok(not vis(D.W.bar), where .. ": no profession bar")

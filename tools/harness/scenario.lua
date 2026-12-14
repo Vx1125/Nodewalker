@@ -420,4 +420,110 @@ function SC.plan(key, from, to)
   return out
 end
 
+------------------------------------------------------------------------
+-- The plan as the page shows it, and a player's errands (buy, learn, train)
+------------------------------------------------------------------------
+-- the page's selected row (Native's row table) and its index in SC.rows()
+function SC.selected()
+  local D = NW.Native.Debug()
+  for _, r in ipairs(D.rows) do if not r.header and r.id == D.sel[D.view] then return r, D end end
+  return nil, D
+end
+-- select a Leveling row by a test on Native's row table; returns the row (nil: none shown)
+function SC.selectWhere(pred)
+  for i = 1, #SC.rows() do
+    local D = NW.Native.Debug()
+    local ui = SC.rows()[i]
+    local row
+    for _, r in ipairs(D.rows) do if not r.header and r.id == ui.id then row = r end end
+    if row and pred(row) then
+      ui.button:Click()
+      settle(0.1)
+      return row, i
+    end
+  end
+end
+-- the detail panel as text: { name, sub, note, stats = { lines top down }, items = { { id, text, have, need, right } },
+--   label, buttons = { [text] = button shown } }
+function SC.detail()
+  local W = NW.Native.Debug().W
+  local function t(o) return o and o:IsVisible() and textOf(o) or "" end
+  local out = { name = t(W.name), sub = t(W.sub), note = t(W.note), label = t(W.reagentsLabel), stats = {}, items = {}, buttons = {} }
+  out.money = {} -- [label] = copper, from the totals' raw text (coins are textures)
+  for i = #W.stats.lines, 1, -1 do
+    local l = W.stats.lines[i]
+    local x = t(l)
+    if x ~= "" then
+      out.stats[#out.stats + 1] = x
+      local label = x:match("^([^:]+):")
+      if label then out.money[label] = SC.coins(l:GetText()) end
+    end
+  end
+  for _, r in ipairs(W.reagents) do
+    if r:IsVisible() then
+      local text = t(r.text)
+      local have, need = text:match("^(%d+)/(%d+) ")
+      out.items[#out.items + 1] = { id = rawget(r, "id"), text = text, have = tonumber(have), need = tonumber(need), right = t(r.price),
+        cost = r.price:GetText() and r.price:GetText():find("MoneyFrame", 1, true) and SC.coins(r.price:GetText()) or nil }
+    end
+  end
+  for _, k in ipairs({ "create", "map", "search", "alt", "alt2" }) do
+    local b = W[k]
+    if b and b:IsVisible() then out.buttons[t(b):gsub(" %[%d+%]$", "")] = b end
+  end
+  return out
+end
+-- money text as NW.Money writes it (coin textures after the numbers) -> copper
+function SC.coins(text)
+  text = tostring(text or ""):gsub("|T[^|]*GoldIcon[^|]*|t", "g"):gsub("|T[^|]*SilverIcon[^|]*|t", "s"):gsub("|T[^|]*CopperIcon[^|]*|t", "c")
+  text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  local g = tonumber(text:match("(%d+)g")) or 0
+  local s = tonumber(text:match("(%d+)s")) or 0
+  local c = tonumber(text:match("(%d+)c")) or 0
+  return g * 10000 + s * 100 + c
+end
+-- a player's purchase: the item lands in the bags (as the mailbox gives it)
+function SC.buy(id, n)
+  if n and n > 0 then WOW.giveItem(id, n) end
+end
+-- use a recipe item from the bags: it's gone and the recipe is learned
+function SC.useRecipe(key, itemID, name)
+  if itemID then WOW.giveItem(itemID, -1) end
+  WOW.learnRecipe(key, name)
+  settle(2.5)
+end
+-- learn a recipe at the trainer: pay its fee
+function SC.trainRecipe(key, name, fee)
+  WOW.char.money = (WOW.char.money or 0) - (fee or 0)
+  WOW.learnRecipe(key, name)
+  settle(2.5)
+end
+-- train the next rank: its fee paid, the items its quest asks for handed in, the cap raised.
+-- Returns the rank's name and the fee paid (nil when there is no next rank).
+function SC.trainRank(key)
+  local s = WOW.char.profs[key]
+  for _, rk in ipairs(NW.RANKS) do
+    if rk.cap > s.max then
+      local fee = NW.RANK_FEE[key] and NW.RANK_FEE[key][rk.name] or 0
+      WOW.char.money = (WOW.char.money or 0) - fee
+      local _, _, _, _, _, needs = NW.RankWhere(key, rk.name)
+      for _, it in ipairs(needs or {}) do WOW.giveItem(it[1], -it[2]) end
+      s.max = rk.cap
+      WOW.fire("SKILL_LINES_CHANGED")
+      settle(4)
+      return rk.name, fee, needs
+    end
+  end
+end
+-- seeded skill-up luck for the mock's crafts (nil: the old deterministic share)
+function SC.luck(seed)
+  if not seed then WOW.trade.rng = nil return end
+  local x = seed % 2147483647
+  if x <= 0 then x = x + 2147483646 end
+  WOW.trade.rng = function()
+    x = (x * 16807) % 2147483647
+    return (x - 1) / 2147483646
+  end
+end
+
 return SC
