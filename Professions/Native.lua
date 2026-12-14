@@ -260,6 +260,9 @@ function build.leveling(key, rank)
   end
   local prep = NW.PlanPrep and NW.PlanPrep(key, plan) or {}
   local lockedName = {}
+  -- "make first" rows you've skipped (Options: Skip), per character
+  NW.charDB.prepSkip = NW.charDB.prepSkip or {}
+  local hidden = NW.charDB.prepSkip
   -- what a step makes that a later step uses (Fine Leather Gloves for Dark Leather Gloves): keep those
   local keepOf = {}
   for i, a in ipairs(plan.steps) do
@@ -297,10 +300,13 @@ function build.leveling(key, rank)
       end
       -- parts of your own profession the step uses and the plan makes rather than buys
       for pn, e in ipairs(prep[stp] or {}) do
+       local pid = (stp.recipe and stp.recipe.name or "") .. ">" .. e.recipe.name
+       if not (hidden[key] and hidden[key][pid]) then
         local pc = NW.CanCraft(key, e.recipe) or 0
-        out[#out + 1] = { id = "prep:" .. n .. ":" .. e.recipe.name, prep = e, step = stp, range = "",
+        out[#out + 1] = { id = "prep:" .. n .. ":" .. e.recipe.name, prep = e, prepId = pid, step = stp, range = "",
           label = e.recipe.name, can = pc > 0 and pc or nil, color = difficulty(e.recipe, math.max(rank, stp.from)),
           right = ("x%d"):format(e.crafts) }
+       end
       end
       local r = stp.recipe
       -- as the game's recipe list: [how many your bags can make] after the name;
@@ -1087,6 +1093,7 @@ end
 function detail.leveling(key, rank, row)
   W.reagentsLabel:SetText(REAGENTS)
   N.curRecipe = (row.step and not row.prep and not row.train and row.step.recipe) or nil
+  N.curPrep = row.prep and row or nil
   if row.shop then
     setHead("Interface\\Icons\\INV_Misc_Bag_08", "Shopping list", S.gold, ("Whole plan to %d"):format(rows.to or 300))
     local list, total = NW.ShoppingList(key, rows.plan)
@@ -1660,8 +1667,25 @@ local function buildControls(list)
     -- a recipe you can't get (none on the auction house): out of the plan, until you put it back
     local cur = N.curRecipe
     local skippedNow = key and NW.SkippedRecipes and NW.SkippedRecipes(key) or {}
-    if (cur and key) or #skippedNow > 0 then
+    local cp = N.curPrep
+    local hid = key and NW.charDB.prepSkip and NW.charDB.prepSkip[key] or {}
+    if (cur and key) or #skippedNow > 0 or cp or next(hid) then
       root:CreateDivider()
+      -- a "make first" row you don't want (you'll buy them, or have them elsewhere): off the list
+      if cp and key then
+        root:CreateButton(("Skip %s x%d"):format(cp.prep.recipe.name, cp.prep.crafts), function()
+          NW.charDB.prepSkip = NW.charDB.prepSkip or {}
+          NW.charDB.prepSkip[key] = NW.charDB.prepSkip[key] or {}
+          NW.charDB.prepSkip[key][cp.prepId] = true
+          N.curPrep = nil
+          sel.leveling = nil
+          N.Refresh()
+        end)
+      end
+      for pid in pairs(hid) do
+        local a, b = pid:match("^(.-)>(.*)$")
+        root:CreateCheckbox(("Skipped: %s (%s)"):format(b or pid, a or ""), function() return true end, function() hid[pid] = nil; N.Refresh() end)
+      end
       if cur and key then
         root:CreateButton(("Skip %s"):format(cur.name), function() NW.SkipRecipe(key, cur.name, true); sel.leveling = nil; N.Refresh() end)
       end
