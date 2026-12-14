@@ -1433,8 +1433,12 @@ function N.Render()
     sel[view] = selIndex and rows[selIndex].id
   end
 
-  local y, nh, nl = 0, 0, 0
+  -- the recipe list's tree: 5 on top, 1 between entries, a heading 25 and a row 20 high,
+  -- the rows under a heading 10 in (Blizzard_ProfessionsRecipeList.lua)
+  local PAD, SPACE, INDENT = 5, 1, 10
+  local y, nh, nl = PAD, 0, 0
   local width = W.child:GetWidth()
+  local underHead = false
   for i, row in ipairs(rows) do
     if row.header then
       nh = nh + 1
@@ -1447,7 +1451,8 @@ function N.Render()
       h:SetPoint("TOPLEFT", 0, -y)
       h:SetWidth(width)
       h:Show()
-      y = y + 27
+      underHead = true
+      y = y + 25 + SPACE
     else
       nl = nl + 1
       local b = getLine(nl)
@@ -1463,15 +1468,16 @@ function N.Render()
       b.can:SetText((row.keep and ("|cffffd100Keep %d|r"):format(row.keep[1]) or "")
         .. (row.keep and row.can and " " or "") .. (row.can and ("[%d]"):format(row.can) or ""))
       b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", 0, -y)
-      b:SetWidth(width)
+      b:SetPoint("TOPLEFT", underHead and INDENT or 0, -y)
+      b:SetWidth(width - (underHead and INDENT or 0))
       b:SetSelected(i == selIndex)
       b:Show()
-      y = y + 20 + (row.gap or 0)
+      y = y + 20 + SPACE + (row.gap or 0)
     end
   end
   for i = nh + 1, #headers do headers[i]:Hide() end
   for i = nl + 1, #lines do lines[i]:Hide() end
+  y = y + PAD
   W.child:SetHeight(math.max(1, y))
   -- a shorter list: don't stay scrolled past its end; another tab: from the top
   local max = math.max(0, y - (W.scroll:GetHeight() or 0))
@@ -1556,7 +1562,7 @@ function N.Refresh()
   local searching = view == "missing" or view == "profit" or (guide and (view == "finder" or view == "journal"))
   if searchBox then searchBox:SetShown(searching) end
   -- no controls on this tab: the list starts at the top
-  W.scroll:SetPoint("TOPLEFT", 8, (searching or #(controls[ck] or {}) > 0) and -44 or -8)
+  W.scroll:SetPoint("TOPLEFT", 8, (searching or #(controls[ck] or {}) > 0) and -35 or -8)
 
   if guide then
     rows, emptyText = fishDrive(view)
@@ -1589,8 +1595,8 @@ local function menuButton(parent, w, filterStyle, text, gen)
     function b:Refresh() self:SetText(text()) end
     return b
   end
-  if filterStyle then b.resizeToText = false end
-  b:SetSize(w, filterStyle and 22 or 25)
+  -- (the filter style keeps its own size: 18 high, as wide as its text plus 60, as the recipe list's Filter)
+  if not filterStyle then b:SetSize(w, 25) end
   local built
   function b:Refresh()
     if not built then
@@ -1598,6 +1604,7 @@ local function menuButton(parent, w, filterStyle, text, gen)
       self:SetupMenu(function(_, root) pcall(gen, root) end)
     end
     if self.OverrideText then pcall(self.OverrideText, self, text())
+    elseif filterStyle and self.SetText then pcall(self.SetText, self, text())
     elseif self.Text then self.Text:SetText(text()) end
   end
   return b
@@ -1655,7 +1662,7 @@ local function buildControls(list)
       StaticPopup_Show("NODEWALKER_LEVEL_TO")
     end)
   end)
-  levelTo:SetPoint("TOPLEFT", 21, -10)
+  levelTo:SetPoint("TOPLEFT", 13, -6) -- (its text on the search box's line)
   local planOpts = menuButton(list, 100, true, function() return "Options" end, function(root)
     local key = pageKey()
     root:CreateTitle("Strategy")
@@ -1709,14 +1716,14 @@ local function buildControls(list)
     root:CreateDivider()
     root:CreateButton("Re-plan at today's prices", function() if key then NW.RebuildKit(key) end; changed() end)
   end)
-  planOpts:SetPoint("TOPRIGHT", -12, -12)
+  planOpts:SetPoint("TOPRIGHT", -8, -9)
   controls.leveling = { levelTo, planOpts }
   -- Fishing's guide: each tab's choices in one menu
   local function fcfg() return NW.FISHING.cfg() end
   local function fishTitle(text)
     local f = CreateFrame("Frame", nil, list)
-    f:SetPoint("TOPLEFT", 13, -10)
-    f:SetSize(170, 24)
+    f:SetPoint("TOPLEFT", 13, -6)
+    f:SetSize(170, 25)
     local t = fs(f, "GameFontNormal")
     t:SetPoint("LEFT", 4, 0)
     t:SetText(text)
@@ -1731,14 +1738,14 @@ local function buildControls(list)
   local fishTools = menuButton(list, 100, true, function() return "Tools" end, function(root)
     root:CreateCheckbox("Fishing HUD", function() return st().fishHud end, function() if NW.ToggleFishHUD then NW.ToggleFishHUD() end end)
   end)
-  fishTools:SetPoint("TOPRIGHT", -12, -12)
+  fishTools:SetPoint("TOPRIGHT", -8, -9)
   controls["f:leveling"] = { fishTitle("Where to fish"), fishTools }
   local finderFilter = menuButton(list, 90, true, function() return FILTER or "Filter" end, function(root)
     root:CreateCheckbox("Catchable now", function() return fcfg().fNow end, function() fcfg().fNow = not fcfg().fNow or nil; N.Refresh() end)
     root:CreateCheckbox("Used in Cooking", function() return fcfg().fCook end, function() fcfg().fCook = not fcfg().fCook or nil; N.Refresh() end)
     root:CreateCheckbox("In my Fishing + Cooking plan", function() return fcfg().fPlan end, function() fcfg().fPlan = not fcfg().fPlan or nil; N.Refresh() end)
   end)
-  finderFilter:SetPoint("TOPRIGHT", -12, -12)
+  finderFilter:SetPoint("TOPRIGHT", -8, -9)
   controls["f:finder"] = { finderFilter }
   local journalFilter = menuButton(list, 90, true, function() return FILTER or "Filter" end, function(root)
     radios(root, "Show", { { "fish", "Collection" }, { "zones", "Zones" }, { "sessions", "Sessions" } },
@@ -1748,7 +1755,7 @@ local function buildControls(list)
     radios(root, "Sort by", { { "n", "Most caught" }, { "name", "Name" }, { "first", "First caught" }, { "last", "Latest" },
       { "value", "Value" }, { "cook", "Cooking uses" } }, function() return fcfg().jSort or "n" end, function(v) fcfg().jSort = v end)
   end)
-  journalFilter:SetPoint("TOPRIGHT", -12, -12)
+  journalFilter:SetPoint("TOPRIGHT", -8, -9)
   controls["f:journal"] = { journalFilter }
   local caps = { { 75, "75" }, { 150, "150" }, { 225, "225" }, { 300, "300" } }
   local comboOpts = menuButton(list, 100, true, function() return "Options" end, function(root)
@@ -1761,7 +1768,7 @@ local function buildControls(list)
     root:CreateCheckbox("Recipes to buy", function() return not fcfg().noRecipes end, function() fcfg().noRecipes = not fcfg().noRecipes or nil; N.Refresh() end)
     root:CreateCheckbox("Vendor supplies", function() return not fcfg().noVendor end, function() fcfg().noVendor = not fcfg().noVendor or nil; N.Refresh() end)
   end)
-  comboOpts:SetPoint("TOPRIGHT", -12, -12)
+  comboOpts:SetPoint("TOPRIGHT", -8, -9)
   controls["f:combined"] = { fishTitle("Fishing + Cooking plan"), comboOpts }
 
   -- Missing and Profit: the recipe list's search box and Filter button
@@ -1771,7 +1778,7 @@ local function buildControls(list)
       root:CreateRadio(o[2], function() return (st().missingSource or "all") == o[1] end, function() st().missingSource = o[1] ~= "all" and o[1] or nil; N.Refresh() end)
     end
   end)
-  missingFilter:SetPoint("TOPRIGHT", -12, -12)
+  missingFilter:SetPoint("TOPRIGHT", -8, -9)
   local profitFilter = menuButton(list, 90, true, function() return FILTER or "Filter" end, function(root)
     root:CreateTitle("Sort by")
     for _, o in ipairs(SORTS) do
@@ -1787,13 +1794,13 @@ local function buildControls(list)
     root:CreateCheckbox("10% return or more", function() return st().profitMinRoi end, function() st().profitMinRoi = not st().profitMinRoi or nil; N.Refresh() end)
     root:CreateCheckbox("Recent prices only", function() return st().profitFresh end, function() st().profitFresh = not st().profitFresh or nil; N.Refresh() end)
   end)
-  profitFilter:SetPoint("TOPRIGHT", -12, -12)
+  profitFilter:SetPoint("TOPRIGHT", -8, -9)
   controls.missing = { missingFilter }
   controls.profit = { profitFilter }
 
   searchBox = UI.EditBox(list, 10, 20, true)
-  searchBox:SetPoint("TOPLEFT", 13, -13)
-  searchBox:SetPoint("RIGHT", missingFilter, "LEFT", -6, 0)
+  searchBox:SetPoint("TOPLEFT", 13, -8)
+  searchBox:SetPoint("RIGHT", missingFilter, "LEFT", -4, 0)
   -- typing: one rebuild a moment after the last key
   local typing
   searchBox:HookScript("OnTextChanged", function(self)
@@ -1886,22 +1893,25 @@ local function buildPage()
   W.empty:Hide()
 
   local scroll = CreateFrame("ScrollFrame", nil, list)
-  scroll:SetPoint("TOPLEFT", 8, -44)
+  scroll:SetPoint("TOPLEFT", 8, -35)
   scroll:SetPoint("BOTTOMRIGHT", -20, 5)
   local child = CreateFrame("Frame", nil, scroll)
   child:SetSize(276, 1)
   scroll:SetScrollChild(child)
   W.child, W.scroll = child, scroll
   -- the mouse wheel (the game's scroll bar doesn't add one to a plain scroll frame)
-  local function wheel(self, d)
-    local c = self:GetScrollChild()
-    local max = math.max(0, c:GetHeight() - self:GetHeight())
-    self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - d * 40)))
+  -- (a step of one entry: a list row and its spacing, a reagent row)
+  local function wheelBy(step)
+    return function(self, d)
+      local c = self:GetScrollChild()
+      local max = math.max(0, c:GetHeight() - self:GetHeight())
+      self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - d * step)))
+    end
   end
   local lbar = UI.ScrollBar(scroll, 0)
   if lbar and lbar.SetHideIfUnscrollable then lbar:SetHideIfUnscrollable(true) end
   scroll:EnableMouseWheel(true)
-  scroll:SetScript("OnMouseWheel", wheel)
+  scroll:SetScript("OnMouseWheel", wheelBy(21))
   buildControls(list)
 
   -- the details, where the recipe page has the recipe
@@ -1960,7 +1970,7 @@ local function buildPage()
   local rbar = UI.ScrollBar(rscroll, 6)
   if rbar and rbar.SetHideIfUnscrollable then rbar:SetHideIfUnscrollable(true) end
   rscroll:EnableMouseWheel(true)
-  rscroll:SetScript("OnMouseWheel", wheel)
+  rscroll:SetScript("OnMouseWheel", wheelBy(38))
   -- totals: one line each, bottom up, wrapping inside the panel; the materials end above them
   -- (one font string per line: coins in multi-line text drift off their line)
   local statLines = {}
@@ -2136,10 +2146,9 @@ local function buildTabs()
     if laidFor == kind then return end
     laidFor = kind
     local first = tabsByView.recipes
-    if first then
-      first:SetText(onBook and "Overview" or (PROFESSIONS_RECIPES_TAB_NAME or "Recipes"))
-      if not holder.flat then PanelTemplates_TabResize(first, 0, nil, 70) end
-    end
+    if first then first:SetText(onBook and "Overview" or (PROFESSIONS_RECIPES_TAB_NAME or "Recipes")) end
+    -- the Professions TabSystem's widths (100 to 150); Fishing's seven tabs need 70 to fit
+    local minW = key == "fishing" and 70 or 100
     if PanelTemplates_SetTab and holder.numTabs then
       for i, v in ipairs(VIEWS) do if v == view then PanelTemplates_SetTab(holder, i) end end
     end
@@ -2150,6 +2159,7 @@ local function buildTabs()
         local on = viewOK(key, v)
         t:SetShown(on)
         if on then
+          if not holder.flat then PanelTemplates_TabResize(t, 0, nil, minW, 150) end
           t:ClearAllPoints()
           if last then t:SetPoint("TOPLEFT", last, "TOPRIGHT", 1, 0) else t:SetPoint("TOPLEFT") end
           last = t
