@@ -1750,17 +1750,30 @@ function N.Refresh()
   if shownFor ~= now then
     shownFor = now
     local info = not browsing and Professions and Professions.GetProfessionInfo and Professions.GetProfessionInfo()
-    if W.bar then W.bar:SetShown(not browsing and not wide) end
     -- (Cooldowns and Characters: the selected tab names the page; the bar's slot stays empty)
-    W.barText:SetShown((browsing and not wide) and true or false)
+    if W.bar then W.bar:SetShown(not wide) end
+    W.barText:SetShown((not W.bar and browsing and not wide) and true or false)
     if W.picker then W.picker:SetShown(not wide) end
+    local rt = W.bar and W.bar.Rank and W.bar.Rank.Text
     if wide then
       W.barText:SetText("")
+    elseif W.bar and browsing then
+      -- a profession you're browsing: its own bar, empty and its name greyed when not learned
+      local _, max = NW.ProfSkill(key)
+      pcall(W.bar.Update, W.bar, { professionName = prof.name, skillLevel = rank or 0, maxSkillLevel = rank and (max or rank) or 0,
+        skillModifier = 0, profession = "nw:" .. key })
+      if rt then
+        local c = rank and S.text or S.disabled
+        if not rank then rt:SetText(prof.name) end
+        rt:SetTextColor(c[1], c[2], c[3])
+      end
     elseif browsing then
       W.barText:SetText(("%s  " .. HEX.dim .. "%s|r"):format(prof.name, rank and ("%d"):format(rank) or "Not learned"))
     elseif W.bar and W.bar.Update and info then
       pcall(W.bar.Update, W.bar, info)
+      if rt then rt:SetTextColor(S.text[1], S.text[2], S.text[3]) end
     end
+    if W.bar and W.bar.ExpansionDropdownButton and not wide then W.bar.ExpansionDropdownButton:Show() end
     local bgAtlas = info and Professions.GetProfessionBackgroundAtlas and Professions.GetProfessionBackgroundAtlas(info)
     if not (bgAtlas and UI.SetAtlas(W.detBg, bgAtlas)) then UI.ProfessionBackground(W.detBg) end
   elseif not browsing and not wide and W.bar and W.bar.Update and Professions and Professions.GetProfessionInfo then
@@ -2085,8 +2098,7 @@ local function buildPage()
   if bar and bar.Update then
     bar.ownerManagesEvents = true
     bar:SetFrameStrata("HIGH")
-    bar:SetPoint("TOPLEFT", 66, -40) -- (a little left of the recipe page's, for the profession picker)
-    if bar.ExpansionDropdownButton then bar.ExpansionDropdownButton:Hide() end
+    bar:SetPoint("TOPLEFT", 110, -40) -- (where the recipe page has it)
     if bar.Rank then bar.Rank:SetFrameLevel(bar:GetFrameLevel() + 5) end
     W.bar = bar
   elseif bar then
@@ -2098,36 +2110,91 @@ local function buildPage()
   W.barText:SetPoint("TOPLEFT", 110, -42)
   W.barText:Hide()
 
-  -- every profession, one click away
-  W.picker = menuButton(page, 148, false, function()
-    local _, p = pageKey()
-    return p and p.name or "Professions"
-  end, function(root)
-    local cur = pageKey()
-    local function add(p)
-      local rank = NW.ProfSkill(p.key)
-      local label = ("|T%s:16:16:0:0:64:64:5:59:5:59|t %s  %s"):format(p.icon, p.name,
-        rank and ("|cffffffff%d|r"):format(rank) or HEX.dim .. "Not learned|r")
-      root:CreateRadio(label, function() return pageKey() == p.key end, function()
-        if p.key == tradeKey() then browse = nil; resync()
-        elseif rank and not isGather(p.key) and N.Open(p.key, view, true) then browse = nil
-        else
-          -- one you can't open (not learned, gathering): its pages all the same
-          browse = p.key
-          if NW.db then st().profSelected = p.key end
-          sel[view] = nil
-          resync()
-        end
-      end)
+  -- Every profession, one click away: the rank bar's own arrow menu (the recipe page's skill-line
+  -- menu: the profession's name as its title, a radio each with "skill/max" at the right, 250 wide).
+  -- Your learned crafting professions are the window's side tabs: the menu lists the rest (not
+  -- learned, gathering, fishing) and the open one while you browse another. Without the bar's
+  -- arrow, a dropdown at the top right lists them all.
+  local function pickerMenu(root, rich)
+    local cur, curP = pageKey()
+    local open = tradeKey()
+    local function pick(p, rank)
+      if p.key == open then browse = nil; resync()
+      elseif rank and not isGather(p.key) and N.Open(p.key, view, true) then browse = nil
+      else
+        -- one you can't open (not learned, gathering): its pages all the same
+        browse = p.key
+        if NW.db then st().profSelected = p.key end
+        sel[view] = nil
+        resync()
+      end
     end
-    root:CreateTitle("Professions")
-    for _, p in ipairs(NW.PROFS) do if p.kind == "craft" and not p.secondary then add(p) end end
-    root:CreateTitle("Secondary")
-    for _, p in ipairs(NW.PROFS) do if p.kind == "craft" and p.secondary then add(p) end end
-    root:CreateTitle("Gathering")
-    for _, p in ipairs(NW.PROFS) do if p.kind ~= "craft" then add(p) end end
-  end)
-  W.picker:SetPoint("TOPRIGHT", -10, -37)
+    local function listed(p)
+      if not rich then return true end
+      if p.key == cur then return false end
+      return p.key == open or not NW.ProfSkill(p.key) or p.kind ~= "craft"
+    end
+    local function add(p)
+      local rank, max = NW.ProfSkill(p.key)
+      local label = ("|T%s:16:16:0:0:64:64:5:59:5:59|t %s"):format(tostring(p.icon or "Interface\\Icons\\INV_Misc_QuestionMark"), p.name)
+      local right = rank and ("%d/%d"):format(rank, max or rank) or "Not learned"
+      if not rich then label = label .. "  " .. (rank and ("|cffffffff%d|r"):format(rank) or HEX.dim .. "Not learned|r") end
+      local r = root:CreateRadio(label, function() return pageKey() == p.key end, function() pick(p, rank) end)
+      if rich and r and r.AddInitializer then
+        r:AddInitializer(function(frame)
+          if frame.fontString then pcall(frame.fontString.SetFontObject, frame.fontString, "GameFontHighlightOutline") end
+          local f2 = frame.AttachFontString and frame:AttachFontString()
+          if not f2 then return end
+          f2:SetHeight(20)
+          f2:SetPoint("RIGHT")
+          f2:SetFontObject("GameFontHighlightOutline")
+          if f2.SetTextToFit then f2:SetTextToFit(right) else f2:SetText(right) end
+          local c = rank and S.text or S.disabled
+          f2:SetTextColor(c[1], c[2], c[3])
+        end)
+      end
+    end
+    if rich then
+      local t = root:CreateTitle(curP and curP.name or (TRADE_SKILLS or "Professions"))
+      if t and t.AddInitializer then
+        t:AddInitializer(function(frame)
+          local f = frame.fontString
+          if not f then return end
+          f:SetPoint("RIGHT")
+          f:SetPoint("LEFT")
+          f:SetFontObject("GameFontNormal")
+          f:SetJustifyH("CENTER")
+        end)
+      end
+      if root.SetMinimumWidth then root:SetMinimumWidth(250) end
+    end
+    local groups = {
+      { TRADE_SKILLS or "Professions", function(p) return p.kind == "craft" and not p.secondary end },
+      { "Secondary", function(p) return p.kind == "craft" and p.secondary end },
+      { "Gathering", function(p) return p.kind ~= "craft" end },
+    }
+    for _, g in ipairs(groups) do
+      local any = false
+      for _, p in ipairs(NW.PROFS) do if g[2](p) and listed(p) then any = true end end
+      if any then
+        root:CreateTitle(g[1])
+        for _, p in ipairs(NW.PROFS) do if g[2](p) and listed(p) then add(p) end end
+      end
+    end
+  end
+  local arrow = W.bar and W.bar.ExpansionDropdownButton
+  if arrow and arrow.SetupMenu then
+    -- (replaces the game's skill-line menu, which hides the arrow when there's one skill line)
+    arrow:SetupMenu(function(_, root) pcall(pickerMenu, root, true) end)
+    arrow:Show()
+  else
+    if arrow then arrow:Hide() end
+    W.picker = menuButton(page, 148, false, function()
+      local _, p = pageKey()
+      return p and p.name or (TRADE_SKILLS or "Professions")
+    end, function(root) pickerMenu(root, false) end)
+    W.picker:SetPoint("TOPRIGHT", -10, -37)
+  end
 
   -- the list, the recipe list's size and art
   local list = CreateFrame("Frame", nil, page)
