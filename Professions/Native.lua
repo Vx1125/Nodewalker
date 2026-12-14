@@ -1431,13 +1431,18 @@ function N.Refresh()
   local rank = NW.ProfSkill(key)
 
   -- the rank bar and background follow the profession and your skill, not every redraw
-  local now = key .. ":" .. tostring(rank) .. (browsing and ":b" or "")
+  -- (Cooldowns and Characters are every character's: their own heading, no profession's bar)
+  local wide = (view == "cooldowns" or view == "characters") and LABELS[view] or nil
+  local now = key .. ":" .. tostring(rank) .. (browsing and ":b" or "") .. (wide or "")
   if shownFor ~= now then
     shownFor = now
     local info = not browsing and Professions and Professions.GetProfessionInfo and Professions.GetProfessionInfo()
-    if W.bar then W.bar:SetShown(not browsing) end
-    W.barText:SetShown(browsing and true or false)
-    if browsing then
+    if W.bar then W.bar:SetShown(not browsing and not wide) end
+    W.barText:SetShown((browsing or wide) and true or false)
+    if W.picker then W.picker:SetShown(not wide) end
+    if wide then
+      W.barText:SetText(wide)
+    elseif browsing then
       W.barText:SetText(("%s  |cff808080%s|r"):format(prof.name, rank and ("%d"):format(rank) or "Not learned"))
     elseif W.bar and W.bar.Update and info then
       pcall(W.bar.Update, W.bar, info)
@@ -1459,7 +1464,10 @@ function N.Refresh()
     c:Show()
     if c.Refresh then c:Refresh() end
   end
-  if searchBox then searchBox:SetShown(view == "missing" or view == "profit" or (guide and (view == "finder" or view == "journal"))) end
+  local searching = view == "missing" or view == "profit" or (guide and (view == "finder" or view == "journal"))
+  if searchBox then searchBox:SetShown(searching) end
+  -- no controls on this tab: the list starts at the top
+  W.scroll:SetPoint("TOPLEFT", 8, (searching or #(controls[ck] or {}) > 0) and -44 or -8)
 
   if guide then
     rows, emptyText = fishDrive(view)
@@ -1873,20 +1881,21 @@ local function buildPage()
     b:SetScript("OnClick", function(self) if self.go then self.go() end end)
     return b
   end
-  W.create = bottomButton(CREATE_PROFESSION or "Create", 130)
+  W.create = bottomButton(CREATE_PROFESSION or "Create", 126)
   W.create:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -9, 7)
-  W.search = bottomButton("Search AH", 110)
-  W.search:SetPoint("RIGHT", W.create, "LEFT", -8, 0)
+  W.search = bottomButton("Search AH", 104)
+  W.search:SetPoint("RIGHT", W.create, "LEFT", -6, 0)
   W.search.go = function()
     if not (W.short and #W.short > 0 and NW.SearchAH(W.short)) then ahError() end
   end
-  W.alt = bottomButton("Journal", 110)
-  W.alt:SetPoint("RIGHT", W.create, "LEFT", -8, 0)
+  W.alt = bottomButton("Journal", 104)
+  W.alt:SetPoint("RIGHT", W.create, "LEFT", -6, 0)
   W.alt:Hide()
-  W.alt2 = bottomButton("", 110)
-  W.alt2:SetPoint("RIGHT", W.alt, "LEFT", -8, 0)
+  -- (three across must stay inside the detail panel: wider, the left one ran under the list)
+  W.alt2 = bottomButton("", 104)
+  W.alt2:SetPoint("RIGHT", W.alt, "LEFT", -6, 0)
   W.alt2:Hide()
-  W.map = bottomButton("Show vendor", 130)
+  W.map = bottomButton("Show vendor", 126)
   W.map:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -9, 7)
   W.map:Hide()
   setDetailShown(false)
