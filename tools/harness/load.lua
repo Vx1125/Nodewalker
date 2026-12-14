@@ -58,6 +58,15 @@ function WOW.loadAddon(root, opts)
       else
         local ok = WOW.safecall(WOW.ctx, chunk, "Nodewalker", NW)
         WOW.loadedFiles[f] = ok and "ok" or "error"
+        -- (note the Nodewalker window's tabs as they are added, for the screenshots)
+        if NW.UI and NW.UI.AddTab and not WOW.windowTabs then
+          WOW.windowTabs = {}
+          local add = NW.UI.AddTab
+          NW.UI.AddTab = function(key, label, ...)
+            WOW.windowTabs[#WOW.windowTabs + 1] = { key = key, label = label }
+            return add(key, label, ...)
+          end
+        end
       end
     else
       WOW.loadedFiles[f] = "skipped (not Lua)"

@@ -172,7 +172,8 @@ function L.check(root, opts)
         end
         local tb = textBox(o)
         local pr = s.parent and rect(s.parent)
-        if tb and pr and pr.w > 0 and pr.h > 0 and not s.parent.__s.isRoot then
+        -- (only text that starts inside its parent: a checkbox's label sits beside the box on purpose)
+        if tb and pr and pr.w > 0 and pr.h > 0 and not s.parent.__s.isRoot and r and r.l >= pr.l - TOL and r.l < pr.r then
           local over = math.max(pr.l - tb.l, tb.r - pr.r)
           if over > TOL then add("overflow", o, ("text runs %.0f past its parent"):format(over), s.text) end
         end
@@ -200,7 +201,8 @@ function L.check(root, opts)
         add("zeroSize", o, ("texture %.0f x %.0f"):format(r.w, r.h))
       end
       -- partly outside its window
-      if r and r.w > 0 and r.h > 0 and (hasContent(o) or o:IsObjectType("Button")) then
+      -- (template art may hang outside on purpose: a frame's border and portrait; its text may not)
+      if r and r.w > 0 and r.h > 0 and (hasContent(o) or o:IsObjectType("Button")) and not ((s.fromTemplate or (s.region and s.parent and s.parent.__s.fromTemplate)) and s.type ~= "FontString") then
         local win = windowOf(o)
         local wr = win ~= o and rect(win)
         if wr and wr.w > 0 and not attachment(o, win, wr) then

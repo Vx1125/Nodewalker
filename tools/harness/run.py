@@ -106,9 +106,14 @@ def report(lua, title, top=25, quiet=False):
     for k, _, n, _ in um:
         kinds[k] = kinds.get(k, 0) + 1
     print("unmocked (distinct names by kind): %s" % ", ".join("%s %d" % kv for kv in sorted(kinds.items())))
-    for k, name, n, sites in um[:top]:
+    main_ = [x for x in um if x[0] != "key"]
+    keys = [x for x in um if x[0] == "key"]
+    for k, name, n, sites in main_[:top]:
         s = sorted(sites.items(), key=lambda x: -x[1])[:2]
         print("  %6d  %-14s %-48s %s" % (n, k, name[:48], "; ".join("%s x%d" % x for x in s)))
+    if keys:
+        print("  (+%d reads of capitalised fields that weren't there, e.g. %s: optional template parts, mostly)" % (
+            sum(x[2] for x in keys), ", ".join(x[1] for x in keys[:4])))
     return len(errs) + len(chat_err)
 
 

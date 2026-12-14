@@ -639,12 +639,14 @@ local function glyphs(text, size, fam)
   local out = {}
   local s = tostring(text or "")
   local i, n = 1, #s
+  local col -- the |c colour in force ("ffrrggbb"), for the renderer
+  local stack = {}
   while i <= n do
     local c = s:sub(i, i)
     if c == "|" and i < n then
       local d = s:sub(i + 1, i + 1)
-      if d == "c" then i = i + 10
-      elseif d == "r" then i = i + 2
+      if d == "c" then stack[#stack + 1] = col; col = s:sub(i + 2, i + 9); i = i + 10
+      elseif d == "r" then col = table.remove(stack); i = i + 2
       elseif d == "n" then out[#out + 1] = { nl = true }; i = i + 2
       elseif d == "|" then out[#out + 1] = { w = 0.26 * size * fam, ch = "|" }; i = i + 2
       elseif d == "T" or d == "A" then
@@ -658,7 +660,7 @@ local function glyphs(text, size, fam)
         if d == "A" then h = tonumber(parts[2]) or 0; w = tonumber(parts[3]) or 0 end
         if h == 0 then h = size end
         if w == 0 then w = h end
-        out[#out + 1] = { w = w, ch = "\1", icon = true }
+        out[#out + 1] = { w = w, ch = "\1", icon = true, h = h, tex = parts[1] }
         i = (j or n) + 2
       elseif d == "H" then
         local j = s:find("|h", i + 2, true)
@@ -682,7 +684,7 @@ local function glyphs(text, size, fam)
       local b = s:byte(i)
       local len = 1
       if b >= 240 then len = 4 elseif b >= 224 then len = 3 elseif b >= 192 then len = 2 end
-      out[#out + 1] = { w = (EM[b] or DEFAULT_EM) * size * fam, ch = s:sub(i, i + len - 1) }
+      out[#out + 1] = { w = (EM[b] or DEFAULT_EM) * size * fam, ch = s:sub(i, i + len - 1), col = col }
       i = i + len
     end
   end
@@ -708,10 +710,16 @@ local function layoutText(text, font, maxW, wrap, maxLines, fixedH, spacing, non
     if g.nl then natural = max(natural, lineW); lineW = 0 else lineW = lineW + g.w end
   end
   natural = max(natural, lineW)
-  local function push() lines[#lines + 1] = { w = curW, text = table.concat(cur) } ; cur, curW = {}, 0 end
+  local function push()
+    while #cur > 0 and cur[#cur].ch == " " and maxW and wrap do curW = curW - cur[#cur].w; table.remove(cur) end
+    local t = {}
+    for _, g in ipairs(cur) do t[#t + 1] = g.ch end
+    lines[#lines + 1] = { w = curW, text = table.concat(t), glyphs = cur }
+    cur, curW = {}, 0
+  end
   if not (maxW and wrap) then
     for _, g in ipairs(gl) do
-      if g.nl then push() else cur[#cur + 1] = g.ch; curW = curW + g.w end
+      if g.nl then push() else cur[#cur + 1] = g; curW = curW + g.w end
     end
     push()
   else
@@ -719,20 +727,10 @@ local function layoutText(text, font, maxW, wrap, maxLines, fixedH, spacing, non
     local word, wordW = {}, 0
     local function flushWord()
       if #word == 0 then return end
-      if curW > 0 and curW + wordW > maxW + 0.01 then
-        -- drop trailing spaces before breaking
-        while #cur > 0 and cur[#cur].ch == " " do curW = curW - cur[#cur].w; table.remove(cur) end
-        local t = {} for _, g in ipairs(cur) do t[#t + 1] = g.ch end
-        lines[#lines + 1] = { w = curW, text = table.concat(t) }
-        cur, curW = {}, 0
-      end
+      if curW > 0 and curW + wordW > maxW + 0.01 then push() end
       if wordW > maxW + 0.01 then
         for _, g in ipairs(word) do
-          if curW > 0 and curW + g.w > maxW + 0.01 then
-            local t = {} for _, x in ipairs(cur) do t[#t + 1] = x.ch end
-            lines[#lines + 1] = { w = curW, text = table.concat(t) }
-            cur, curW = {}, 0
-          end
+          if curW > 0 and curW + g.w > maxW + 0.01 then push() end
           cur[#cur + 1] = g; curW = curW + g.w
         end
       else
@@ -744,9 +742,7 @@ local function layoutText(text, font, maxW, wrap, maxLines, fixedH, spacing, non
     for _, g in ipairs(gl) do
       if g.nl then
         flushWord()
-        local t = {} for _, x in ipairs(cur) do t[#t + 1] = x.ch end
-        lines[#lines + 1] = { w = curW, text = table.concat(t) }
-        cur, curW = {}, 0
+        push()
       elseif g.ch == " " then
         flushWord()
         if curW > 0 then cur[#cur + 1] = g; curW = curW + g.w end
@@ -755,9 +751,7 @@ local function layoutText(text, font, maxW, wrap, maxLines, fixedH, spacing, non
       end
     end
     flushWord()
-    while #cur > 0 and cur[#cur].ch == " " do curW = curW - cur[#cur].w; table.remove(cur) end
-    local t = {} for _, x in ipairs(cur) do t[#t + 1] = x.ch end
-    lines[#lines + 1] = { w = curW, text = table.concat(t) }
+    push()
   end
   local truncated = false
   if maxW and not wrap and natural > maxW + 0.5 then truncated = true end
