@@ -103,7 +103,7 @@ def main():
             if rep is not None:
                 lua.execute("REPALL = REPALL or (function() local t = { [92] = 8, [93] = 8 }; for _, n in pairs(NW.RECIPE_REP or {}) do t[n[1]] = 8 end; return t end)()")
                 lc["rep"] = g.REPALL
-            def sink(sub, ok, detail, metric, c=c):
+            def sink(sub, ok, detail="", metric=None, c=c):
                 e = res.setdefault(sub, dict(ok=0, fail=0, ex=[]))
                 e["ok" if ok else "fail"] += 1
                 if not ok and len(e["ex"]) < a.examples:

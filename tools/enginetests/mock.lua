@@ -47,6 +47,8 @@ function M.boot()
   for _, f in ipairs({ "DisenchantData", "DisenchantSkill", "Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking",
     "Tailoring", "Cooking", "FirstAid", "Catalog", "Trainers" }) do load("Professions/" .. f .. ".lua") end
   for _, fn in ipairs(NW.OnLoad) do fn() end
+  -- the game then tells the addon it is in the world and what the bags hold
+  M.fire("PLAYER_ENTERING_WORLD"); M.fire("BAG_UPDATE_DELAYED"); M.advance(12)
 end
 
 GetTime = function() return M.now end

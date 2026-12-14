@@ -736,13 +736,15 @@ NW.On("CRAFT_SHOW", function() C_Timer.After(0.5, scanCraft) end)
 NW.On("CRAFT_UPDATE", function() scanCraft(); NW.InvalidatePlans() end)
 NW.On("TRAINER_SHOW", function() C_Timer.After(0.5, scanTrainer) end)
 NW.On("MERCHANT_SHOW", function() C_Timer.After(0.5, scanMerchant) end)
-NW.On("SKILL_LINES_CHANGED", function() skillAt = -10; NW.InvalidatePlans() end)
+NW.On("SKILL_LINES_CHANGED", function() skillAt = -10; NW.InvalidatePlans("bags") end)
 local bagsQueued
+local bagsReady = false -- the game has told us about the bags once (counts before that may read 0)
 NW.On("BAG_UPDATE_DELAYED", function()
   if bagsQueued then return end
   bagsQueued = true
-  C_Timer.After(2, function() bagsQueued = false; NW.InvalidatePlans() end)
+  C_Timer.After(2, function() bagsQueued = false; bagsReady = true; NW.InvalidatePlans("bags") end)
 end)
+NW.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(10, function() if not bagsReady then bagsReady = true; NW.InvalidatePlans("bags") end end) end)
 
 table.insert(NW.OnLoad, function()
   local db = NW.db
@@ -1000,52 +1002,85 @@ function NW.BuyPrice(id)
 end
 
 -- Price of one item: copper, source ("ah" | "vendor" | "craft" | "est" | nil)
+-- What it costs to buy is the same whatever profession is being planned (priceMemo). "Cheaper
+-- to make" belongs to the profession planned last: its make-it-yourself table (craftOf) and the
+-- prices worked out with it (craftMemo), kept per profession so switching wipes nothing.
 local priceMemo = {}
-local craftOf -- [itemID] = recipe that makes it (built per profession)
+local craftOf, craftMemo, teachOf = nil, nil, {}
+local craftTables = {} -- [profession] = { of, teach, memo, epoch, price }
+-- what the caches were worked out from: prices (auction scans, merchants, item info), what you
+-- know (recipe and trainer scans, skips, options), and your bags and skill
+local epoch = { price = 0, known = 0, bags = 0 }
+local planCache = {}
 function NW.Price(id, depth)
   local memo = priceMemo[id]
-  if memo then return memo[1], memo[2] end
-  local best, src
-  local v = NW.db.vendorPrices[id] or VENDOR[id]
-  if v then best, src = v, "vendor" end
-  local ah = auctionator(id)
-  if ah and (not best or ah < best) then best, src = ah, "ah" end
+  if not memo then
+    local best, src
+    local v = NW.db.vendorPrices[id] or VENDOR[id]
+    if v then best, src = v, "vendor" end
+    local ah = auctionator(id)
+    if ah and (not best or ah < best) then best, src = ah, "ah" end
+    memo = { best, src }
+    priceMemo[id] = memo
+  end
+  local best, src = memo[1], memo[2]
   -- something you can make yourself (bolts, bars, tubes...)
   local r = craftOf and craftOf[id]
-  if r and (depth or 0) < 3 then
-    local cost, unknown = 0, false
-    for _, re in ipairs(r.reagents) do
-      -- Made from materials you can buy, one step down and no further,
-      -- whether or not the item itself has a price. Otherwise a chain like
-      -- Light > Medium > Heavy > Thick Leather turns one piece into 120.
-      local p = NW.BuyPrice(re[1])
-      if not p then unknown = true break end
-      cost = cost + p * re[2]
+  if r then
+    local c = craftMemo[id]
+    if c == nil then
+      c = false
+      local cost, unknown = 0, false
+      for _, re in ipairs(r.reagents) do
+        -- Made from materials you can buy, one step down and no further,
+        -- whether or not the item itself has a price. Otherwise a chain like
+        -- Light > Medium > Heavy > Thick Leather turns one piece into 120.
+        local p = NW.BuyPrice(re[1])
+        if not p then unknown = true break end
+        cost = cost + p * re[2]
+      end
+      if not unknown then c = cost / (r.yield or 1) end
+      craftMemo[id] = c
     end
-    if not unknown then
-      cost = cost / (r.yield or 1)
-      -- your own profession's intermediates (bolts, bars): make them
-      -- whenever it's clearly cheaper, not only when it's a lot cheaper
-      if not best or cost < best * 0.95 then best, src = cost, "craft" end
-    end
+    -- your own profession's intermediates (bolts, bars): make them
+    -- whenever it's clearly cheaper, not only when it's a lot cheaper
+    if c and (not best or c < best * 0.95) then return c, "craft" end
   end
-  local loaded = true
   if not best then
-    local info = { NW.ItemInfo(id) }
-    loaded = info[1] ~= nil
-    local sell = info[11]
-    if sell and sell > 0 then best, src = sell * 4, "est" end
+    -- no price anywhere: a guess from what vendors pay for it. An item the game has no sell
+    -- price for stays unpriced (remembered, so it isn't asked again); only one whose info
+    -- hasn't arrived yet is priced again when it does.
+    local est = memo[3]
+    if est == nil then
+      local info = { NW.ItemInfo(id) }
+      if info[1] ~= nil then
+        est = info[11] and info[11] > 0 and info[11] * 4 or false
+        memo[3] = est
+      else
+        NW.missingPrice = true
+      end
+    end
+    if est then return est, "est" end
   end
-  -- an item the game has no price for stays unpriced (remembered, so it isn't asked again);
-  -- only one whose info hasn't arrived yet is priced again when it does
-  if best or loaded then priceMemo[id] = { best, src } else NW.missingPrice = true end
   return best, src
+end
+-- the recipe items of a profession that are in your bags or bank (a recipe to use, not to buy)
+local ownedMemo = {}
+local function ownedSig(key)
+  local m = ownedMemo[key]
+  if m and m.epoch == epoch.bags then return m.sig end
+  local t = {}
+  for _, r in ipairs(NW.RECIPES[key] or {}) do
+    if r.recipeItem and r.src ~= "trainer" and r.src ~= "rank" and (NW.ItemCount(r.recipeItem) or 0) > 0 then t[#t + 1] = r.recipeItem end
+  end
+  m = { epoch = epoch.bags, sig = table.concat(t, ",") }
+  ownedMemo[key] = m
+  return m.sig
 end
 
 ------------------------------------------------------------------------
 -- Planning
 ------------------------------------------------------------------------
-local planCache = {}
 -- item info arrives a moment after it's asked for: re-price once it has
 local repricing
 NW.On("GET_ITEM_INFO_RECEIVED", function(_, success)
@@ -1059,13 +1094,23 @@ NW.On("GET_ITEM_INFO_RECEIVED", function(_, success)
   end)
 end)
 
--- The caches clear at once; the pages that show plans and prices redraw once a
--- burst of changes (bags, skill-ups, list updates) has settled, not on every one.
+-- Something the plans were worked out from changed. what:
+--   nil     prices too (a new auction scan, a merchant, your options): everything is worked out again
+--   true    what you know or item info, prices kept
+--   "bags"  your bags or skill: only what is left to buy is worked out again
+-- The pages that show plans and prices redraw once a burst of changes has settled, not on every one.
 local redrawQueued
-function NW.InvalidatePlans(keepPrices)
+function NW.InvalidatePlans(what)
   planCache = {}
-  if not keepPrices then priceMemo = {} end
-  statsMemo = {}
+  epoch.bags = epoch.bags + 1
+  if what ~= "bags" then
+    epoch.known = epoch.known + 1
+    if what ~= true then
+      epoch.price = epoch.price + 1
+      priceMemo = {}
+      statsMemo = {}
+    end
+  end
   if redrawQueued then return end
   redrawQueued = true
   C_Timer.After(1, function()
@@ -1264,14 +1309,6 @@ function NW.CentaurRecipe(r)
   end
   return ok, table.concat(parts, " or ") .. "  ·  Carved Centaur Totems"
 end
--- Take a recipe out of this character's plans, or put it back
-function NW.SkipRecipe(key, name, on)
-  NW.charDB.planSkip = NW.charDB.planSkip or {}
-  local t = NW.charDB.planSkip[key] or {}
-  NW.charDB.planSkip[key] = t
-  t[name] = on and true or nil
-  NW.InvalidatePlans()
-end
 function NW.SkippedRecipes(key)
   local out = {}
   for name in pairs(NW.charDB.planSkip and NW.charDB.planSkip[key] or {}) do out[#out + 1] = name end
@@ -1399,60 +1436,6 @@ end
 local RANK_AT = {}
 for _, r in ipairs(NW.RANKS) do if r.skill then RANK_AT[r.cap - 75] = r end end
 
--- A locked plan ("kit"): the recipes chosen when you bought for it, kept
--- point for point until you reach its end or re-plan. Prices and what's in
--- your bags then change how many you still buy, never which recipes.
-function NW.Kit(key)
-  local kits = NW.charDB.planKit
-  local kit = kits and kits[key]
-  if not kit then return nil end
-  local sk = NW.ProfSkill(key)
-  if sk and sk >= kit.to then kits[key] = nil; return nil end
-  return kit
-end
-local kitSeq = 0
-local function lockKit(key, plan, sig)
-  kitSeq = kitSeq + 1
-  local kit = { to = plan.to, made = time() .. "." .. kitSeq, sig = sig, steps = {} }
-  for _, st in ipairs(plan.steps) do
-    if st.recipe then kit.steps[#kit.steps + 1] = { st.from, st.to, st.recipe.name } end
-  end
-  NW.charDB.planKit = NW.charDB.planKit or {}
-  NW.charDB.planKit[key] = kit
-  planCache = {}
-  return kit
-end
--- what the kit was chosen under; changing any of these chooses a new one
-local function kitSig(key)
-  local s = NW.db.settings
-  local sell = key ~= "cooking" and s.planSellBack or false
-  return "k6|" .. (s.planStrategy or "") .. "|" .. tostring(sell) .. "|" .. (s.planRecipeItems and "r" or "") .. (s.planFavor and "f" or "")
-    .. "|" .. (key == "cooking" and NW.CookAllow and NW.CookAllowKey() or "")
-end
--- The baseline kit: one plan from 1 to 300 at today's prices, ignoring
--- what's in your bags, kept until you reach 300, re-plan or change how
--- plans are made. Every plan for the profession follows its recipes.
-local building
-local function buildKit(key)
-  building = true
-  planCache = {}
-  local ok, plan = pcall(NW.BuildPlan, key, 1, 300)
-  building = false
-  if not ok then return nil end
-  return lockKit(key, plan, kitSig(key))
-end
-function NW.RebuildKit(key)
-  if NW.charDB.planKit then NW.charDB.planKit[key] = nil end
-  priceMemo = {}
-  buildKit(key)
-  NW.InvalidatePlans()
-end
--- (kept for callers that lock the plan on screen: the kit already covers it)
-function NW.LockKit() end
-function NW.ClearKit(key) NW.RebuildKit(key) end
-
--- Build the plan from skill `from` to `to`.
--- Returns { steps = {...}, total, unknown, gaps }
 -- Recipes a trainer only teaches after a quest: never leveling steps, unless already known.
 -- The Discolored Healing Potion line: Apothecary Renferrel teaches nothing until the Horde quest
 -- Wild Eyes (91920, chain from Lost Deathstalkers; outof.games and a Wowhead comment, 2026-12-08).
@@ -1469,7 +1452,120 @@ table.insert(NW.OnLoad, function()
   for id, q in pairs(NW.QUEST_GATED) do if q == "Wild Eyes" then NW.QUEST_GATED[id] = "the Odd Child's quests" end end
 end)
 
-function NW.BuildPlan(key, from, to)
+------------------------------------------------------------------------
+-- Picking recipes: the cheapest way to each skill point, at today's prices.
+-- What's in your bags never bends the choice (it only lowers what you still buy), so the same
+-- prices and the same known recipes always give the same picks.
+------------------------------------------------------------------------
+local nameIndex = {}
+local function byNameOf(key)
+  local t = nameIndex[key]
+  if not t then
+    t = {}
+    for _, r in ipairs(NW.RECIPES[key] or {}) do if not t[r.name] then t[r.name] = r end end
+    nameIndex[key] = t
+  end
+  return t
+end
+
+-- This profession's "make it yourself" table: parts from a recipe you know, or a trainer's you
+-- pick up on a rank-up visit (up to 225). A trainer's part recipe from above that (Stonescale Oil
+-- at 250, taught in one place) is bought instead; it is made only where nobody sells the part.
+local function useCraftTable(key)
+  local t = craftTables[key]
+  if not t or t.epoch ~= epoch.known then
+    t = { of = {}, teach = {}, memo = {}, epoch = epoch.known, price = epoch.price }
+    for _, r in ipairs(NW.RECIPES[key] or {}) do
+      if r.item and not onCooldown(r) then
+        local how = isKnown(key, r) and "known" or nil
+        if not how and (r.src == "trainer" or r.src == "rank") and NW.Obtainable(key, r) then
+          how = required(key, r) <= 225 and "visit" or "late"
+        end
+        if how == "late" then
+          if not t.teach[r.item] then t.teach[r.item] = r end
+        elseif how and not t.of[r.item] then
+          t.of[r.item] = r
+        end
+      end
+    end
+    craftTables[key] = t
+  end
+  if t.price ~= epoch.price then t.memo, t.price = {}, epoch.price end
+  craftOf, craftMemo, teachOf = t.of, t.memo, t.teach
+  NW.craftKey = key
+end
+
+-- Which parts the plan makes rather than buys, decided for all its steps at once so that an item
+-- is never bought for one step and made for another: runs = { { from, to, recipe } } gives
+-- [n] = { [itemID] = recipe that makes it } for run n.
+-- A part is made when its recipe is yours (known, or a trainer's) and making is cheaper than
+-- buying, or nobody sells it but what it is made from can be had, and it sits within two levels
+-- of a step (bolts for a bomb, powder for the bolts' dynamite). At a step that comes before its
+-- recipe can be learned it is bought.
+-- fixed: decisions already taken elsewhere in the plan ({ [itemID] = recipe, or false for bought }).
+local function decideParts(key, runs, fixed)
+  local want = {}
+  -- can it be had at all: bought, or made (three levels at most) from things that can be? With
+  -- no price for anything there is nothing to go on, and the part stays a thing to buy.
+  local function feasible(id, depth)
+    if NW.BuyPrice(id) then return true end
+    local pr = craftOf[id] or teachOf[id]
+    if not pr or depth >= 3 then return false end
+    for _, re in ipairs(pr.reagents) do if not feasible(re[1], depth + 1) then return false end end
+    return true
+  end
+  local function wanted(id)
+    local w = want[id]
+    if w == nil then
+      w = fixed and fixed[id]
+      if w == nil then
+        w = false
+        local buy = NW.BuyPrice(id)
+        local pr = craftOf[id]
+        if not pr and not buy then pr = teachOf[id] end
+        if pr then
+          local _, src = NW.Price(id)
+          if src == "craft" or (not buy and feasible(id, 0)) then w = pr end
+        end
+      end
+      want[id] = w
+    end
+    return w
+  end
+  local M = {}
+  for _, run in ipairs(runs) do
+    local r = run[3]
+    for _, re in ipairs(r and r.reagents or {}) do
+      local pr = wanted(re[1])
+      if pr and pr ~= r then
+        M[re[1]] = pr
+        for _, re2 in ipairs(pr.reagents) do
+          local p2 = wanted(re2[1])
+          if p2 and p2 ~= pr then M[re2[1]] = p2 end
+        end
+      end
+    end
+  end
+  local out = {}
+  for n, run in ipairs(runs) do
+    local mk = {}
+    local r = run[3]
+    local function reach(id, depth)
+      local pr = M[id]
+      if not pr or mk[id] or pr == r or depth > 4 then return end
+      if not (isKnown(key, pr) or required(key, pr) <= run[1]) then return end
+      mk[id] = pr
+      for _, re in ipairs(pr.reagents) do reach(re[1], depth + 1) end
+    end
+    for _, re in ipairs(r and r.reagents or {}) do reach(re[1], 1) end
+    out[n] = mk
+  end
+  return out
+end
+
+-- pick[sk] = { i = recipe index, needs = a recipe to buy } or false, for sk in from .. to - 1.
+-- opt.exclude: recipe names that may not be picked (a replacement for part of a locked plan).
+local function pickPoints(key, from, to, opt)
   local s = NW.db.settings
   -- strategy: nil (cheapest), "crafts" (fewest crafts) or "known" (recipes you know, then the trainer's)
   local strategy = s.planStrategy
@@ -1477,50 +1573,11 @@ function NW.BuildPlan(key, from, to)
   local allow = key == "cooking" and NW.CookAllow or nil
   -- Cooking has no resale choice on its page, so it never counts one
   local sell = key ~= "cooking" and s.planSellBack or false
-  local cacheKey = ("%s:%d:%d:%s%s:%s:%s"):format(key, from, to, s.planRecipeItems and "r" or "", sell == "de" and "d" or sell and "s" or "", strategy or "",
-    allow and NW.CookAllowKey() or "") .. ":" .. (NW.FavorKey and NW.FavorKey() or "") .. (s.planFavor and "f" or "")
   local recipes = NW.RECIPES[key] or {}
-  local kit
-  if building then
-    cacheKey = cacheKey .. ":base"
-  elseif not NW.kitHold and #recipes > 0 and NW.ProfSkill(key) then
-    kit = NW.Kit(key)
-    -- (an addon update never re-plans a list you may have bought for: only your own
-    -- options do, so the version at the front of the signature isn't compared)
-    local function opts(sig) return (tostring(sig):gsub("^k%d+|", "")) end
-    if not kit or opts(kit.sig) ~= opts(kitSig(key)) then kit = buildKit(key) end
-  end
-  if kit then cacheKey = cacheKey .. ":kit" .. kit.made end
-  -- a reagent you'd make yourself: a recipe you know, or a trainer's you can pick up on the start or a
-  -- rank-up visit still ahead (Stonescale Oil at 265, taught only in Stonard, is bought instead)
-  local function canMake(r)
-    if isKnown(key, r) then return true end
-    if r.src == "known" then return false end
-    -- a pattern, plan or formula you don't own (Fine Leather Gloves: a world drop) isn't yours to make
-    if r.src ~= "trainer" and r.src ~= "rank" then return false end
-    local req = r.orange or r.yellow or 0
-    if not NW.ProfSkill(key) and req <= from then return true end
-    for _, rk in ipairs(NW.RANKS) do
-      if rk.cap >= from and rk.cap < to and req <= rk.cap then return true end
-    end
-    return false
-  end
-  -- this profession's "make it yourself" table, even when the plan comes from the cache
-  if NW.craftKey ~= key then
-    priceMemo = {}
-    NW.craftKey = key
-    craftOf = {}
-    for _, r in ipairs(recipes) do if r.item and not craftOf[r.item] and not onCooldown(r) and canMake(r) then craftOf[r.item] = r end end
-  end
-  if planCache[cacheKey] then return planCache[cacheKey] end
-
-  local _, maxSkill = NW.ProfSkill(key)
-  craftOf = {}
-  priceMemo = {} -- "cheaper to make" prices belong to the table they were worked out with
-  for _, r in ipairs(recipes) do if r.item and not craftOf[r.item] and not onCooldown(r) and canMake(r) then craftOf[r.item] = r end end
-
-  local madeHere = {} -- what this profession's recipes make, known or not
+  local exclude = opt and opt.exclude
+  local madeHere = {} -- what this profession's recipes make, known or not (the full recipe list too)
   for _, r in ipairs(recipes) do if r.item then madeHere[r.item] = true end end
+  for _, r in ipairs(NW.CATALOG and NW.CATALOG[key] or {}) do if r.item then madeHere[r.item] = true end end
   local costOf, unknownOf = {}, {}
   for i, r in ipairs(recipes) do costOf[i], unknownOf[i] = craftCost(r, sell) end
 
@@ -1545,45 +1602,22 @@ function NW.BuildPlan(key, from, to)
     end
     return true
   end
-  local onceOf, buyOf, ownedItem = {}, {}, {} -- buyOf: a recipe item with a real price
+  local onceOf, ownedItem = {}, {}
   for i, r in ipairs(recipes) do
     local ok, _, cost, how = NW.Obtainable(key, r)
-    if not ok then
+    if not ok or (exclude and exclude[r.name]) then
       onceOf[i] = 1e9 -- skipped, not open yet, behind a quest or a reputation, no source, or a drop nobody lists
     else
+      if how == "owned" then
+        -- the recipe item is in your bags: yours to use, but weighed at what it goes for, so
+        -- buying the plan's recipes never changes the plan
+        ownedItem[i] = true
+        local v, ah = NW.db.vendorPrices[r.recipeItem], NW.AuctionPrice(r.recipeItem)
+        cost = (v and ah and math.min(v, ah)) or v or ah
+      end
       onceOf[i] = cost or 10000 -- a vendor's recipe you haven't seen the price of: assume about 1g
-      if cost and (how == "vendor" or how == "ah") then buyOf[i] = cost end
-      ownedItem[i] = how == "owned"
     end
   end
-  local owned = {}
-  -- What's in your bags and bank is already paid for: a recipe that uses it
-  -- costs only what you'd still buy. Stock is used up step by step, in order.
-  local stock, unit = {}, {}
-  for i, r in ipairs(recipes) do
-    local u = {}
-    for _, re in ipairs(r.reagents) do
-      local id = re[1]
-      if stock[id] == nil then stock[id] = NW.ItemCount and NW.ItemCount(id) or 0 end
-      local pr = NW.Price(id)
-      u[#u + 1] = { id, re[2], pr or 0 }
-    end
-    unit[i] = u
-  end
-  local function ownedValue(i)
-    if building then return 0 end -- the baseline doesn't bend to your bags
-    local v = 0
-    for _, u in ipairs(unit[i]) do
-      local have = stock[u[1]] or 0
-      if have > 0 then v = v + u[3] * math.min(u[2], have) end
-    end
-    return v
-  end
-  -- The step you're on stays unless another recipe is clearly cheaper (15%):
-  -- live prices move a little with every scan, and the plan shouldn't flip.
-  local sticky = NW.charDB.planSticky and NW.charDB.planSticky[key]
-  local stickyOn = sticky ~= nil and not building
-
   -- what doesn't change from one skill point to the next, worked out once (the
   -- loop below runs for every point, pass and recipe: in game, asking the
   -- reputation and trainer checks there ran past the client's script limit)
@@ -1593,6 +1627,16 @@ function NW.BuildPlan(key, from, to)
     trainerI[i] = r.src == "rank" or r.src == "trainer"
     reqI[i] = required(key, r)
     offI[i] = NW.NO_LEVEL[r.name] or false
+    -- a part of this profession nobody sells: the step waits until you can make the part, and
+    -- a part you can never make (its pattern isn't yours) rules the recipe out
+    for _, re in ipairs(r.reagents) do
+      local id = re[1]
+      if madeHere[id] and not NW.BuyPrice(id) then
+        local pr = craftOf[id] or teachOf[id]
+        if not pr then offI[i] = true
+        elseif not isKnown(key, pr) then reqI[i] = math.max(reqI[i], required(key, pr)) end
+      end
+    end
   end
   -- only recipes you could use at this point and that still give skill-ups can be
   -- picked: the list (in recipe order) changes only where one comes in or goes grey
@@ -1601,11 +1645,11 @@ function NW.BuildPlan(key, from, to)
   -- pick the cheapest recipe for each skill point
   local pick = {}
   -- a recipe the plan has moved on from doesn't come back later (Fine Leather Boots at 65,
-  -- then again at 95), unless nothing else still gives skill-ups
+  -- then again at 95), unless nothing else at all gives skill-ups there
   local gone, lastBest = {}, nil
+  local used = {}
   local gaps = 0
   local costAt = {} -- [sk][i] = cost per point of every recipe that could do it
-  local stickyI, stickyC, stickyNeeds
   for sk = from, to - 1 do
     if sk == from or bound[sk] then
       active = {}
@@ -1629,10 +1673,11 @@ function NW.BuildPlan(key, from, to)
     -- cast): without it, a near-grey recipe with dirt-cheap materials (Rough
     -- Stone) looks cheapest even at 20 crafts per point
     local effort = 20 + sk
-    -- passes: what you can learn now, then recipes to buy, both while they
-    -- still give a point at least a quarter of the time; only then anything.
+    -- passes: recipes that still give a point at least a quarter of the time (1; 2 lets "Known
+    -- recipes" reach for the trainer's), then any chance at all (3), and only when nothing else
+    -- gives a point there, a recipe the plan has left (4).
     -- Otherwise the plan rides the last trainer recipe nearly to grey.
-    for pass = 1, 3 do
+    for pass = 1, 4 do
       local floor = pass < 3 and 0.25 or 0
       for _, i in ipairs(active) do
         local r = recipes[i]
@@ -1648,38 +1693,27 @@ function NW.BuildPlan(key, from, to)
         if allow and avail ~= nil and not allow(r, sk) then avail = nil end
         -- "Include purchasable recipes" off: none is planned (one already in your bags isn't a purchase)
         if avail == false and not s.planRecipeItems and not ownedItem[i] then avail = nil end
-        if gone[i] and pass < 3 then avail = nil end
+        if gone[i] and pass < 4 then avail = nil end
         local needsRecipe = not avail
-        -- pass 1 also weighs the recipes to buy (in their own best, b2): no second pass over everything
         if avail ~= nil and reqI[i] <= sk then
           local p = NW.SkillUpChance(r, sk)
           if p > 0 and p >= floor and onceOf[i] < 1e9 and not (r.cooldownMat and pass < 3) then -- (1e9: can't be learned yet)
             -- unknown prices count as expensive (10g each) so priced options win
-            local c = (math.max(0, costOf[i] - ownedValue(i)) + (r.guessExtra or 0) + unknownOf[i] * 100000 + effort) / p
+            local c = (costOf[i] + (r.guessExtra or 0) + unknownOf[i] * 100000 + effort) / p
             -- Fewest crafts: the best skill-up chance wins; cost only breaks ties
             if strategy == "crafts" then c = 1 / p + c * 1e-7 end
             if needsRecipe then c = c * 1.15 end -- slight nudge toward what you can learn now
-            if not owned[i] and strategy ~= "crafts" then
+            if not used[i] and strategy ~= "crafts" then
               local once = onceOf[i] + (tripAt(i, sk) and TRIP or 0)
               if once > 0 then c = c + once / math.max(1, math.min(r.green + (r.grey - r.green) / 2, to) - sk) end
             end
             if not here[i] then here[i] = { c, needsRecipe, p } end
             if not best or c < bestCost then best, bestCost, bestNeeds = i, c, needsRecipe end
-            if stickyOn and r.name == sticky then stickyI, stickyC, stickyNeeds = i, c, needsRecipe end
           end
         end
       end
       if best then break end
     end
-    -- keep the step you're on while it's still a good pick
-    if stickyOn then
-      if stickyI and NW.SkillUpChance(recipes[stickyI], sk) >= 0.5 and stickyC <= bestCost * 1.15 then
-        best, bestCost, bestNeeds = stickyI, stickyC, stickyNeeds
-      else
-        stickyOn = false
-      end
-    end
-    stickyI, stickyC, stickyNeeds = nil, nil, nil
     -- Ride a recipe until it turns green, then move on (the way leveling guides
     -- do it): the one you're making stays while it's orange or yellow unless
     -- another is cheaper by more than a tenth, and once it's green a recipe
@@ -1692,19 +1726,13 @@ function NW.BuildPlan(key, from, to)
     end
     if best and sk >= recipes[best].green then
       local alt, altC, altN
-      for i, c in pairs(here) do
-        if sk < recipes[i].green and c[1] <= bestCost * 1.1 and (not altC or c[1] < altC) then alt, altC, altN = i, c[1], c[2] end
+      for _, i in ipairs(active) do
+        local c = here[i]
+        if c and not gone[i] and sk < recipes[i].green and c[1] <= bestCost * 1.1 and (not altC or c[1] < altC) then alt, altC, altN = i, c[1], c[2] end
       end
       if alt then best, bestCost, bestNeeds = alt, altC, altN end
     end
-    if best then
-      owned[best] = true
-      -- use up the stock this skill point takes
-      local use = 1 / math.max(0.05, NW.SkillUpChance(recipes[best], sk))
-      for _, u in ipairs(unit[best]) do
-        if (stock[u[1]] or 0) > 0 then stock[u[1]] = math.max(0, stock[u[1]] - u[2] * use) end
-      end
-    end
+    if best then used[best] = true end
     pick[sk] = best and { i = best, needs = bestNeeds } or false
     if best then
       if lastBest and lastBest ~= best then gone[lastBest] = true end
@@ -1713,6 +1741,17 @@ function NW.BuildPlan(key, from, to)
     if not best then gaps = gaps + 1 end
   end
 
+  -- may recipe i take over points a..b without coming back after it was left, or leaving a
+  -- second run of itself behind? (it must not be used anywhere outside its own neighbouring run)
+  local function free(i, a, b)
+    local lo, hi = a, b
+    while lo - 1 >= from and pick[lo - 1] and pick[lo - 1].i == i do lo = lo - 1 end
+    while hi + 1 < to and pick[hi + 1] and pick[hi + 1].i == i do hi = hi + 1 end
+    for k = from, to - 1 do
+      if (k < lo or k > hi) and pick[k] and pick[k].i == i then return false end
+    end
+    return true
+  end
   -- a recipe for only a point or two, between others, folds into a neighbour
   -- that can do those points too, unless that costs a lot more
   for _ = 1, 3 do
@@ -1723,14 +1762,12 @@ function NW.BuildPlan(key, from, to)
       local e = sk
       while e + 1 < to and pick[e + 1] and pk and pick[e + 1].i == pk.i do e = e + 1 end
       local before, after = sk > from and pick[sk - 1], e + 1 < to and pick[e + 1]
-      local sandwich = before and after and before.i == after.i and pk and before.i ~= pk.i
-      if pk and (e - sk < 3 or sandwich) then
+      if pk and e - sk < 3 then
         local own = 0
         for k = sk, e do own = own + (costAt[k][pk.i] and costAt[k][pk.i][1] or 0) end
         local bestN, bestSum
-        -- short: either neighbour; longer: only the recipe on both sides (Goggles, Powder, Goggles)
-        for _, nb in ipairs(e - sk < 3 and { before, after } or { before }) do
-          if nb and nb.i ~= pk.i then
+        for _, nb in ipairs({ before, after }) do
+          if nb and nb.i ~= pk.i and free(nb.i, sk, e) then
             local sum = 0
             for k = sk, e do
               local c = costAt[k][nb.i]
@@ -1749,141 +1786,354 @@ function NW.BuildPlan(key, from, to)
     end
     if not changed then break end
   end
+  return pick, gaps, recipes
+end
 
-  -- a recipe that comes back after others (Copper Modulator, powder, dynamite,
-  -- Copper Modulator) does the points between too, when it can and it costs
-  -- about the same: one run instead of two
-  do
-    local lastAt = {}
-    local sk = from
-    while sk < to do
-      local pk = pick[sk]
-      if pk then
-        local prevEnd = lastAt[pk.i]
-        if prevEnd and prevEnd < sk - 1 and sk - prevEnd <= 30 then
-          local own, alt = 0, 0
-          for k = prevEnd + 1, sk - 1 do
-            local c = costAt[k][pick[k] and pick[k].i or 0]
-            own = own + (c and c[1] or 0)
-            local a = costAt[k][pk.i]
-            if not a or a[3] < 0.25 then alt = nil break end
-            alt = alt + a[1]
-          end
-          if alt and (alt <= own * 1.6 or alt - own <= 3000) then
-            for k = prevEnd + 1, sk - 1 do pick[k] = { i = pk.i, needs = costAt[k][pk.i][2] } end
-          else
-            -- or the recipe before it carries on through this second run instead
-            local b = pick[sk - 1] and pick[sk - 1].i
-            local e2 = sk
-            while e2 + 1 < to and pick[e2 + 1] and pick[e2 + 1].i == pk.i do e2 = e2 + 1 end
-            local own2, alt2 = 0, 0
-            for k = sk, e2 do
-              own2 = own2 + (costAt[k][pk.i] and costAt[k][pk.i][1] or 0)
-              local c = b and costAt[k][b]
-              if not c or c[3] < 0.25 then alt2 = nil break end
-              alt2 = alt2 + c[1]
-            end
-            if alt2 and (alt2 <= own2 * 1.6 or alt2 - own2 <= 3000) then
-              for k = sk, e2 do pick[k] = { i = b, needs = costAt[k][b][2] } end
-              pk = pick[sk]
-            else
-              -- or the recipe after it starts earlier
-              local n = e2 + 1 < to and pick[e2 + 1] and pick[e2 + 1].i
-              local alt3 = 0
-              for k = sk, e2 do
-                local c = n and costAt[k][n]
-                if not c or c[3] < 0.25 then alt3 = nil break end
-                alt3 = alt3 + c[1]
-              end
-              if alt3 and (alt3 <= own2 * 1.6 or alt3 - own2 <= 3000) then
-                for k = sk, e2 do pick[k] = { i = n, needs = costAt[k][n][2] } end
-                pk = pick[sk]
-              end
-            end
-          end
-        end
-        lastAt[pk.i] = sk
-      end
-      sk = sk + 1
-    end
-  end
-
-  -- a locked plan keeps its recipes wherever they can still be made
-  if kit then
-    local byName = {}
-    for i, r in ipairs(recipes) do byName[r.name] = byName[r.name] or i end
-    for _, ks in ipairs(kit.steps) do
-      local i = byName[ks[3]]
-      local r = i and recipes[i]
-      -- the same gates as above: can't be got (NW.Obtainable), never a leveling recipe.
-      -- A part of this profession it uses that nobody sells and you can't make (its pattern isn't
-      -- yours): the locked plan counted on making it, so the fresh pick decides instead. A part
-      -- that is simply bought doesn't unlock the step.
-      if r then
-        for _, re in ipairs(r.reagents) do
-          if madeHere[re[1]] and not craftOf[re[1]] and not NW.BuyPrice(re[1]) then r = nil break end
-        end
-      end
-      if r and (onceOf[i] >= 1e9 or NW.NO_LEVEL[r.name]) then r = nil end
-      if r then
-        for sk = math.max(from, ks[1]), math.min(to, ks[2]) - 1 do
-          -- (a trainer trip included: the locked plan already weighed it. The fresh pick bends
-          -- to what's in your bags, so buying for a step made that step longer each time.)
-          if required(key, r) <= sk and NW.SkillUpChance(r, sk) > 0 then
-            local wasGap = not pick[sk]
-            pick[sk] = { i = i, needs = not (isKnown(key, r) or r.src == "trainer" or r.src == "rank") }
-            if wasGap then gaps = gaps - 1 end
-          end
-        end
-      end
-    end
-  end
-
-  -- remember the step you're on, so the next plan keeps it while it's still good
-  NW.charDB.planSticky = NW.charDB.planSticky or {}
-  local first = pick[from]
-  if not building then NW.charDB.planSticky[key] = first and recipes[first.i] and recipes[first.i].name or nil end
-
-  -- group runs of the same recipe into steps
-  local steps, total, unknownTotal = {}, 0, 0
-  local cur
+-- runs of one recipe: { { from, to, recipe } } (recipe nil: nothing gives a point there)
+local function runsOf(pick, recipes, from, to)
+  local runs, cur = {}, nil
   for sk = from, to - 1 do
     local pk = pick[sk]
-    local idx = pk and pk.i or nil
+    local r = pk and recipes[pk.i] or nil
+    if not cur or cur[3] ~= r then
+      cur = { sk, sk + 1, r }
+      runs[#runs + 1] = cur
+    else
+      cur[2] = sk + 1
+    end
+  end
+  return runs
+end
+
+------------------------------------------------------------------------
+-- The plan you bought for ("kit"), per character and profession, learned or not:
+--   charDB.planKit[key] = { v = 2, state = "draft" | "locked", to = 300, made, sig,
+--     steps = { { from, to, recipe name, mk = { [part itemID] = recipe name that makes it } } },
+--     seen = { [itemID] = how many you had when the draft was made }   (draft only)
+--     list = { [itemID] = pieces the whole list asked for when it locked },
+--     why = "bought" | "crafted" | "asked" | "migrated", lockedAt, skill, legacy }
+-- A draft is the plan at today's prices and follows them. It locks when you act on it: something
+-- on its shopping list (or one of its recipe items) arrives in your bags, your skill goes up, you
+-- craft from Nodewalker, or NW.LockPlan is called. It doesn't lock by itself, and not at all while
+-- the profession's recipes haven't been read yet. Once locked, which recipes, which parts you make
+-- and which you buy stay as they are: prices, scans, item info, skill-ups, reloads and addon
+-- updates only change what is left to buy. Your options (how plans are made), Skip, Re-plan and
+-- accepting a replacement are the only things that change it.
+-- A locked step that can no longer be done isn't swapped out behind your back: it shows as
+-- blocked with the reason and a proposed replacement (NW.ReplaceBlocked takes it).
+------------------------------------------------------------------------
+function NW.Kit(key)
+  local kits = NW.charDB.planKit
+  local kit = kits and kits[key]
+  if not kit then return nil end
+  local sk = NW.ProfSkill(key)
+  if sk and sk >= kit.to then kits[key] = nil; return nil end
+  return kit
+end
+local kitSeq = 0
+local function kitStamp()
+  kitSeq = kitSeq + 1
+  return time() .. "." .. kitSeq
+end
+-- what the kit was chosen under; changing any of these chooses a new one
+-- (an addon update never re-plans a list you may have bought for: only your own
+-- options do, so the version at the front of the signature isn't compared)
+local function kitSig(key)
+  local s = NW.db.settings
+  local sell = key ~= "cooking" and s.planSellBack or false
+  return "k7|" .. (s.planStrategy or "") .. "|" .. tostring(sell) .. "|" .. (s.planRecipeItems and "r" or "") .. (s.planFavor and "f" or "")
+    .. "|" .. (key == "cooking" and NW.CookAllow and NW.CookAllowKey() or "")
+end
+local function sigOpts(sig) return (tostring(sig):gsub("^k%d+|", "")) end
+
+-- What a draft is still waiting for, or nil: "recipes" (you have the profession but its window
+-- hasn't been read: nothing counts as known yet) or "prices" (Auctionator is there with no price
+-- for anything this profession uses)
+local hasPrices = {}
+local function waitingFor(key)
+  if NW.ProfSkill(key) and not NW.charDB.recipeScanAt[key] and not next(NW.charDB.known[key] or {}) then return "recipes" end
+  if NW.HasAuctionator() then
+    local h = hasPrices[key]
+    if not h or h.epoch ~= epoch.price then
+      h = { epoch = epoch.price, any = false }
+      for _, r in ipairs(NW.RECIPES[key] or {}) do
+        for _, re in ipairs(r.reagents) do if NW.AuctionPrice(re[1]) then h.any = true break end end
+        if h.any then break end
+      end
+      hasPrices[key] = h
+    end
+    if not h.any then return "prices" end
+  end
+  return nil
+end
+
+local materialize -- (below)
+local function partNames(mk)
+  local out = {}
+  for id, r in pairs(mk) do out[id] = r.name end
+  return out
+end
+-- what a draft's shopping list asks you to get, and how many of each you have now
+local function noteSeen(key, kit)
+  kit.seen = nil
+  if not bagsReady then return end
+  local plan = materialize(key, kit, math.min(NW.ProfSkill(key) or 1, kit.to - 1), kit.to)
+  local seen = {}
+  for _, e in ipairs(plan.costs.list) do if e.buy > 0 then seen[e.id] = NW.ItemCount(e.id) or 0 end end
+  for _, e in ipairs(plan.costs.recipeList) do if e.item and not e.owned and not e.fee then seen[e.item] = NW.ItemCount(e.item) or 0 end end
+  kit.seen = seen
+end
+local draftAt = {} -- [key] = what a draft was made from (this session)
+local function draftInputs(key)
+  local skip = {}
+  for name in pairs(NW.charDB.planSkip and NW.charDB.planSkip[key] or {}) do skip[#skip + 1] = name end
+  table.sort(skip)
+  return epoch.price .. ":" .. epoch.known .. ":" .. ownedSig(key) .. ":" .. (NW.FavorKey and NW.FavorKey() or "") .. ":"
+    .. tostring(NW.ProfSkill(key) ~= nil) .. ":" .. tostring(UnitFactionGroup and UnitFactionGroup("player")) .. ":" .. table.concat(skip, ",")
+end
+local function draftKit(key)
+  useCraftTable(key)
+  local pick, _, recipes = pickPoints(key, 1, 300)
+  local kit = { v = 2, state = "draft", to = 300, made = kitStamp(), sig = kitSig(key), steps = {}, skill = NW.ProfSkill(key),
+    waited = waitingFor(key) == "recipes" or nil } -- (made before the profession's recipes were read: never locked as it is)
+  local runs = runsOf(pick, recipes, 1, 300)
+  local parts = decideParts(key, runs)
+  for n, run in ipairs(runs) do
+    if run[3] then kit.steps[#kit.steps + 1] = { run[1], run[2], run[3].name, mk = partNames(parts[n]) } end
+  end
+  NW.charDB.planKit = NW.charDB.planKit or {}
+  NW.charDB.planKit[key] = kit
+  draftAt[key] = draftInputs(key)
+  noteSeen(key, kit)
+  return kit
+end
+local function lockNow(key, kit, why)
+  kit.state, kit.why, kit.lockedAt, kit.seen = "locked", why, time(), nil
+  local plan = materialize(key, kit, math.min(NW.ProfSkill(key) or 1, kit.to - 1), kit.to)
+  local list = {}
+  for _, e in ipairs(plan.costs.list) do list[e.id] = e.need end
+  kit.list = list
+  planCache = {}
+end
+-- has the player acted on this draft?
+local function lockDue(key, kit)
+  if kit.waited or waitingFor(key) == "recipes" then return nil end
+  local sk = NW.ProfSkill(key)
+  if kit.skill and sk and sk > kit.skill then return "crafted" end
+  for id, n in pairs(kit.seen or {}) do
+    if (NW.ItemCount(id) or 0) > n then return "bought" end
+  end
+  return nil
+end
+
+-- recipe names a replacement may not use: everything else the kit holds (no way back to a
+-- recipe the plan has left or has yet to reach)
+local function kitNames(kit)
+  local t = {}
+  for _, ks in ipairs(kit.steps) do t[ks[3]] = true end
+  return t
+end
+-- a replacement for points a .. b - 1 of a kit: { { from, to, name, recipe } } (recipe nil: nothing found)
+local function proposeFor(key, kit, a, b)
+  local pick, _, recipes = pickPoints(key, a, b, { exclude = kitNames(kit) })
+  local out = {}
+  for _, run in ipairs(runsOf(pick, recipes, a, b)) do
+    out[#out + 1] = { from = run[1], to = run[2], name = run[3] and run[3].name or nil, recipe = run[3] }
+  end
+  return out
+end
+
+-- A kit saved by an earlier version ("k5"/"k6": recipe names and ranges only) is a lock the
+-- player may have bought for: its recipes stay exactly as they are. Which parts are made and
+-- which bought is decided now, once, and kept. Ranges it left open are filled with recipes it
+-- doesn't use elsewhere.
+local function migrateKit(key, old)
+  useCraftTable(key)
+  local byName = byNameOf(key)
+  local kit = { v = 2, state = "locked", why = "migrated", legacy = true, to = old.to or 300, made = tostring(old.made or kitStamp()),
+    sig = old.sig or kitSig(key), steps = {}, lockedAt = time() }
+  local olds = {}
+  for _, ks in ipairs(old.steps or {}) do
+    if type(ks) == "table" and type(ks[1]) == "number" and type(ks[2]) == "number" and type(ks[3]) == "string" and ks[2] > ks[1] then
+      olds[#olds + 1] = { ks[1], ks[2], ks[3] }
+    end
+  end
+  table.sort(olds, function(a, b) return a[1] < b[1] end)
+  kit.steps = olds
+  local at = math.max(1, NW.ProfSkill(key) or 1)
+  local filled = {}
+  local function fill(a, b)
+    if b <= a then return end
+    for _, pr in ipairs(proposeFor(key, kit, a, b)) do
+      if pr.name then filled[#filled + 1] = { pr.from, pr.to, pr.name } end
+    end
+  end
+  for _, ks in ipairs(olds) do
+    if ks[1] > at then fill(at, math.min(ks[1], kit.to)) end
+    at = math.max(at, ks[2])
+  end
+  fill(at, kit.to)
+  for _, ks in ipairs(filled) do kit.steps[#kit.steps + 1] = ks end
+  table.sort(kit.steps, function(a, b) return a[1] < b[1] end)
+  local runs = {}
+  for n, ks in ipairs(kit.steps) do runs[n] = { ks[1], ks[2], byName[ks[3]] } end
+  local parts = decideParts(key, runs)
+  for n, ks in ipairs(kit.steps) do ks.mk = partNames(parts[n]) end
+  NW.charDB.planKit[key] = kit
+  return kit
+end
+
+-- the kit to plan by: migrated, re-made when your options changed, locked when you acted on
+-- the draft, re-drafted when prices or what you know changed
+local function currentKit(key)
+  local kit = NW.Kit(key)
+  if kit and not kit.v then kit = migrateKit(key, kit) end
+  if kit and sigOpts(kit.sig) ~= sigOpts(kitSig(key)) then kit = nil end
+  if kit and kit.state == "draft" then
+    if kit.waited then
+      -- drawn before the recipes were read: a new draft, and what's in the bags counted afresh
+      if waitingFor(key) ~= "recipes" or draftAt[key] ~= draftInputs(key) then kit = nil else noteSeen(key, kit) end
+    else
+      local why = lockDue(key, kit)
+      if why then
+        lockNow(key, kit, why)
+      elseif draftAt[key] ~= draftInputs(key) then
+        kit = nil
+      end
+    end
+  end
+  return kit or draftKit(key)
+end
+
+-- "none" | "draft" | "locked", and { waiting = "recipes" | "prices" | nil (what a draft lacks),
+-- why = what locked it, lockedAt, made (time of the prices it was chosen at), legacy = true for a
+-- plan kept from before version 2 }
+function NW.KitState(key)
+  local kit = NW.charDB.planKit and NW.charDB.planKit[key]
+  if not kit then return "none", { waiting = waitingFor(key) } end
+  if not kit.v then return "locked", { why = "migrated", legacy = true, made = tonumber(tostring(kit.made):match("^%d+")) } end
+  return kit.state, { waiting = kit.state == "draft" and waitingFor(key) or nil, why = kit.why, lockedAt = kit.lockedAt,
+    made = tonumber(tostring(kit.made):match("^%d+")), legacy = kit.legacy }
+end
+-- Lock the plan as it stands (a "Lock plan" button, Search AH, Save for alts). True when it locked now.
+function NW.LockPlan(key)
+  if not (key and NW.RECIPES[key] and #NW.RECIPES[key] > 0) then return false end
+  useCraftTable(key)
+  local kit = currentKit(key)
+  if kit.state == "locked" then return false end
+  lockNow(key, kit, "asked")
+  NW.InvalidatePlans("bags")
+  return true
+end
+NW.LockKit = NW.LockPlan
+-- The player acted on the plan on screen (crafted from Nodewalker): a draft locks as it stands
+function NW.PlanActed(key, why)
+  local kit = NW.charDB.planKit and NW.charDB.planKit[key]
+  if kit and kit.v and kit.state == "draft" and not kit.waited and waitingFor(key) ~= "recipes" then
+    useCraftTable(key)
+    lockNow(key, kit, why or "crafted")
+  end
+end
+-- "Re-plan at today's prices": a new draft, whatever the old plan was
+function NW.RebuildKit(key)
+  if NW.charDB.planKit then NW.charDB.planKit[key] = nil end
+  draftAt[key] = nil
+  NW.InvalidatePlans()
+  if key and NW.RECIPES[key] and #NW.RECIPES[key] > 0 then draftKit(key) end
+end
+function NW.ClearKit(key) NW.RebuildKit(key) end
+-- Take the proposed replacement for a recipe of the locked plan (every step of it from your
+-- skill on). True when the plan changed.
+function NW.ReplaceBlocked(key, name)
+  local kit = NW.Kit(key)
+  if not (kit and name) then return false end
+  if not kit.v then kit = migrateKit(key, kit) end
+  useCraftTable(key)
+  local sk = NW.ProfSkill(key) or 1
+  local byName = byNameOf(key)
+  -- what the rest of the plan already makes or buys stays that way for the new steps
+  local fixed = {}
+  local function note(r, mk, depth)
+    for _, re in ipairs(r and r.reagents or {}) do
+      local pr = mk and mk[re[1]] and byName[mk[re[1]]]
+      if pr then
+        fixed[re[1]] = pr
+        if depth < 4 then note(pr, mk, depth + 1) end
+      elseif fixed[re[1]] == nil then
+        fixed[re[1]] = false
+      end
+    end
+  end
+  for _, ks in ipairs(kit.steps) do if ks[3] ~= name then note(byName[ks[3]], ks.mk, 1) end end
+  local out, changed = {}, false
+  for _, ks in ipairs(kit.steps) do
+    if ks[3] == name and ks[2] > sk then
+      local a = math.max(ks[1], sk)
+      if a > ks[1] then out[#out + 1] = { ks[1], a, ks[3], mk = ks.mk } end
+      local runs = {}
+      for _, pr in ipairs(proposeFor(key, kit, a, ks[2])) do
+        if pr.recipe then runs[#runs + 1] = { pr.from, pr.to, pr.recipe } end
+      end
+      local parts = decideParts(key, runs, fixed)
+      for n, run in ipairs(runs) do out[#out + 1] = { run[1], run[2], run[3].name, mk = partNames(parts[n]) } end
+      changed = true
+    else
+      out[#out + 1] = ks
+    end
+  end
+  if changed then
+    kit.steps, kit.made = out, kitStamp()
+    NW.InvalidatePlans("bags")
+  end
+  return changed
+end
+-- Take a recipe out of this character's plans, or put it back. Skipping a recipe of the locked
+-- plan replaces its steps (your action); putting one back doesn't change a locked plan.
+function NW.SkipRecipe(key, name, on)
+  NW.charDB.planSkip = NW.charDB.planSkip or {}
+  local t = NW.charDB.planSkip[key] or {}
+  NW.charDB.planSkip[key] = t
+  t[name] = on and true or nil
+  local kit = NW.charDB.planKit and NW.charDB.planKit[key]
+  if on and kit and (not kit.v or kit.state == "locked") then NW.ReplaceBlocked(key, name) end
+  NW.InvalidatePlans(true)
+end
+
+------------------------------------------------------------------------
+-- From recipes per skill point to steps with crafts, spares and costs
+------------------------------------------------------------------------
+-- at[sk] = { r = recipe, ks = the kit step it comes from (nil for a fresh pick), needs = bool } or false
+local function stepsFrom(key, from, to, at, kit)
+  local s = NW.db.settings
+  local sell = key ~= "cooking" and s.planSellBack or false
+  local _, maxSkill = NW.ProfSkill(key)
+  local steps, gaps = {}, 0
+  local cur
+  for sk = from, to - 1 do
+    local e = at[sk]
+    local r = e and e.r or nil
     local rankUp = RANK_AT[sk]
     if rankUp and maxSkill and maxSkill >= rankUp.cap then rankUp = nil end -- already trained
-    if not cur or cur.idx ~= idx or rankUp then
-      cur = { idx = idx, from = sk, to = sk + 1, crafts = 0, var = 0, recipe = idx and recipes[idx], needsRecipe = pk and pk.needs, rankUp = rankUp }
+    if not cur or cur.recipe ~= r or rankUp then
+      cur = { from = sk, to = sk + 1, crafts = 0, var = 0, recipe = r, rankUp = rankUp, ks = e and e.ks or nil }
       steps[#steps + 1] = cur
     else
       cur.to = sk + 1
     end
-    if idx then
-      local p = NW.SkillUpChance(recipes[idx], sk)
-      cur.crafts = cur.crafts + 1 / p
-      cur.var = cur.var + (1 - p) / (p * p) -- luck: how much the crafts needed can vary
-    end
-  end
-  -- a step of the locked plan shows where the plan starts it, not your skill
-  if kit then
-    -- (the step you're on only: a later one starts where the step before it ends)
-    for sn, st in ipairs(steps) do
-      if st.recipe and sn == 1 then
-        for n, ks in ipairs(kit.steps) do
-          if ks[3] == st.recipe.name and ks[1] <= st.from and st.from < ks[2] then
-            local s0 = ks[1]
-            for m = n - 1, 1, -1 do
-              local pk = kit.steps[m]
-              if pk[3] == ks[3] and pk[2] == s0 then s0 = pk[1] else break end
-            end
-            if s0 < st.from then st.shownFrom = s0 end
-            break
-          end
-        end
+    if r then
+      local p = NW.SkillUpChance(r, sk)
+      if p > 0 then
+        cur.crafts = cur.crafts + 1 / p
+        cur.var = cur.var + (1 - p) / (p * p) -- luck: how much the crafts needed can vary
+      else
+        cur.blocked = cur.blocked or ("No skill-ups from %d"):format(sk)
       end
+      if required(key, r) > sk then cur.blocked = cur.blocked or ("Needs skill %d"):format(required(key, r)) end
+    else
+      gaps = gaps + 1
     end
   end
-  local fees, paid = 0, {}
+  local total, unknownTotal, fees, paid, blocked = 0, 0, 0, {}, 0
   local rankFee = NW.RANK_FEE[key] or {}
   -- spare crafts, enough for about 19 runs in 20, so bad luck doesn't mean
   -- another trip to the auction house; none while it's orange.
@@ -1895,7 +2145,7 @@ function NW.BuildPlan(key, from, to)
     if st.recipe then
       runVar, runCrafts = runVar + st.var, runCrafts + st.crafts
       local nx = steps[n + 1]
-      if not (nx and nx.idx == st.idx) then
+      if not (nx and nx.recipe == st.recipe) then
         if runVar > 0 then st.spare = math.max(1, math.min(math.ceil(1.65 * math.sqrt(runVar)), math.floor(runCrafts / 3))) end
         runVar, runCrafts = 0, 0
       end
@@ -1903,14 +2153,20 @@ function NW.BuildPlan(key, from, to)
       runVar, runCrafts = 0, 0
     end
   end
+  local byName = byNameOf(key)
   for _, st in ipairs(steps) do
-    if st.recipe then
+    local r = st.recipe
+    if r then
+      st.needsRecipe = not (isKnown(key, r) or r.src == "trainer" or r.src == "rank")
       st.crafts = math.ceil(st.crafts - 0.05)
       st.crafts = st.crafts + st.spare
-      st.costEach, st.unknown = costOf[st.idx], unknownOf[st.idx]
+      st.costEach, st.unknown = craftCost(r, sell)
       st.cost = st.costEach * st.crafts
+      -- can it still be done? (a draft only picks what can; a locked step says why not)
+      local ok, why, once, how = NW.Obtainable(key, r)
+      if NW.NO_LEVEL[r.name] then ok, why = false, "Not a leveling recipe" end
+      if not ok then st.blocked = why or st.blocked or "Can't be learned" end
       -- what the trainer charges: the recipe (once) and the next rank
-      local r = st.recipe
       if r.fee and r.src == "trainer" and not paid[r.name] and not isKnown(key, r) then
         paid[r.name] = true
         st.fee = r.fee
@@ -1922,33 +2178,109 @@ function NW.BuildPlan(key, from, to)
       if st.needsRecipe and not paid[r.name] then
         paid[r.name] = true
         st.recipeFirst = true
-        st.cost = st.cost + (buyOf[st.idx] or 0)
+        if ok and once and (how == "vendor" or how == "ah") then st.cost = st.cost + once end
       end
       fees = fees + st.train
       total = total + st.cost
       if st.unknown > 0 then unknownTotal = unknownTotal + 1 end
       st.mats = {}
-      for _, re in ipairs(st.recipe.reagents) do st.mats[#st.mats + 1] = { re[1], re[2] * st.crafts } end
-      -- its parts you make yourself rather than buy (and their own parts, one level down): the
-      -- recipe is yours by this step, and making is cheaper or nobody sells the part
+      for _, re in ipairs(r.reagents) do st.mats[#st.mats + 1] = { re[1], re[2] * st.crafts } end
+      -- its parts you make yourself: as the kit decided when it was made, or by today's prices
       local mk = {}
-      local function consider(id, depth)
-        local pr = craftOf[id]
-        if not pr or mk[id] or pr == r then return end
-        if not (isKnown(key, pr) or required(key, pr) <= st.from) then return end
-        local _, src = NW.Price(id)
-        if src == "craft" or not NW.BuyPrice(id) then
-          mk[id] = pr
-          if depth < 2 then for _, re in ipairs(pr.reagents) do consider(re[1], depth + 1) end end
+      if st.ks and st.ks.mk then
+        for id, name in pairs(st.ks.mk) do
+          local pr = byName[name]
+          if pr and (isKnown(key, pr) or NW.Obtainable(key, pr)) then
+            mk[id] = pr
+          elseif not NW.BuyPrice(id) then
+            -- the part was to be made, its recipe can't be had any more and nobody sells it
+            st.blocked = st.blocked or ("Can't make %s"):format(pr and pr.name or name)
+          end
         end
       end
-      for _, re in ipairs(r.reagents) do consider(re[1], 1) end
       st.make = mk
+      if st.blocked then blocked = blocked + 1 end
+    end
+    st.ks = nil
+  end
+  -- a what-if follows no kit: its parts are decided now, for all its steps together
+  if not kit then
+    local runs = {}
+    for n, st in ipairs(steps) do runs[n] = { st.from, st.to, st.recipe } end
+    local parts = decideParts(key, runs)
+    for n, st in ipairs(steps) do if st.recipe then st.make = parts[n] end end
+  end
+  -- a blocked step of a locked plan comes with what would take its place
+  if kit then
+    for _, st in ipairs(steps) do
+      if st.blocked and st.recipe then st.proposal = proposeFor(key, kit, st.from, st.to) end
     end
   end
-  local plan = { steps = steps, total = total, fees = fees, unknown = unknownTotal, gaps = gaps, from = from, to = to, kit = kit }
+  local plan = { steps = steps, total = total, fees = fees, unknown = unknownTotal, gaps = gaps, from = from, to = to, kit = kit,
+    state = kit and kit.state or nil, blocked = blocked }
   NW.PlanCosts(key, plan) -- plan.spend, plan.costs and each step's spend: the one total every page shows
-  planCache[cacheKey] = plan
+  return plan
+end
+
+-- the kit, from skill `from` to `to`
+materialize = function(key, kit, from, to)
+  local byName = byNameOf(key)
+  local at = {}
+  for sk = from, to - 1 do at[sk] = false end
+  for _, ks in ipairs(kit.steps) do
+    local r = byName[ks[3]]
+    if r then
+      local e = { r = r, ks = ks }
+      for sk = math.max(from, ks[1]), math.min(to, ks[2]) - 1 do at[sk] = e end
+    end
+  end
+  local plan = stepsFrom(key, from, to, at, kit)
+  -- the step you're on shows where the plan starts it, not your skill
+  local st = plan.steps[1]
+  if st and st.recipe then
+    local s0 = st.from
+    local again = true
+    while again do
+      again = false
+      for _, ks in ipairs(kit.steps) do
+        if ks[3] == st.recipe.name and ks[1] < s0 and ks[2] >= s0 then s0 = ks[1]; again = true end
+      end
+    end
+    if s0 < st.from then st.shownFrom = s0 end
+  end
+  return plan
+end
+
+-- Build the plan from skill `from` to `to`: { steps, total, spend, costs, unknown, gaps, from, to,
+-- kit, state ("draft" | "locked"; nil for a what-if), blocked (how many steps are) }.
+-- Each step: from, to, recipe, crafts (spare included), spare, mats, needsRecipe, fee, rankUp,
+-- rankFee, make = { [part] = recipe } (parts to make first), keep = { n, for } (set with the
+-- costs), spend, and for a locked step that can't be done: blocked = why, proposal = { { from,
+-- to, name, recipe } }.
+function NW.BuildPlan(key, from, to)
+  local s = NW.db.settings
+  local recipes = NW.RECIPES[key] or {}
+  useCraftTable(key)
+  if NW.kitHold or #recipes == 0 then
+    -- a what-if (or the Fishing + Cooking plan): picked fresh, follows no kit and leaves none
+    local sell = key ~= "cooking" and s.planSellBack or false
+    local cacheKey = ("%s:%d:%d:%s%s:%s:%s"):format(key, from, to, s.planRecipeItems and "r" or "", sell == "de" and "d" or sell and "s" or "",
+      s.planStrategy or "", key == "cooking" and NW.CookAllow and NW.CookAllowKey() or "") .. ":" .. (NW.FavorKey and NW.FavorKey() or "") .. (s.planFavor and "f" or "")
+    if planCache[cacheKey] then return planCache[cacheKey] end
+    local pick = pickPoints(key, from, to)
+    local at = {}
+    for sk = from, to - 1 do at[sk] = pick[sk] and { r = recipes[pick[sk].i] } or false end
+    local plan = stepsFrom(key, from, to, at, nil)
+    planCache[cacheKey] = plan
+    return plan
+  end
+  local kit = currentKit(key)
+  local cacheKey = key .. ":" .. from .. ":" .. to .. ":kit" .. kit.made .. kit.state
+  local plan = planCache[cacheKey]
+  if not plan then
+    plan = materialize(key, kit, from, to)
+    planCache[cacheKey] = plan
+  end
   return plan
 end
 
@@ -1964,8 +2296,7 @@ local function keepsProducts(key) return key == "cooking" or not NW.db.settings.
 --   way, one level further and no deeper), and the rest is bought.
 -- Returns { need = { [id] = pieces to have in all }, steps = { [n] = { mats, tools, quest: { [id] = pieces
 -- bought for step n } } }, prep = { [step] = { { recipe, crafts } } }, quest = { [id] = rank name } }
-local function walkPlan(key, plan)
-  local useBags = NW.db.settings.planUseBags and true or false
+local function walkOnce(key, plan, useBags, surplus)
   local keep = keepsProducts(key)
   local stock, made, need, forQuest = {}, {}, {}, {}
   local W = { need = need, steps = {}, prep = {}, quest = forQuest, useBags = useBags }
@@ -2000,11 +2331,12 @@ local function walkPlan(key, plan)
       end
       if cnt <= 0 then return end
       local have = owned(id)
-      local r = depth < 2 and make[id] or nil
+      local r = depth < 5 and make[id] or nil
       if r then
-        if have > 0 then
-          local use = math.min(have, cnt)
-          stock[id], need[id], cnt = have - use, (need[id] or 0) + use, cnt - use
+        -- one already in your bags, when it isn't needed where the plan buys that item outright
+        local use = surplus and math.min(surplus[id] or 0, have, cnt) or 0
+        if use > 0 then
+          surplus[id], stock[id], need[id], cnt = surplus[id] - use, have - use, (need[id] or 0) + use, cnt - use
           if cnt <= 0 then return end
         end
         local crafts = math.ceil(cnt / (r.yield or 1))
@@ -2045,6 +2377,25 @@ local function walkPlan(key, plan)
     end
   end
   return W
+end
+local function walkPlan(key, plan)
+  local useBags = NW.db.settings.planUseBags and true or false
+  if not useBags then return walkOnce(key, plan, false, nil) end
+  -- An item can be bought for one step and made for another (Medium Leather: bought to make
+  -- Heavy, made from Light elsewhere). What you own goes to the bought uses first; only what is
+  -- left over stands in for parts you'd make. So buying the list never makes it ask for more.
+  local first = walkOnce(key, plan, true, nil)
+  local surplus, any = {}, false
+  for _, st in ipairs(plan.steps) do
+    for id in pairs(st.make or {}) do
+      if surplus[id] == nil then
+        surplus[id] = math.max(0, (NW.ItemCount(id) or 0) - (first.need[id] or 0))
+        if surplus[id] > 0 then any = true end
+      end
+    end
+  end
+  if not any then return first end
+  return walkOnce(key, plan, true, surplus)
 end
 
 -- What to make before each step: its own-profession parts (Handful of Copper
@@ -2350,6 +2701,7 @@ function NW.Craft(key, r, count)
   count = math.max(1, math.floor(count or 1))
   if isOpen(key) then
     local ok, err = castNow(key, e, count)
+    if ok and NW.PlanActed then NW.PlanActed(key, "crafted") end
     return ok, ok and ("Crafting %d %s"):format(count, r.name) or err
   end
   local T = C_TradeSkillUI

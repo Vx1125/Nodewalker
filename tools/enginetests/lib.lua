@@ -240,7 +240,7 @@ function H.simulate(key, plan, s, mode)
   local function take(id, n, depth)
     local have = pool[id] or 0
     if have >= n then pool[id] = have - n return true end
-    local r = depth < 3 and H.partRecipe(key, st, id)
+    local r = depth < 5 and H.partRecipe(key, st, id)
     if r then
       local crafts = math.ceil((n - have) / (r.yield or 1))
       for _, re in ipairs(r.reagents) do local ok, short = take(re[1], re[2] * crafts, depth + 1); if not ok then return false, short end end
@@ -298,4 +298,20 @@ function H.planCrafts(plan)
   local c, sp = 0, 0
   for _, s in ipairs(plan.steps) do c = c + (s.crafts or 0); sp = sp + (s.spare or 0) end
   return c, sp
+end
+
+-- can an item be had: it has a buy price, or a recipe available at sk makes it (three levels at
+-- most) from things that can be had
+function H.feasible(key, id, sk, depth)
+  if NW.BuyPrice(id) then return true end
+  depth = depth or 0
+  if depth >= 3 then return false end
+  for _, r in ipairs(NW.RECIPES[key]) do
+    if r.item == id and not NW.RecipeOnCooldown(r) and H.makeable(key, r, sk) then
+      local ok = true
+      for _, re in ipairs(r.reagents) do if not H.feasible(key, re[1], sk, depth + 1) then ok = false break end end
+      if ok then return true end
+    end
+  end
+  return false
 end

@@ -182,8 +182,11 @@ function P.parts(c, check)
         else
           local earlier = false
           for j = 1, i - 1 do if p.steps[j].recipe and p.steps[j].recipe.item == id then earlier = true end end
-          if not earlier and not NW.BuyPrice(id) and (M.bags[id] or 0) == 0 then
-            bad = bad or ("%d-%d %s: part %d is neither made nor has a buy price"):format(st.from, st.to, st.recipe.name, id)
+          -- (with no price for the part nor for anything it could be made from there is nothing
+          -- to decide by: it is then a thing to buy, price unknown. A part that could have been
+          -- made from buyable things, and wasn't, is the failure.)
+          if not earlier and not NW.BuyPrice(id) and (M.bags[id] or 0) == 0 and H.feasible(key, id, st.from) then
+            bad = bad or ("%d-%d %s: part %d has no buy price and could be made, but is not"):format(st.from, st.to, st.recipe.name, id)
           end
         end
       end
@@ -329,4 +332,201 @@ function P.idem(c, check)
   for _, st in ipairs(p.steps) do if st.from ~= at or st.to <= st.from then bad = ("step %d-%d after %d"):format(st.from, st.to, at) end; at = st.to end
   if at ~= c.to then bad = bad or ("ends at %d, not %d"):format(at, c.to) end
   check("steps cover the range once", bad == nil, bad)
+end
+
+-- P-lock: a plan is a draft until the player acts on it
+function P.lock(c, check)
+  if not NW.KitState then check("the engine has a draft state (NW.KitState)", false, "not in this engine") return end
+  local key = c.key
+  local function state() local s, info = NW.KitState(key); return s, info or {} end
+  H.setup(c)
+  local p = plan(c)
+  check("first draw is a draft", state() == "draft" and p.state == "draft", tostring(state()))
+  M.bagsChanged(); plan(c); M.reload(); plan(c)
+  check("redraws, bag events and a reload don't lock", state() == "draft", tostring(state()))
+  H.perturb((c.seed or 1) + 50, 0.8); plan(c)
+  check("a price scan doesn't lock", state() == "draft", tostring(state()))
+  M.bags[999999] = 5; M.bagsChanged(); plan(c)
+  check("an item that isn't on the list doesn't lock", state() == "draft", tostring(state()))
+  local before = H.pointNames(plan(c))
+  local got
+  for _, e in ipairs((NW.ShoppingList(key, plan(c)))) do if e.buy > 0 then M.bags[e.id] = (M.bags[e.id] or 0) + 1; got = e.id break end end
+  M.bagsChanged()
+  local p2 = plan(c)
+  local s, info = state()
+  check("buying one thing on the list locks", s == "locked" and info.why == "bought" and p2.state == "locked", ("%s %s (item %s)"):format(s, tostring(info.why), tostring(got)))
+  check("the locked plan is the one that was on screen", before == H.pointNames(p2), H.diffSeq(before, H.pointNames(p2)))
+  NW.RebuildKit(key); M.advance(4); plan(c)
+  check("Re-plan gives a draft again", state() == "draft", tostring(state()))
+  check("NW.LockPlan locks", NW.LockPlan(key) == true and state() == "locked" and select(2, state()).why == "asked", tostring(state()))
+  -- crafting
+  H.setup(c); plan(c)
+  NW.PlanActed(key, "crafted")
+  check("a craft from Nodewalker locks", state() == "locked", tostring(state()))
+  if c.learned then
+    H.setup(c); before = H.pointNames(plan(c), c.from + 1)
+    M.setSkill(key, c.from + 1)
+    local p3 = plan(c, c.from + 1)
+    s, info = state()
+    check("a skill-up locks", s == "locked" and info.why == "crafted", ("%s %s"):format(s, tostring(info.why)))
+    check("a skill-up locks the plan that was on screen", before == H.pointNames(p3), H.diffSeq(before, H.pointNames(p3)))
+    -- the profession is learned but its window hasn't been read yet
+    H.setup(c)
+    NW.charDB.known[key] = {}; NW.charDB.recipeScanAt[key] = nil
+    NW.InvalidatePlans(true); M.advance(4)
+    plan(c)
+    s, info = state()
+    check("before the recipe scan: a draft that waits for recipes", s == "draft" and info.waiting == "recipes", ("%s %s"):format(s, tostring(info.waiting)))
+    for _, e in ipairs((NW.ShoppingList(key, plan(c)))) do if e.buy > 0 then M.bags[e.id] = (M.bags[e.id] or 0) + 1 break end end
+    M.bagsChanged(); plan(c)
+    check("before the recipe scan: nothing locks", state() == "draft", tostring(state()))
+    H.know(key, c.from); NW.InvalidatePlans(true); M.advance(4)
+    plan(c)
+    s, info = state()
+    check("after the recipe scan: still a draft, waiting for nothing", s == "draft" and info.waiting == nil, ("%s %s"):format(s, tostring(info.waiting)))
+    for _, e in ipairs((NW.ShoppingList(key, plan(c)))) do if e.buy > 0 then M.bags[e.id] = (M.bags[e.id] or 0) + 1 break end end
+    M.bagsChanged(); plan(c)
+    check("after the recipe scan: buying locks", state() == "locked", tostring(state()))
+  end
+  -- Auctionator is there and has no price for anything
+  H.setup(c); M.ah = {}; M.newScan(); plan(c)
+  s, info = state()
+  check("no auction prices: the draft says it waits for prices", s == "draft" and info.waiting == "prices", ("%s %s"):format(s, tostring(info.waiting)))
+end
+
+-- P-blocked: a locked step that can't be done any more is shown blocked with a proposal, and
+-- only the player's action replaces it
+function P.blocked(c, check)
+  if not NW.KitState then check("the engine shows blocked steps", false, "not in this engine") return end
+  local key = c.key
+  H.setup(c)
+  local p = plan(c)
+  for _, e in ipairs((NW.ShoppingList(key, p))) do if e.buy > 0 then M.bags[e.id] = (M.bags[e.id] or 0) + e.buy end end
+  M.bagsChanged()
+  p = plan(c)
+  if NW.KitState(key) ~= "locked" then check("buying the materials locked the plan", false, tostring(NW.KitState(key))) return end
+  -- a recipe the plan gets from the auction house, not bought yet: its listing disappears
+  local target
+  for _, st in ipairs(p.steps) do
+    local r = st.recipe
+    if r and st.needsRecipe and select(2, H.obtainable(key, r)) == "auction" then target = r break end
+  end
+  local names = H.pointNames(p)
+  if target then
+    M.age[target.recipeItem] = 9
+    M.newScan()
+    local q = plan(c)
+    check("the plan keeps its recipes", names == H.pointNames(q), H.diffSeq(names, H.pointNames(q)))
+    local bad, n, used = nil, 0, {}
+    for _, st in ipairs(q.steps) do if st.recipe and st.recipe ~= target then used[st.recipe.name] = true end end
+    for _, st in ipairs(q.steps) do
+      if st.recipe == target then
+        n = n + 1
+        if type(st.blocked) ~= "string" then bad = "not marked blocked"
+        elseif type(st.proposal) ~= "table" or #st.proposal == 0 then bad = "no proposal"
+        else
+          local at = st.from
+          for _, pr in ipairs(st.proposal) do
+            if pr.from ~= at then bad = "proposal leaves a hole at " .. at end
+            at = pr.to
+            if pr.name and (used[pr.name] or pr.name == target.name) then bad = "proposal reuses " .. pr.name end
+            if pr.recipe and not H.obtainable(key, pr.recipe) then bad = "proposal is not obtainable: " .. pr.name end
+          end
+          if at ~= st.to then bad = bad or "proposal ends at " .. at end
+        end
+      elseif st.blocked then
+        bad = bad or ("another step is blocked: %s (%s)"):format(st.recipe and st.recipe.name or "-", st.blocked)
+      end
+    end
+    check("the step is shown blocked with a proposal", bad == nil and n > 0 and (q.blocked or 0) >= 1, (bad or "") .. " " .. target.name)
+    H.perturb((c.seed or 1) + 9, 0.5)
+    check("nothing replaces it by itself", names == H.pointNames(plan(c)))
+    local did = NW.ReplaceBlocked(key, target.name); M.advance(4)
+    local r2 = plan(c)
+    local still, blocked
+    for _, st in ipairs(r2.steps) do if st.recipe == target then still = true end; if st.blocked then blocked = st.blocked end end
+    check("NW.ReplaceBlocked takes the proposal", did == true and not still and not blocked, tostring(blocked))
+    -- every other point as before
+    local other = true
+    local was, now = {}, {}
+    for w in names:gmatch("[^|]+") do was[#was + 1] = w end
+    for w in H.pointNames(r2):gmatch("[^|]+") do now[#now + 1] = w end
+    for i = 1, #was do if not was[i]:find("=" .. target.name, 1, true) and was[i] ~= now[i] then other = false end end
+    check("the other steps are untouched", other and #was == #now)
+    check("no return to a recipe the plan left", H.aba(r2) == "", H.aba(r2))
+    names = H.pointNames(r2)
+  end
+  -- Skip on a locked plan: the player's action, replaces that recipe only
+  local mid = plan(c).steps[math.ceil(#plan(c).steps / 2)]
+  if mid and mid.recipe then
+    NW.SkipRecipe(key, mid.recipe.name, true); M.advance(4)
+    local r3 = plan(c)
+    local still
+    for _, st in ipairs(r3.steps) do if st.recipe == mid.recipe then still = true end end
+    local was, now, other = {}, {}, true
+    for w in names:gmatch("[^|]+") do was[#was + 1] = w end
+    for w in H.pointNames(r3):gmatch("[^|]+") do now[#now + 1] = w end
+    for i = 1, #was do if not was[i]:find("=" .. mid.recipe.name, 1, true) and was[i] ~= now[i] then other = false end end
+    check("Skip on a locked plan replaces that recipe only", not still and other and NW.KitState(key) == "locked", mid.recipe.name)
+    check("after Skip: no return to a recipe the plan left", H.aba(r3) == "", H.aba(r3))
+  end
+end
+
+-- P-migrate: a kit saved by an earlier version ("k6": names and ranges) keeps its recipes
+function P.migrate(c, check)
+  if not NW.KitState then check("the engine migrates old kits", false, "not in this engine") return end
+  if not c.learned then return end -- (earlier versions kept no kit for a profession you don't have)
+  local key = c.key
+  H.setup(c)
+  NW.BuildPlan(key, 1, 300)
+  local draft = NW.charDB.planKit[key]
+  local function oldKit()
+    local old = { to = 300, made = "1700000000.1", sig = (tostring(draft.sig):gsub("^k%d+", "k6")), steps = {} }
+    for _, ks in ipairs(draft.steps) do old.steps[#old.steps + 1] = { ks[1], ks[2], ks[3] } end
+    return old
+  end
+  local function expect(old)
+    local t = {}
+    for sk = c.from, c.to - 1 do
+      local name = "-"
+      for _, ks in ipairs(old.steps) do if ks[1] <= sk and sk < ks[2] and NW.RECIPES[key] then
+        for _, r in ipairs(NW.RECIPES[key]) do if r.name == ks[3] then name = ks[3] break end end
+      end end
+      t[#t + 1] = sk .. "=" .. name
+    end
+    return table.concat(t, "|")
+  end
+  -- as saved; prices have moved since
+  local old = oldKit()
+  NW.charDB.planKit[key] = old
+  H.perturb((c.seed or 1) + 500, 0.8)
+  M.reload()
+  local q = plan(c)
+  local s, info = NW.KitState(key)
+  check("an old kit comes back locked", s == "locked" and info.legacy == true and q.state == "locked", s)
+  check("an old kit's recipes are unchanged", expect(old) == H.pointNames(q), H.diffSeq(expect(old), H.pointNames(q)))
+  local n = H.toBuy(key, q)
+  H.buyAll(key, q)
+  check("an old kit: bought once", H.toBuy(key, plan(c)) == 0 and expect(old) == H.pointNames(plan(c)))
+  -- an old kit holding what today's rules wouldn't pick: a return to a recipe it left, a recipe
+  -- that can't be got, a recipe the data no longer has
+  H.setup(c)
+  old = oldKit()
+  local steps = {}
+  for _, ks in ipairs(old.steps) do if ks[2] > c.from and ks[1] < c.to then steps[#steps + 1] = ks end end
+  local gated
+  for _, r in ipairs(NW.RECIPES[key]) do if r.src == "recipe" and not H.obtainable(key, r) then gated = r break end end
+  if #steps >= 3 then steps[3][3] = steps[1][3] end
+  if #steps >= 4 and gated then steps[4][3] = gated.name end
+  if #steps >= 5 then steps[5][3] = "A Recipe That Was Removed" end
+  NW.charDB.planKit = NW.charDB.planKit or {}
+  NW.charDB.planKit[key] = old
+  M.reload()
+  q = plan(c)
+  check("an odd old kit is kept as it is", expect(old) == H.pointNames(q), H.diffSeq(expect(old), H.pointNames(q)))
+  if #steps >= 4 and gated then
+    local shown
+    for _, st in ipairs(q.steps) do if st.recipe and st.recipe.name == gated.name then shown = st.blocked end end -- (by name: the reload made new tables)
+    check("an old kit's unobtainable recipe is shown blocked", type(shown) == "string", gated.name)
+  end
 end
