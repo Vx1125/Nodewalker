@@ -11,5 +11,12 @@
   "path": "Button\\(ProfessionsOutputButtonTemplate\\)#\\d+ > Count:FontString$",
   "text": "^\\d{3,}$",
   "reason": "The output button's count (a 3-digit yield, e.g. 200 Hi-Impact Mithril Slugs) hangs a few px past the 47 px button: Blizzard's own template anchors the count's centre 4 px in from the button's bottom-right corner (Blizzard_ProfessionsTemplates.xml:285-288), so the game's recipe page draws it the same way. Nothing else sits there (the title starts 14 px right of the button, centred 17 px higher)."
+ },
+ {
+  "id": "finder-strip",
+  "kind": "truncated",
+  "path": "^NodewalkerWindow(Flat)? > Frame#\\d+ > Frame#\\d+ > Frame#\\d+ > FontString#\\d+$",
+  "text": "    ",
+  "reason": "The Item Finder's strip under the map (title, then its facts on one line) is one line by design and cut at the window's edge; hovering it lists every fact as its own tooltip line (Guide.lua strip OnEnter). tests/07_window.lua asserts the tooltip whenever the line is cut."
  }
 ]

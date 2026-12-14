@@ -1446,7 +1446,9 @@ W.third = UI.Button(right, "", 100, function() if W.thirdClick then W.thirdClick
 W.mapBtn = UI.Button(right, "Preview map", 100, function() W.huntMapOpen = not W.huntMapOpen; refresh() end, 22)
 W.mapBtn:Hide()
 W.note = UI.Text(right, 11, S.dim, "RIGHT")
-W.note:SetWordWrap(false)
+-- (beside the buttons a long note takes a second line rather than being cut)
+W.note:SetWordWrap(true)
+if W.note.SetMaxLines then W.note:SetMaxLines(2) end
 local function liveTip(f)
   f:HookScript("OnEnter", function(self)
     if not self.tipBody then return end
