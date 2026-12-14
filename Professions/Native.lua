@@ -259,6 +259,21 @@ function build.leveling(key, rank)
     end
   end
   local prep = NW.PlanPrep and NW.PlanPrep(key, plan) or {}
+  -- what a step makes that a later step uses (Fine Leather Gloves for Dark Leather Gloves): keep those
+  local keepOf = {}
+  for i, a in ipairs(plan.steps) do
+    local made = a.recipe and a.recipe.item
+    if made then
+      local n, name = 0, nil
+      for j = i + 1, #plan.steps do
+        local b = plan.steps[j]
+        for _, re in ipairs(b.recipe and b.recipe.reagents or {}) do
+          if re[1] == made then n = n + re[2] * (b.crafts or 0); name = name or b.recipe.name end
+        end
+      end
+      if n > 0 then keepOf[a] = { math.min(n, (a.crafts or n) * (a.recipe.yield or 1)), name } end
+    end
+  end
   N.saveForAlts(key, rank, to, plan)
   out[#out + 1] = { id = "shop", shop = true, range = "|TInterface\\Icons\\INV_Misc_Bag_08:16:16:0:0:64:64:5:59:5:59|t",
     label = "Shopping list", color = S.gold, right = money(plan.spend or plan.total), gap = 6 }
@@ -293,7 +308,7 @@ function build.leveling(key, rank)
       local locked = r and (stp.needsRecipe or stp.fee)
       out[#out + 1] = { id = "s:" .. n .. ":" .. (r and r.name or "-"), step = stp,
         range = ("%d-%d"):format(stp.shownFrom or stp.from, stp.to),
-        label = r and r.name or "No recipe", can = can > 0 and can or nil,
+        label = r and r.name or "No recipe", can = can > 0 and can or nil, keep = keepOf[stp],
         color = (not r or locked) and S.dim or difficulty(r, math.max(rank, stp.from)),
         right = r and ("x%d"):format(stp.crafts or 0) or "" }
     end
@@ -1167,6 +1182,10 @@ function detail.leveling(key, rank, row)
     setCreate(key, r, can and math.min(can, stp.crafts or can) or 0)
     offerRecipe(key, r)
   end
+  if row.keep then
+    local was = W.note:GetText()
+    W.note:SetText((was and was ~= "" and (was .. "   ") or "") .. ("|cffffd100Keep %d for %s|r"):format(row.keep[1], row.keep[2]))
+  end
 end
 
 function detail.missing(key, rank, row)
@@ -1384,7 +1403,8 @@ function N.Render()
       local c = row.color or S.text
       b.label:SetTextColor(c[1], c[2], c[3])
       b.count:SetText(row.right or "")
-      b.can:SetText(row.can and ("[%d]"):format(row.can) or "")
+      b.can:SetText((row.keep and ("|cffffd100Keep %d|r"):format(row.keep[1]) or "")
+        .. (row.keep and row.can and " " or "") .. (row.can and ("[%d]"):format(row.can) or ""))
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", 0, -y)
       b:SetWidth(width)
