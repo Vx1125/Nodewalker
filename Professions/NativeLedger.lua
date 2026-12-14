@@ -65,15 +65,13 @@ local function rows(key, rank, ctx)
   LG.Reconcile()
   local out = {}
   local lots = LG.Lots()
-  local all = LG.Summary()
   out[1] = { id = "led:all", range = icon(ICON), narrow = true, label = "Disenchanting", color = S.recipe,
-    right = #lots > 0 and N.ext.signed(all.profit) or "" }
+    right = #lots > 0 and N.ext.signed(LG.Profit()) or "" }
   local open, closed = LG.OpenLot(), {}
   for i = #lots, 1, -1 do if lots[i].closed then closed[#closed + 1] = lots[i] end end
   local function lotRow(l, indent)
-    local s = LG.Summary(l.id)
     return { id = "led:" .. l.id, lot = l.id, range = "", narrow = true, label = indent .. l.name, color = S.recipe,
-      right = N.ext.signed(s.profit) }
+      right = N.ext.signed(LG.Profit(l.id)) }
   end
   if open then out[#out + 1] = lotRow(open, "    ") end
   if #closed > 0 then
@@ -241,13 +239,13 @@ local function allDetail()
     R[#R + 1] = { head = "Lots" }
     for i = #lots, 1, -1 do
       local l = lots[i]
-      local ls = LG.Summary(l.id)
-      R[#R + 1] = { l.name, signed(ls.profit), click = function()
+      R[#R + 1] = { l.name, signed(LG.Profit(l.id)), click = function()
           -- (an older lot: History opens to show it)
           if l.closed then st().ledgerHistory = true end
           N.ext.select("led:" .. l.id, true)
         end,
         tip = function(tt)
+          local ls = LG.Summary(l.id)
           tipLines(tt, l.name, { { lotSub(l) }, { "Paid", money(ls.spent) }, { "Returned", money(ls.net) },
             { "Expected profit", (ls.unknown and "~" or "") .. signed(ls.expected) } })
         end }

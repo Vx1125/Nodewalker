@@ -992,12 +992,17 @@ function LG.Summary(lotID)
     end
   end
   -- not disenchanted yet: what disenchanting it should give, at today's prices
+  local deMemo = {}
   for k, q in pairs(d.gear) do
     local id = tonumber(k:match("^(%d+)"))
     for i = 1, #q, 3 do
       if want(q[i]) then
         s.gearLeft = s.gearLeft + q[i + 2]
-        local v = id and NW.DisenchantValue and NW.DisenchantValue(id)
+        local v = id and deMemo[id]
+        if v == nil then
+          v = id and NW.DisenchantValue and NW.DisenchantValue(id) or false
+          deMemo[id] = v
+        end
         if v then s.gearVal = s.gearVal + floor(q[i + 2] * v * (1 - LG.CUT)) else s.unknown = true end
       end
     end
@@ -1018,6 +1023,17 @@ function LG.Summary(lotID)
   s.expected = s.profit + s.unsold
   s.margin = s.spent > 0 and floor(s.expected * 100 / s.spent + (s.expected >= 0 and 0.5 or -0.5)) or nil
   return s
+end
+
+-- profit so far of one lot (by ID) or every lot (nil), from its running totals: cheap enough for list rows
+function LG.Profit(lotID)
+  local d = db()
+  if not d then return 0 end
+  local p = 0
+  for _, l in ipairs(lotID and { lotByID(lotID) } or d.lots) do
+    p = p + l.gross - l.cut + l.depBack - l.paid - l.dep
+  end
+  return p
 end
 
 -- Things the ledger couldn't match, for the page's notes
