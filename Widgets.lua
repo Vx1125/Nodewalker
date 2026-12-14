@@ -268,7 +268,25 @@ local function flatButton(parent, text, w, onClick, h, style)
   return b
 end
 
+-- Buttons are 22 high in a page's body (UIPanelButtonTemplate), 20 only inside list rows.
+-- style "primary": a page's main action, the red three-slice button the Professions window uses
+-- for Create (SharedButtonSmallTemplate, 28 high), where the client has it.
 function UI.Button(parent, text, w, onClick, h, style)
+  if style == "primary" then
+    local p = make("Button", nil, parent, "SharedButtonSmallTemplate")
+    if p then p:SetText(text or "") end
+    local pfs = p and p.GetFontString and p:GetFontString()
+    if pfs then
+      p:SetSize(w, h or 28)
+      p.label = pfs
+      pfs:SetWordWrap(false)
+      if p.SetMotionScriptsWhileDisabled then p:SetMotionScriptsWhileDisabled(true) end
+      backdropShim(p)
+      if onClick then p:SetScript("OnClick", onClick) end
+      return p
+    end
+    if p then p:Hide() end
+  end
   local b = make("Button", nil, parent, "UIPanelButtonTemplate")
   local fs = b and b.GetFontString and b:GetFontString()
   if not (fs and b:GetNormalTexture()) then return flatButton(parent, text, w, onClick, h, style) end
