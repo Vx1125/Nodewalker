@@ -528,3 +528,54 @@ T.case("ledger: a disenchant seen only in the bags (cast, then item gone, then l
   T.eq(done, 2, "2 marked disenchanted")
   T.eq(#T.errorsSince(), 0, "no Lua errors")
 end)
+
+-- Seen in game (14 Dec): the auction house named the purchase "item 727, suffix 0"; in the bags it was
+-- "of the ...". The disenchant went to Untracked and the lot stayed at 0 of 3.
+T.case("ledger: bought without its suffix, disenchanted with it: still the lot's", function()
+  local NW, LG = setup()
+  LM.buy(A, 275); LM.buy(A, 345); LM.buy(A, 400)
+  LM.collect()
+  local lot = LG.Lots()[1].id
+  LM.disenchant(A, { { DUST, 1 }, { ESS, 2 } }, { suffix = 1200 })
+  LM.disenchant(A, { { ESS, 1 } }, { suffix = 845 })
+  local s, u = LG.Summary(lot), LG.Summary(0)
+  T.eq(s.de, 2, "2 of 3 disenchanted, in the lot")
+  T.eq(s.deCost, 275 + 345, "oldest first")
+  T.eq(s.inBags, 4, "its materials are the lot's")
+  T.eq(u.de, 0, "nothing untracked")
+  T.eq(s.gearLeft, 1, "1 left")
+  T.eq(#T.errorsSince(), 0, "no Lua errors")
+end)
+
+T.case("ledger: the auction house's Sell materials button fills the game's Sell tab, one material per click", function()
+  local NW, LG = setup{ bags = { [ESS] = 6, [DUST] = 3 } }
+  local set, maxed = {}, 0
+  local AH = CreateFrame("Frame", "AuctionHouseFrame", UIParent)
+  AH:SetSize(800, 500); AH:SetPoint("CENTER")
+  AH.CommoditiesSellFrame = CreateFrame("Frame", nil, AH)
+  AH.CommoditiesSellFrame.SetToMaxQuantity = function() maxed = maxed + 1 end
+  AH.SetPostItem = function(self, loc)
+    local bag, slot = loc:GetBagAndSlot()
+    set[#set + 1] = C_Container.GetContainerItemID(bag, slot)
+  end
+  rawset(_G, "ItemLocation", rawget(_G, "ItemLocation") or { CreateFromBagAndSlot = function(_, bag, slot)
+    return { GetBagAndSlot = function() return bag, slot end, IsValid = function() return true end }
+  end })
+  WOW.fire("AUCTION_HOUSE_SHOW")
+  SC.settle(0.5)
+  local b = NW.Native.Ledger and NW.Native.Ledger.sellBtn
+  T.ok(b and b:IsShown(), "the button is on the auction house")
+  if b then
+    T.ok((b:GetText() or ""):find("[2]", 1, true) ~= nil, "Sell materials [2]: " .. tostring(b:GetText()))
+    b:Click(); SC.settle(0.5)
+    b:Click(); SC.settle(0.5)
+    b:Click(); SC.settle(0.5)
+    T.eq(#set, 3, "three clicks, three fills")
+    T.ok(set[1] ~= set[2], "the second click moves to the other material")
+    T.eq(set[3], set[1], "and round again")
+    T.eq(maxed, 3, "all of it each time")
+  end
+  AH:Hide()
+  rawset(_G, "AuctionHouseFrame", nil)
+  T.eq(#T.errorsSince(), 0, "no Lua errors")
+end)

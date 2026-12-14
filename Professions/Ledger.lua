@@ -349,8 +349,9 @@ function LG.BookDisenchant(id, suffix, anySuffix)
   local d = db()
   local lotID, price
   if id then lotID, price = takeGear(id, suffix) end
-  if id and not lotID and anySuffix then
-    -- (seen only as "one fewer in the bags": whichever copy of that item is queued)
+  if id and not lotID then
+    -- The auction house names a bought item without its "of the ..." suffix, the bags with it:
+    -- the same item under another suffix is that purchase.
     for k in pairs(d.gear) do
       if tonumber(k:match("^(%d+):")) == id then
         local s2 = k:match(":(.*)$")
@@ -603,6 +604,29 @@ NW.On("BAG_UPDATE_DELAYED", function()
   end
   snap = cur
 end)
+
+-- The next disenchanting material in the bags (for the auction house's Sell button): after the
+-- one last offered, so each click moves on. bag, slot, id, how many kinds
+function LG.NextMat(after)
+  local info = C_Container and C_Container.GetContainerItemInfo
+  local nslots = C_Container and C_Container.GetContainerNumSlots
+  if not (info and nslots) then return nil end
+  local at, order = {}, {}
+  for bag = 0, NUM_BAG_SLOTS or 4 do
+    for slot = 1, nslots(bag) or 0 do
+      local ok, it = pcall(info, bag, slot)
+      if ok and type(it) == "table" and it.itemID and not it.isLocked and not it.isBound and isMat(it.itemID) and not at[it.itemID] then
+        at[it.itemID] = { bag, slot }
+        order[#order + 1] = it.itemID
+      end
+    end
+  end
+  if #order == 0 then return nil, nil, nil, 0 end
+  table.sort(order)
+  local pick = order[1]
+  for _, id in ipairs(order) do if after and id > after then pick = id break end end
+  return at[pick][1], at[pick][2], pick, #order
+end
 
 -- The next bought item still in the bags (for the Disenchant button): bag, slot, link, how many
 function LG.NextGear(lotID)

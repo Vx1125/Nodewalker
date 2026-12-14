@@ -13,6 +13,7 @@ local S = NW.STYLE
 local HEX = S.HEX
 local ICON = "Interface\\Icons\\INV_Enchant_Disenchant"
 local NV = {}
+N.Ledger = NV
 LG.UI = NV
 
 -- money in full (gold, silver, copper), as the game's own money string: a ledger keeps every copper
@@ -443,6 +444,48 @@ function NV.Items(lotID, keepOpen)
   win.child:SetHeight(math.max(1, #buys * 20))
   win:Show()
 end
+
+------------------------------------------------------------------------
+-- The auction house: one button that puts the next disenchanting material from the bags on the
+-- game's own Sell tab, all of it, at the game's suggested price. Post stays the player's click.
+------------------------------------------------------------------------
+local sellBtn, lastMat
+local function sellLabel()
+  if not sellBtn then return end
+  local _, _, _, kinds = LG.NextMat(lastMat)
+  kinds = kinds or 0
+  sellBtn:SetText(kinds > 0 and ("Sell materials [%d]"):format(kinds) or "Sell materials")
+  sellBtn:SetEnabled(kinds > 0)
+end
+function NV.SellNext()
+  local AH = AuctionHouseFrame
+  local bag, slot, id = LG.NextMat(lastMat)
+  if not (AH and AH.SetPostItem and bag and ItemLocation) then return end
+  lastMat = id
+  local loc = ItemLocation:CreateFromBagAndSlot(bag, slot)
+  local ok = pcall(AH.SetPostItem, AH, loc)
+  if not ok then return end
+  C_Timer.After(0, function()
+    local f = AH.CommoditiesSellFrame
+    if f and f:IsShown() and f.SetToMaxQuantity then pcall(f.SetToMaxQuantity, f) end
+    sellLabel()
+  end)
+end
+local function placeSell()
+  local AH = AuctionHouseFrame
+  if not (AH and LG.Active()) then return end
+  if not sellBtn then
+    sellBtn = UI.Button(AH, "Sell materials", 150, function() NV.SellNext() end, 22)
+    sellBtn:SetPoint("TOPRIGHT", AH, "TOPRIGHT", -28, -1)
+    sellBtn:SetFrameLevel((AH.GetFrameLevel and AH:GetFrameLevel() or 1) + 20)
+    NV.sellBtn = sellBtn
+  end
+  lastMat = nil
+  sellBtn:Show()
+  sellLabel()
+end
+NW.On("AUCTION_HOUSE_SHOW", function() C_Timer.After(0, placeSell) end)
+NW.On("BAG_UPDATE_DELAYED", function() if sellBtn and sellBtn:IsVisible() then sellLabel() end end)
 
 local function detail(key, rank, row)
   if row.id == "led:all" then NV.PlaceDisenchant(nil) return allDetail() end
