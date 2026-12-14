@@ -572,7 +572,8 @@ local function fillItems(items)
       local count = ("%d/%d"):format(have, need)
       if have < need then count = "|cffff2020" .. count .. "|r" end
       r.text:SetText(count .. " " .. (name or ("|cff808080" .. (RETRIEVING_ITEM_INFO or "Retrieving item information") .. "|r")))
-      local buy = math.max(0, need - have)
+      -- A sender can cover some of the recipient's shortage by mail.
+      local buy = it.buy or math.max(0, need - have)
       -- what you'd pay for the part you're short; in grey, what the ones you have are worth
       r.price:SetText((buy > 0 and it[4] and NW.Money(it[4])) or (buy == 0 and it[5] and ("|cff808080" .. NW.Money(it[5]) .. "|r")) or "")
       if buy > 0 and name then W.short[#W.short + 1] = { name, buy } end
@@ -985,7 +986,7 @@ function detail.characters(_, _, row)
     for _, e in ipairs(row.all) do
       if (e.need > 0) == (pass == 1) then
         if e.id and not e.recipe then
-          items[#items + 1] = { e.id, e.full - e.need, e.full, e.cost }
+          items[#items + 1] = { e.id, e.full - e.need, e.full, e.cost, buy = e.remain }
         else
           items[#items + 1] = { e.id, text = e.term or (e.recipe and e.recipe.name) or "?",
             icon = e.id and NW.ItemIcon(e.id) or "Interface\\Icons\\INV_Scroll_03",

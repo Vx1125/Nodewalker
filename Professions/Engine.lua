@@ -1481,7 +1481,9 @@ function NW.BuildPlan(key, from, to)
     unit[i] = u
   end
   local function ownedValue(i)
-    if building then return 0 end -- the baseline doesn't bend to your bags
+    -- Previews have no locked kit. Buying the suggested materials must
+    -- reduce the shopping list without changing the recipes it was for.
+    if building or startVisit or not s.planUseBags then return 0 end
     local v = 0
     for _, u in ipairs(unit[i]) do
       local have = stock[u[1]] or 0
