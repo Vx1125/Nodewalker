@@ -10,16 +10,23 @@ local UI, S = NW.UI, NW.STYLE
 local N = {}
 NW.Native = N
 
-local VIEWS = { "recipes", "leveling", "missing", "profit", "finder", "journal", "combined", "cooldowns" }
-local LABELS = { leveling = "Leveling", missing = "Missing", profit = "Profit", cooldowns = "Cooldowns",
+local VIEWS = { "recipes", "leveling", "missing", "profit", "finder", "journal", "combined", "cooldowns", "characters" }
+local LABELS = { leveling = "Leveling", missing = "Missing", profit = "Profit", cooldowns = "Cooldowns", characters = "Characters",
   finder = "Fish", journal = "Journal", combined = "Fish + Cook" }
 -- Fishing's own tabs; the recipe tabs it has no use for
 local FISH_ONLY = { finder = true, journal = true, combined = true }
 local CRAFT_ONLY = { missing = true, profit = true }
+-- Mining, Herbalism, Skinning: a gathering plan on Leveling, no recipes to miss or sell
+local function isGather(key)
+  local p = key and NW.PROF_BY_KEY[key]
+  return p ~= nil and key ~= "fishing" and p.kind ~= "craft"
+end
 local function viewOK(key, v)
   if key == "fishing" then return not CRAFT_ONLY[v] end
+  if isGather(key) then return not CRAFT_ONLY[v] and not FISH_ONLY[v] end
   return not FISH_ONLY[v]
 end
+local resync -- (set below: lay the tabs and page out again)
 
 local frame      -- ProfessionsFrame
 local holder     -- the bottom tabs
@@ -58,7 +65,10 @@ local function recipeIcon(r)
   return tex or "Interface\\Icons\\Trade_Engraving"
 end
 
+-- The overview page (no profession open): the tabs work there too, on a profession you pick
+local onBook, bookHidden = false, false
 local function tradeKey()
+  if onBook then return nil end
   local T = C_TradeSkillUI
   -- someone else's profession (a link, the guild, an NPC): the game's page only
   if T then
@@ -81,8 +91,20 @@ local browse
 local function pageKey()
   local open, p = tradeKey()
   if browse and browse ~= open and NW.PROF_BY_KEY[browse] then return browse, NW.PROF_BY_KEY[browse], true end
+  if not open and onBook then
+    -- the overview: the last one looked at, else your first profession
+    local k = NW.db and NW.db.settings.profSelected
+    if not (k and NW.PROF_BY_KEY[k]) then
+      k = nil
+      for _, q in ipairs(NW.PROFS) do if q.kind == "craft" and NW.ProfSkill(q.key) then k = q.key break end end
+      if not k then for _, q in ipairs(NW.PROFS) do if NW.ProfSkill(q.key) then k = q.key break end end end
+      k = k or "alchemy"
+    end
+    return k, NW.PROF_BY_KEY[k], true
+  end
   return open, p, false
 end
+local function MSx() return NW.ProfMS end -- the old page's helpers (Professions/UI.lua)
 
 local function money(c) return NW.Money(c, "mid") end
 local function signed(c)
@@ -229,6 +251,14 @@ function build.leveling(key, rank)
   if rank >= to then return out, ("Skill %d. Nothing left to level."):format(rank) end
   local plan = NW.BuildPlan(key, rank, to)
   out.plan, out.to = plan, to
+  -- a tool the plan reaches that isn't in your bags or bank: its own row before that step
+  local toolAt = {}
+  if NW.PlanTools then
+    for _, t in ipairs(NW.PlanTools(key, plan)) do
+      if not t.have then toolAt[t.step] = toolAt[t.step] or {}; table.insert(toolAt[t.step], t) end
+    end
+  end
+  N.saveForAlts(key, rank, to, plan)
   out[#out + 1] = { id = "shop", shop = true, range = "|TInterface\\Icons\\INV_Misc_Bag_08:16:16:0:0:64:64:5:59:5:59|t",
     label = "Shopping list", color = S.gold, right = money(plan.spend or plan.total), gap = 6 }
   local cur
@@ -243,6 +273,11 @@ function build.leveling(key, rank)
         out[#out + 1] = { id = "t:" .. stp.rankUp.name, train = true, step = stp, range = tostring(stp.from),
           label = ("Train %s"):format(stp.rankUp.name), color = S.gold }
       end
+      for _, t in ipairs(toolAt[stp] or {}) do
+        local tn = NW.ItemName(t.item) or (t.recipe and t.recipe.name) or "tool"
+        out[#out + 1] = { id = "tool:" .. t.item, tool = t, toolName = tn, range = tostring(stp.from),
+          label = (t.recipe and "Make " or "Get ") .. tn, color = ORANGE }
+      end
       local r = stp.recipe
       -- as the game's recipe list: [how many your bags can make] after the name;
       -- a recipe you don't have yet is grey
@@ -250,7 +285,7 @@ function build.leveling(key, rank)
       local locked = r and (stp.needsRecipe or stp.fee)
       out[#out + 1] = { id = "s:" .. n .. ":" .. (r and r.name or "-"), step = stp,
         range = ("%d-%d"):format(stp.shownFrom or stp.from, stp.to),
-        label = (r and r.name or "No recipe") .. (can > 0 and (" |cffffffff[%d]|r"):format(can) or ""),
+        label = r and r.name or "No recipe", can = can > 0 and can or nil,
         color = (not r or locked) and S.dim or difficulty(r, math.max(rank, stp.from)),
         right = r and ("x%d"):format(stp.crafts or 0) or "" }
     end
@@ -258,10 +293,30 @@ function build.leveling(key, rank)
   return out
 end
 
+-- Save for alts: this character's shopping list, kept for the Characters tab
+function N.saveForAlts(key, rank, to, plan)
+  local M = MSx()
+  if not (M and M.snapshotShop and NW.AltTracked and NW.ProfSkill(key) and NW.AltTracked(M.charKey(), key)) then return end
+  local list = NW.ShoppingList(key, plan)
+  local seen, n = {}, 0
+  for _, stp in ipairs(plan.steps) do
+    local r = stp.needsRecipe and stp.recipe
+    if r and not seen[r.name] then
+      seen[r.name] = true
+      n = n + 1
+      local id = r.recipeItem
+      table.insert(list, n, { recipe = r, id = id, term = (id and NW.ItemName(id)) or r.name,
+        have = id and math.min(1, NW.ItemCount(id) or 0) or 0 })
+    end
+  end
+  pcall(M.snapshotShop, key, rank, to, plan.spend or plan.total, list, plan)
+end
+
 -- Missing: grouped by where the recipe comes from
 local GROUPS = {
   { "now", "Learn now" }, { "later", "Trainer" }, { "vendor", "Vendor" }, { "merchant", "Merchant's Favor" },
   { "drop", "World drop" }, { "quest", "Quest" }, { "other", "Other" }, { "unknown", "Unknown source" },
+  { "known", "Known" },
 }
 local GROUP_OF = { dim = "later" } -- the two trainer kinds share one heading
 local MISSING_FILTER = {
@@ -278,8 +333,15 @@ function build.missing(key, rank)
   if not (NW.MissingList and NW.RecipeSource) then return out, "Not loaded" end
   local want = FILTER_KINDS[st().missingSource or "all"]
   local by, total = {}, 0
-  for _, r in ipairs(NW.MissingList(key)) do
-    if not r.knownNow and matches(r) then
+  for _, r in ipairs(NW.MissingList(key, search ~= "")) do
+    if r.knownNow then
+      -- a search finds the ones you know too
+      if search ~= "" and matches(r) then
+        by.known = by.known or {}
+        table.insert(by.known, { r = r, source = "Known" })
+        total = total + 1
+      end
+    elseif matches(r) then
       local text, kind = NW.RecipeSource(key, r, rank)
       kind = kind or "other"
       if (want and want[kind]) or (not want and kind ~= "unknown") then
@@ -298,7 +360,7 @@ function build.missing(key, rank)
         for _, e in ipairs(list) do
           local r = e.r
           local req = r.orange or r.yellow
-          local col = (not rank or not req or rank >= req) and S.text or RED
+          local col = r.knownNow and GREEN or (not rank or not req or rank >= req) and S.text or RED
           out[#out + 1] = { id = "m:" .. r.name, recipe = r, source = e.source, range = req and req > 0 and tostring(req) or "?",
             label = r.name, color = col, right = "" }
         end
@@ -362,7 +424,7 @@ function build.profit(key)
   for _, x in ipairs(list) do
     local good = x.profit and x.profit > 0
     out[#out + 1] = { id = "p:" .. x.r.name, profit = x, range = "", narrow = true,
-      label = x.r.name .. (x.count > 0 and (" |cffffffff[%d]|r"):format(x.count) or ""), color = good and S.text or S.dim,
+      label = x.r.name, can = x.count > 0 and x.count or nil, color = good and S.text or S.dim,
       right = x.profit and ((x.unknown and "~" or "") .. signed(x.profit)) or "|cff808080?|r" }
   end
   local empty
@@ -733,6 +795,208 @@ local function guideDetail(d, sum)
   end
 end
 
+------------------------------------------------------------------------
+-- Gathering (Mining, Herbalism, Skinning): the skill brackets, what to gather
+-- in each and where, a route through the zone you pick
+------------------------------------------------------------------------
+local gzone = {} -- [key .. from] = the zone picked for that bracket
+function build.gather(key, rank)
+  local out = {}
+  local g = NW.GATHER_GUIDE and NW.GATHER_GUIDE[key]
+  local M = MSx()
+  if not (g and M and M.bracketItems) then return out, "Not loaded" end
+  local ri = 2
+  for _, b in ipairs(g.brackets) do
+    -- a rank to train before the first bracket that goes past the one before it
+    while NW.RANKS[ri] and b[2] > NW.RANKS[ri - 1].cap do
+      local cap = NW.RANKS[ri - 1].cap
+      out[#out + 1] = { id = "t:" .. NW.RANKS[ri].name, train = true, rankUp = NW.RANKS[ri], range = tostring(cap),
+        label = ("Train %s"):format(NW.RANKS[ri].name), color = (rank and rank > cap) and S.dim or S.gold }
+      ri = ri + 1
+    end
+    local br = { from = b[1], to = b[2], nodes = b[3], zones = b[4], note = b[5], gather = true }
+    local names = {}
+    for _, it in ipairs(M.bracketItems(key, br)) do names[#names + 1] = NW.ItemName(it.id) end
+    local now = rank and rank >= br.from and rank < br.to
+    local id = "b:" .. br.from
+    if now then out.first = id end
+    out[#out + 1] = { id = id, bracket = br, range = ("%d-%d"):format(br.from, br.to),
+      label = #names > 0 and table.concat(names, ", ") or (br.note or ""),
+      color = now and S.text or (rank and rank >= br.to) and S.dim or GREY, right = now and "|cffffd100now|r" or "" }
+  end
+  return out
+end
+
+local function gatherDetail(key, rank, row)
+  local M = MSx()
+  local p = NW.PROF_BY_KEY[key]
+  if row.train then
+    local who, where, mapID, x, y = NW.RankWhere(key, row.rankUp.name)
+    return { icon = p.icon, title = ("Train %s"):format(row.rankUp.name), head = "",
+      sub = who and (where and (who .. "\n" .. where) or who) or "Any trainer", rows = {},
+      b1 = mapID and x and y and { "Show trainer", function() NW.PinMap(mapID, x, y, who) end } or nil }
+  end
+  local b = row.bracket
+  local skill = rank or b.from -- (not learned: as if at the bracket's start)
+  local d = { icon = p.icon, title = ("Skill %d-%d"):format(b.from, b.to), head = "",
+    sub = rank and ("%s %d"):format(p.name, rank) or (p.name .. "  |cff808080Not learned|r"), rows = {} }
+  local R = d.rows
+  local items = M.bracketItems(key, b)
+  local best = M.bestResource(key, b, skill)
+  local ranked = {}
+  if key ~= "skinning" and b.nodes then ranked = M.rankZones(key, b, skill)
+  else for _, z in ipairs(b.zones or {}) do ranked[#ranked + 1] = { name = z } end end
+  local zk = key .. b.from
+  local zsel = ranked[1]
+  for _, e in ipairs(ranked) do if e.name == gzone[zk] then zsel = e end end
+  local zname = zsel and zsel.name
+  local function find(id)
+    if key == "skinning" then
+      if zname and NW.FindMaterialAt and NW.FindMaterialAt(id, "skin", zname) then return end
+      if NW.FindMaterials then NW.FindMaterials("leather", id, "skin") end
+    else
+      if zname and NW.FindMaterialAt and NW.FindMaterialAt(id, "nodes", zname) then return end
+      if NW.FindMaterial then NW.FindMaterial(id, key) end
+    end
+  end
+  R[#R + 1] = { head = key == "skinning" and "Skin" or key == "mining" and "Mine" or "Gather" }
+  for _, it in ipairs(items) do
+    local stt = M.resourceState(key, it, skill, b)
+    local words = stt and M.RES_WORDS[stt]
+    if stt == "red" then words = it.req and words:format(it.req) or "too low" end
+    local info = {}
+    if it.req then info[#info + 1] = tostring(it.req) end
+    if words then info[#info + 1] = ("|cff%s%s|r"):format(M.STATE_HEX[stt] or "808080", words) end
+    local id = it.id
+    R[#R + 1] = { item = { id }, text = NW.ItemName(id) or "", info = table.concat(info, "  "),
+      color = (best and best.id == id and stt ~= "red") and S.gold or S.text, click = function() find(id) end }
+  end
+  if #ranked > 0 then
+    R[#R + 1] = "gap"
+    R[#R + 1] = { head = "Zones" }
+    for i, e in ipairs(ranked) do
+      if i > 8 then break end
+      local mark = e == zsel and "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t " or "      "
+      R[#R + 1] = { mark .. e.name, e.count and (e.count == 0 and "|cff808080none known|r"
+        or ("%d of %d"):format(e.useful or 0, e.count)) or "",
+        click = function() gzone[zk] = e.name; N.Render() end,
+        tip = e.count and function(tt)
+          tt:SetText(e.name, 1, 1, 1)
+          tt:AddDoubleLine("Known spots", e.count, 1, 0.82, 0, 1, 1, 1)
+          tt:AddDoubleLine(("Skill-ups at %d"):format(skill), e.useful or 0, 1, 0.82, 0, 1, 1, 1)
+        end or nil }
+    end
+  end
+  if key == "mining" then
+    local bars = {}
+    for _, r in ipairs(NW.RECIPES.mining or {}) do
+      local learn = r.orange or r.yellow
+      if skill >= learn and r.grey > learn and NW.SkillUpChance(r, skill) > 0 then bars[#bars + 1] = r end
+    end
+    if #bars > 0 then
+      R[#R + 1] = "gap"
+      R[#R + 1] = { head = "Smelting" }
+      for i, r in ipairs(bars) do
+        if i > 4 then break end
+        local make = math.huge
+        for _, re in ipairs(r.reagents) do make = math.min(make, math.floor((NW.ItemCount(re[1]) or 0) / re[2])) end
+        R[#R + 1] = { item = { r.item }, text = r.name, color = difficulty(r, skill),
+          info = make > 0 and make < math.huge and ("[%d]"):format(make * (r.yield or 1)) or "" }
+      end
+    end
+  elseif key == "skinning" then
+    R[#R + 1] = "gap"
+    if rank and M.skinLevel then R[#R + 1] = { ("Creatures up to level %d"):format(M.skinLevel(rank)) } end
+    if b.note then R[#R + 1] = { b.note } end
+  end
+  -- the route through the picked zone; the best resource in Item Finder
+  if key == "skinning" then
+    d.b1 = best and { "Hunting grounds", function() find(best.id) end } or nil
+  else
+    local _, useful = M.rankZones(key, b, skill)
+    local focus, names = {}, {}
+    for _, n in ipairs(b.nodes or {}) do if useful[n] then focus[n] = true; names[#names + 1] = n end end
+    if #names == 0 then for _, n in ipairs(b.nodes or {}) do focus[n] = true; names[#names + 1] = n end end
+    local ok = zsel and zsel.mapID and (zsel.count or 0) > 0
+    d.b1 = { "Build route", ok and NW.ProposeRoute and function()
+      NW.ProposeRoute({ kind = "nodes", src = "nodes", zone = zname, map = zsel.mapID, label = table.concat(names, ", "),
+        opts = { focus = focus }, back = { name = p.name, prof = key } })
+    end or nil }
+    d.b2 = best and { "Item Finder", function() find(best.id) end } or nil
+  end
+  return d
+end
+
+------------------------------------------------------------------------
+-- Characters: the shopping lists your characters saved (Leveling > Shopping
+-- list > Save for alts), what each still needs and what you can mail it
+------------------------------------------------------------------------
+function build.characters()
+  local out = {}
+  local M = MSx()
+  if not (M and M.altPlans) then return out, "Not loaded" end
+  for _, p in ipairs(M.altPlans()) do
+    local prof = NW.PROF_BY_KEY[p.key]
+    local ok, _, all, total, unpriced, left = pcall(M.altEntries, p)
+    if ok then
+      out[#out + 1] = { id = p.ck .. "|" .. p.key, alt = p, all = all, total = total, unpriced = unpriced, left = left,
+        narrow = true, range = prof and prof.icon and ("|T%s:16:16:0:0:64:64:5:59:5:59|t"):format(prof.icon) or "",
+        label = ("%s  |cff808080%s|r"):format(p.label, prof and prof.name or p.key), color = p.me and S.gold or S.text,
+        right = left == 0 and "|cff40bf40Done|r" or money(total) }
+    end
+  end
+  return out, #out == 0 and "No saved lists.\n\nLeveling: Shopping list, Save for alts." or nil
+end
+
+function detail.characters(_, _, row)
+  local M = MSx()
+  local p, s = row.alt, row.alt.s
+  local prof = NW.PROF_BY_KEY[p.key]
+  setHead(prof and prof.icon or "Interface\\Icons\\INV_Misc_QuestionMark", p.label, p.me and S.gold or S.text,
+    ("%s %d - %d\n%s"):format(prof and prof.name or p.key, s.from or 1, s.to or 300, M.updated(s.t)))
+  W.reagentsLabel:SetText("Materials:")
+  -- what it still needs first, then what's covered
+  local items = {}
+  for pass = 1, 2 do
+    for _, e in ipairs(row.all) do
+      if (e.need > 0) == (pass == 1) then
+        if e.id and not e.recipe then
+          items[#items + 1] = { e.id, e.full - e.need, e.full, e.cost }
+        else
+          items[#items + 1] = { e.id, text = e.term or (e.recipe and e.recipe.name) or "?",
+            icon = e.id and NW.ItemIcon(e.id) or "Interface\\Icons\\INV_Scroll_03",
+            right = e.need == 0 and "" or (e.cost and NW.Money(e.cost) or "Recipe") }
+        end
+      end
+    end
+  end
+  fillItems(items)
+  local l = { ("|cffffd100Remaining:|r  %s%s"):format(NW.Money(row.total or 0), (row.unpriced or 0) > 0 and "  |cffff2020+?|r" or "") }
+  local send, types, units = M.altSendable(p, row.all)
+  if types > 0 then l[#l + 1] = ("|cffffd100In your bags:|r  %d"):format(units) end
+  W.stats:SetText(table.concat(l, "\n"))
+  if not p.me then
+    W.map:SetText("Prepare mail")
+    W.map:Show()
+    W.map:SetEnabled(types > 0)
+    W.map.go = function()
+      local msg = M.prepareMail(p)
+      if msg and UIErrorsFrame then UIErrorsFrame:AddMessage(msg, 1, 0.82, 0) end
+    end
+  end
+  W.alt2:SetText(REMOVE or "Remove")
+  W.alt2:Show()
+  W.alt2:SetEnabled(true)
+  W.alt2.go = function()
+    local function go() M.setTracked(p.ck, p.key, false); sel.characters = nil; N.Refresh() end
+    if not (StaticPopup_Show and StaticPopupDialogs) then return go() end
+    StaticPopupDialogs.NODEWALKER_REMOVE_PLAN = StaticPopupDialogs.NODEWALKER_REMOVE_PLAN or {
+      text = "Remove the saved %s plan for %s?", button1 = REMOVE or "Remove", button2 = CANCEL or "Cancel",
+      OnAccept = function(_, data) if data then data() end end, timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3 }
+    StaticPopup_Show("NODEWALKER_REMOVE_PLAN", prof and prof.name or p.key, p.label, go)
+  end
+end
+
 local function ahError()
   if UIErrorsFrame then
     UIErrorsFrame:AddMessage(NW.HasAuctionator and not NW.HasAuctionator() and "Needs Auctionator" or "Open the auction house", 1, 0.1, 0.1)
@@ -791,6 +1055,45 @@ function detail.leveling(key, rank, row)
     W.reagentsLabel:SetText("Materials:")
     fillItems(items)
     W.stats:SetText(("|cffffd100To buy:|r  %s"):format(NW.Money(total)))
+    -- your own profession: keep the list where your other characters see it (Characters)
+    local M = MSx()
+    if M and M.setTracked and NW.ProfSkill(key) then
+      local ck = M.charKey()
+      local on = NW.AltTracked(ck, key)
+      W.alt2:SetText(on and "Saved for alts" or "Save for alts")
+      W.alt2:Show()
+      W.alt2:SetEnabled(true)
+      W.alt2.go = function()
+        M.setTracked(ck, key, not on)
+        if not on then N.saveForAlts(key, rank or 1, rows.to or 300, rows.plan) end
+        N.Render()
+      end
+    end
+    return
+  end
+  if row.tool then
+    local t = row.tool
+    local tr = t.recipe
+    local from = ("Needed in your bags from skill %d"):format(t.step.from)
+    if tr then
+      setHead(NW.ItemIcon(t.item) or recipeIcon(tr), "Make " .. row.toolName, ORANGE, from, t.item)
+      fillItems(reagentItems(tr, 1))
+      local can = NW.CanCraft(key, tr)
+      if can then setCreate(key, tr, math.min(can, 1)); offerRecipe(key, tr) else offerSource(key, tr, rank) end
+    else
+      local v = NW.RecipeVendors and NW.RecipeVendors(t.item)[1]
+      local shown = v and v.ok and v.mapID
+      setHead(NW.ItemIcon(t.item) or "Interface\\Icons\\INV_Misc_QuestionMark", "Get " .. row.toolName, ORANGE,
+        from .. "\n" .. (shown and ("%s, %s"):format(v.name, v.zone) or "Trade Supplies vendors"), t.item)
+      fillItems({})
+      local price = NW.Price(t.item)
+      W.stats:SetText(price and ("|cffffd100Cost:|r  %s"):format(NW.Money(price)) or "")
+      if shown then
+        W.map:SetText("Show vendor")
+        W.map:Show()
+        W.map.go = function() NW.PinMap(v.mapID, v.x, v.y, v.name) end
+      end
+    end
     return
   end
   local stp = row.step
@@ -821,17 +1124,26 @@ function detail.leveling(key, rank, row)
   if stp.spend or stp.cost then l[#l + 1] = ("|cffffd100Cost:|r  %s"):format(NW.Money(stp.spend or stp.cost)) end
   if stp.fee then l[#l + 1] = ("|cffffd100Trainer:|r  %s"):format(NW.Money(stp.fee)) end
   W.stats:SetText(table.concat(l, "\n"))
-  W.note:SetText(stp.needsRecipe and "|cffff8040Needs recipe|r" or (stp.fee and "|cffff8040Learn at trainer|r" or ""))
-  local can = NW.CanCraft(key, r)
-  setCreate(key, r, can and math.min(can, stp.crafts or can) or 0)
-  -- a step you can't craft yet: where its recipe comes from; one you can: its recipe page
-  if stp.needsRecipe or stp.fee then offerSource(key, r, rank) else offerRecipe(key, r) end
+  -- a step you can't craft yet: where its recipe comes from (no Create until you know it);
+  -- one you can: Create and its recipe page
+  if stp.needsRecipe or stp.fee then
+    local src = NW.RecipeSource and NW.RecipeSource(key, r, rank)
+    W.note:SetText(("|cffff8040%s|r%s"):format(stp.needsRecipe and "Needs recipe" or "Learn at trainer",
+      src and src ~= "" and ("  |cffffffff%s|r"):format(src) or ""))
+    W.create:Hide()
+    offerSource(key, r, rank)
+  else
+    W.note:SetText("")
+    local can = NW.CanCraft(key, r)
+    setCreate(key, r, can and math.min(can, stp.crafts or can) or 0)
+    offerRecipe(key, r)
+  end
 end
 
 function detail.missing(key, rank, row)
   local r = row.recipe
   local req = r.orange or r.yellow
-  local color = (not rank or not req or rank >= req) and S.text or RED
+  local color = r.knownNow and GREEN or (not rank or not req or rank >= req) and S.text or RED
   setHead(recipeIcon(r), r.name, color, req and req > 0 and ("Requires skill %d"):format(req) or nil, r.item, r.spell)
   W.reagentsLabel:SetText(REAGENTS)
   fillItems(reagentItems(r, 1))
@@ -854,6 +1166,11 @@ function detail.missing(key, rank, row)
   l[#l + 1] = ("|cffffd100Materials:|r  %s%s%s"):format(NW.Money(total), unknown and "  |cffff2020+?|r" or "",
     buy ~= total and ("   |cffffd100To buy:|r  %s"):format(NW.Money(buy)) or "")
   W.stats:SetText(table.concat(l, "\n"))
+  if r.knownNow then
+    setCreate(key, r, NW.CanCraft(key, r) or 0)
+    offerRecipe(key, r)
+    return
+  end
   -- the vendor or trainer on the map; Search recipe beside Search AH (which finds the materials)
   offerSource(key, r, rank)
 end
@@ -947,7 +1264,10 @@ local function getLine(i)
     b.count:SetPoint("RIGHT", -6, 0)
     b.label = fs(b, font("GameFontHighlight_NoShadow", "GameFontHighlight"))
     b.label:SetPoint("LEFT", b.range, "RIGHT", 4, 0)
-    b.label:SetPoint("RIGHT", b.count, "LEFT", -8, 0)
+    -- [how many you can make]: its own text, so a long name is what gets cut short
+    b.can = fs(b, "GameFontHighlightSmall", "RIGHT")
+    b.can:SetPoint("RIGHT", b.count, "LEFT", -6, 0)
+    b.label:SetPoint("RIGHT", b.can, "LEFT", -4, 0)
     UI.RowHighlight(b)
     b:SetScript("OnClick", function(self)
       -- shift-click links the item, as in the recipe list
@@ -1033,6 +1353,7 @@ function N.Render()
       local c = row.color or S.text
       b.label:SetTextColor(c[1], c[2], c[3])
       b.count:SetText(row.right or "")
+      b.can:SetText(row.can and ("[%d]"):format(row.can) or "")
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", 0, -y)
       b:SetWidth(width)
@@ -1060,11 +1381,19 @@ function N.Render()
     guideDetail(rows.fdetail, rows.sum)
     return
   end
+  if rows.gather and selIndex then
+    setDetailShown(true)
+    W.note:SetText("")
+    W.create:Hide()
+    guideDetail(gatherDetail(key, rank, rows[selIndex]))
+    return
+  end
   hideGuide()
   if selIndex then
     setDetailShown(true)
     W.note:SetText("")
     W.map:Hide()
+    W.map:SetEnabled(true)
     W.create:Hide()
     W.alt:Hide()
     W.stats:SetText("")
@@ -1082,12 +1411,12 @@ function N.Refresh()
   local rank = NW.ProfSkill(key)
 
   -- the rank bar and background follow the profession and your skill, not every redraw
-  local now = key .. ":" .. tostring(rank)
+  local now = key .. ":" .. tostring(rank) .. (browsing and ":b" or "")
   if shownFor ~= now then
     shownFor = now
     local info = not browsing and Professions and Professions.GetProfessionInfo and Professions.GetProfessionInfo()
     if W.bar then W.bar:SetShown(not browsing) end
-    W.barText:SetShown(browsing)
+    W.barText:SetShown(browsing and true or false)
     if browsing then
       W.barText:SetText(("%s  |cff808080%s|r"):format(prof.name, rank and ("%d"):format(rank) or "Not learned"))
     elseif W.bar and W.bar.Update and info then
@@ -1100,8 +1429,9 @@ function N.Refresh()
 
   if not viewOK(key, view) then view = "leveling" end
   if holder.layout then holder.layout(key) end
-  local guide = key == "fishing" and view ~= "cooldowns"
-  local ck = guide and ("f:" .. view) or view
+  local guide = key == "fishing" and view ~= "cooldowns" and view ~= "characters"
+  local gather = view == "leveling" and isGather(key)
+  local ck = guide and ("f:" .. view) or gather and "g:leveling" or view
   for v, list in pairs(controls) do
     if v ~= ck then for _, c in ipairs(list) do c:Hide() end end
   end
@@ -1113,6 +1443,9 @@ function N.Refresh()
 
   if guide then
     rows, emptyText = fishDrive(view)
+  elseif gather then
+    rows, emptyText = build.gather(key, rank)
+    rows.gather = true
   else
     rows, emptyText = build[view](key, rank)
   end
@@ -1345,7 +1678,7 @@ local function buildPage()
   if bar and bar.Update then
     bar.ownerManagesEvents = true
     bar:SetFrameStrata("HIGH")
-    bar:SetPoint("TOPLEFT", 78, -40) -- (a little left of the recipe page's, for the profession picker)
+    bar:SetPoint("TOPLEFT", 66, -40) -- (a little left of the recipe page's, for the profession picker)
     if bar.ExpansionDropdownButton then bar.ExpansionDropdownButton:Hide() end
     if bar.Rank then bar.Rank:SetFrameLevel(bar:GetFrameLevel() + 5) end
     W.bar = bar
@@ -1359,7 +1692,7 @@ local function buildPage()
   W.barText:Hide()
 
   -- every profession, one click away
-  W.picker = menuButton(page, 124, false, function()
+  W.picker = menuButton(page, 148, false, function()
     local _, p = pageKey()
     return p and p.name or "Professions"
   end, function(root)
@@ -1368,16 +1701,17 @@ local function buildPage()
       local rank = NW.ProfSkill(p.key)
       local label = ("|T%s:16:16:0:0:64:64:5:59:5:59|t %s  %s"):format(p.icon, p.name,
         rank and ("|cffffffff%d|r"):format(rank) or "|cff808080Not learned|r")
-      if p.key ~= "fishing" and (p.kind ~= "craft" or not NW.RECIPES[p.key]) then
-        -- gathering has no page here yet: its plan opens in the Nodewalker window
-        root:CreateButton(label, function() NW.OpenProfession(p.key) end)
-      else
-        root:CreateRadio(label, function() return pageKey() == p.key end, function()
-          if p.key == tradeKey() then browse = nil; N.Refresh()
-          elseif rank and N.Open(p.key, view, true) then browse = nil
-          else browse = p.key; sel[view] = nil; N.Refresh() end
-        end)
-      end
+      root:CreateRadio(label, function() return pageKey() == p.key end, function()
+        if p.key == tradeKey() then browse = nil; resync()
+        elseif rank and not isGather(p.key) and N.Open(p.key, view, true) then browse = nil
+        else
+          -- one you can't open (not learned, gathering): its pages all the same
+          browse = p.key
+          if NW.db then st().profSelected = p.key end
+          sel[view] = nil
+          resync()
+        end
+      end)
     end
     root:CreateTitle("Professions")
     for _, p in ipairs(NW.PROFS) do if p.kind == "craft" and not p.secondary then add(p) end end
@@ -1546,25 +1880,38 @@ local function buildPage()
 end
 
 local queued, syncedFor, openKey
+local tradeView -- the tab to come back to after the overview
 local function sync()
   queued = nil
   if not (frame and frame:IsShown()) then return end
-  local book = frame.BookPage and frame.BookPage:IsShown()
+  local book = bookHidden or (frame.BookPage and frame.BookPage:IsShown()) or false
+  if book and not onBook then
+    -- onto the overview: it shows first; the tabs under it open a profession's pages
+    onBook, tradeView = true, view
+    view = "recipes"
+    openKey = nil
+  elseif onBook and not book then
+    onBook = false
+    view = tradeView or view
+  end
   local key = tradeKey()
-  if book or not key then
+  if not book and not key then
     holder:Hide()
     page:Hide()
-    if not book and not frame.CraftingPage:IsShown() then frame.CraftingPage:Show() end
+    if not frame.CraftingPage:IsShown() then frame.CraftingPage:Show() end
     return
   end
   if wantView then view, wantView = wantView, nil end
-  if openKey ~= key then openKey = key; browse = nil end
+  if not book and openKey ~= key then openKey = key; browse = nil end
   -- (the tabs are the shown profession's: the open one, or one being browsed)
   local pk = pageKey() or key
   if not viewOK(pk, view) then view = "leveling" end
   if holder.layout then holder.layout(pk) end
   holder:Show()
   if view ~= "recipes" then
+    if book then
+      if frame.BookPage:IsShown() then bookHidden = true; frame.BookPage:Hide() end
+    end
     if frame.CraftingPage:IsShown() then frame.CraftingPage:Hide() end
     -- rebuild only for another profession or tab (the same one redraws on its own changes)
     local now = pk .. ":" .. view
@@ -1572,12 +1919,15 @@ local function sync()
     syncedFor = now
   else
     page:Hide()
-    if not frame.CraftingPage:IsShown() then frame.CraftingPage:Show() end
+    if book then
+      if not frame.BookPage:IsShown() then bookHidden = false; frame.BookPage:Show() end
+    elseif not frame.CraftingPage:IsShown() then frame.CraftingPage:Show() end
   end
   if PanelTemplates_SetTab and holder.numTabs then
     for i, v in ipairs(VIEWS) do if v == view then PanelTemplates_SetTab(holder, i) end end
   end
 end
+resync = sync
 local function queueSync()
   if queued then return end
   queued = true
@@ -1585,9 +1935,9 @@ local function queueSync()
 end
 
 function N.SetView(v)
-  if v == "recipes" then browse = nil end -- (the game's page is always the open profession)
+  if v == "recipes" and not onBook then browse = nil end -- (the game's page is always the open profession)
   view = v
-  if NW.db then st().nativeView = v end
+  if NW.db and not onBook then st().nativeView = v end
   sync()
 end
 
@@ -1630,9 +1980,14 @@ local function buildTabs()
   -- Fishing has no recipes to miss or sell: those tabs go, the rest close up
   local laidFor
   holder.layout = function(key)
-    local fishing = key == "fishing"
-    if laidFor == fishing then return end
-    laidFor = fishing
+    local kind = (key == "fishing" and "f" or isGather(key) and "g" or "c") .. (onBook and "b" or "")
+    if laidFor == kind then return end
+    laidFor = kind
+    local first = tabsByView.recipes
+    if first then
+      first:SetText(onBook and "Overview" or (PROFESSIONS_RECIPES_TAB_NAME or "Recipes"))
+      if not holder.flat then PanelTemplates_TabResize(first, 0, nil, 70) end
+    end
     if PanelTemplates_SetTab and holder.numTabs then
       for i, v in ipairs(VIEWS) do if v == view then PanelTemplates_SetTab(holder, i) end end
     end
@@ -1669,9 +2024,20 @@ local function buildAll()
   buildTabs()
   buildPage()
   f:HookScript("OnShow", queueSync)
-  f.CraftingPage:HookScript("OnShow", queueSync)
+  -- closed: the overview is the overview again next time
+  f:HookScript("OnHide", function()
+    if onBook then onBook = false; view = tradeView or view end
+    bookHidden = false
+    browse = nil
+  end)
+  -- a profession opened: off the overview
+  f.CraftingPage:HookScript("OnShow", function() bookHidden = false; queueSync() end)
   if f.BookPage then
-    f.BookPage:HookScript("OnShow", queueSync)
+    -- (shown by the game, not by the Overview tab here: the overview itself)
+    f.BookPage:HookScript("OnShow", function()
+      if bookHidden then bookHidden = false; view = "recipes" end
+      queueSync()
+    end)
     f.BookPage:HookScript("OnHide", queueSync)
   end
   if f:IsShown() then queueSync() end
@@ -1693,7 +2059,8 @@ end
 function N.Open(key, v, fishingToo)
   key = key or NW.currentTradeKey
   local p = key and NW.PROF_BY_KEY[key]
-  if not (p and (p.kind == "craft" or key == "fishing") and NW.ProfSkill(key)) then return false end
+  if not p then return false end
+  if not ((p.kind == "craft" or key == "fishing") and NW.ProfSkill(key)) then return N.Browse(key, v) end
   -- (a link to the fishing journal or plan opens that tab)
   if key == "fishing" and not v and NW.db then
     local t = st().fishTab
@@ -1715,6 +2082,29 @@ function N.Open(key, v, fishingToo)
   end
   local ok, res = pcall(T.OpenTradeSkill, line)
   if not ok or res == false then wantView = nil return false end
+  return true
+end
+
+-- A profession with no window of its own (gathering, one you haven't learned), or Characters:
+-- its pages beside the open profession, else on the overview
+function N.Browse(key, v)
+  if InCombatLockdown and InCombatLockdown() then
+    if UIErrorsFrame then UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT or "Not in combat", 1, 0.1, 0.1) end
+    return true
+  end
+  local f = _G.ProfessionsFrame
+  if not f and ProfessionsFrame_LoadUI then pcall(ProfessionsFrame_LoadUI); f = _G.ProfessionsFrame end
+  if not (f and f.BookPage and f.SelectBookPage and buildAll()) then return false end
+  v = (v and LABELS[v] and viewOK(key, v)) and v or "leveling"
+  if not f:IsShown() then
+    if not (ShowUIPanel and pcall(ShowUIPanel, f) and f:IsShown()) then return false end
+    if not f.BookPage:IsShown() then pcall(f.SelectBookPage, f) end
+    if not f.BookPage:IsShown() then HideUIPanel(f) return false end
+  end
+  browse = key
+  if NW.db then st().profSelected = key end
+  wantView = v
+  sync()
   return true
 end
 
@@ -1869,11 +2259,18 @@ NW.On("TRADE_SKILL_SHOW", onTradeSoon)
 NW.On("TRADE_SKILL_DATA_SOURCE_CHANGED", onTradeSoon)
 NW.On("TRADE_SKILL_LIST_UPDATE", function() if frame then queueSync() end end)
 NW.On("ADDON_LOADED", function(name) if name == "Blizzard_Professions" then C_Timer.After(0, buildAll) end end)
-local pending
+local pending, lastGuide = nil, 0
 local function later()
   if pending or not (page and page:IsShown()) then return end
   pending = true
-  C_Timer.After(0.4, function() pending = nil; N.Refresh() end)
+  -- the fishing guide re-plans on every catch: at most once in 15 seconds
+  local wait = 0.4
+  if pageKey() == "fishing" and FISH_ONLY[view] then wait = math.max(0.4, 15 - (GetTime() - lastGuide)) end
+  C_Timer.After(wait, function()
+    pending = nil
+    lastGuide = GetTime()
+    N.Refresh()
+  end)
 end
 N.Later = later
 -- (recipe, skill and price changes redraw through NW.InvalidatePlans; bags update the counts)

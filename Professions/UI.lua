@@ -3844,13 +3844,13 @@ MS.SOURCE_FILTER = {
 }
 
 local missing = {}
-local function buildMissing(key)
+local function buildMissing(key, withKnown)
   local known = NW.charDB.known[key] or {}
   local rank = NW.ProfSkill(key)
   local out, have = {}, {}
   local scan = NW.charDB.recipeScan[key]
   -- searching shows recipes you know too
-  local all = searchText ~= ""
+  local all = withKnown or searchText ~= ""
   for _, list in ipairs({ NW.RECIPES[key] or {}, NW.CATALOG[key] or {} }) do
     for _, r in ipairs(list) do
       have[r.name] = true
@@ -6775,5 +6775,6 @@ function MS.cdDraw()
 end
 
 -- for the game-window pages (Professions/Native.lua)
-NW.MissingList = function(key) return buildMissing(key) end
+NW.MissingList = function(key, withKnown) return buildMissing(key, withKnown) end
+NW.ProfMS = MS
 NW.RecipeSource = function(key, r, rank) return MS.shortSource(key, r, rank) end

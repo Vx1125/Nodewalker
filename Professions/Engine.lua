@@ -452,7 +452,15 @@ end
 local lastScan = 0
 local function scanTradeSkill()
   if not NW.db then return end
-  if GetTime() - lastScan < 2 then return end
+  if GetTime() - lastScan < 2 then
+    -- too soon after the last one: once more when the wait is over (a recipe just learned
+    -- isn't in a scan made the moment before)
+    if not NW.scanAgain then
+      NW.scanAgain = true
+      C_Timer.After(2.1, function() NW.scanAgain = nil; NW.RescanTrade() end)
+    end
+    return
+  end
   lastScan = GetTime()
   if modernScan() then return end
   -- Classic-style API: only the recipes you know
@@ -672,6 +680,7 @@ local function scanMerchant()
   NW.InvalidatePlans()
 end
 
+NW.RescanTrade = function() scanTradeSkill(); NW.InvalidatePlans(true) end
 NW.On("TRADE_SKILL_SHOW", function() C_Timer.After(0.5, scanTradeSkill) end)
 NW.On("TRADE_SKILL_UPDATE", function() scanTradeSkill(); NW.InvalidatePlans() end)
 NW.On("TRADE_SKILL_LIST_UPDATE", function() scanTradeSkill(); NW.InvalidatePlans() end)
@@ -1275,7 +1284,7 @@ end
 local function kitSig(key)
   local s = NW.db.settings
   local sell = key ~= "cooking" and s.planSellBack or false
-  return "k5|" .. (s.planStrategy or "") .. "|" .. tostring(sell) .. "|" .. (s.planRecipeItems and "r" or "") .. (s.planFavor and "f" or "")
+  return "k6|" .. (s.planStrategy or "") .. "|" .. tostring(sell) .. "|" .. (s.planRecipeItems and "r" or "") .. (s.planFavor and "f" or "")
     .. "|" .. (key == "cooking" and NW.CookAllow and NW.CookAllowKey() or "")
 end
 -- The baseline kit: one plan from 1 to 300 at today's prices, ignoring
@@ -1447,6 +1456,9 @@ function NW.BuildPlan(key, from, to)
   for i, r in ipairs(recipes) do bound[reqI[i]] = true bound[r.grey] = true end
   -- pick the cheapest recipe for each skill point
   local pick = {}
+  -- a recipe the plan has moved on from doesn't come back later (Fine Leather Boots at 65,
+  -- then again at 95), unless nothing else still gives skill-ups
+  local gone, lastBest = {}, nil
   local gaps = 0
   local costAt = {} -- [sk][i] = cost per point of every recipe that could do it
   local stickyI, stickyC, stickyNeeds
@@ -1493,6 +1505,7 @@ function NW.BuildPlan(key, from, to)
         if allow and avail ~= nil and not allow(r, sk) then avail = nil end
         -- a recipe your reputation can't buy yet: Merchant's Favor or the recipe item's faction (unless you know it)
         if avail ~= nil and favI[i] then avail = nil end
+        if gone[i] and pass < 3 then avail = nil end
         local needsRecipe = not avail
         -- pass 1 also weighs the recipes to buy (in their own best, b2): no second pass over everything
         if avail ~= nil and (avail or pass >= 1 or s.planRecipeItems) and reqI[i] <= sk then
@@ -1561,6 +1574,10 @@ function NW.BuildPlan(key, from, to)
       end
     end
     pick[sk] = best and { i = best, needs = bestNeeds } or false
+    if best then
+      if lastBest and lastBest ~= best then gone[lastBest] = true end
+      lastBest = best
+    end
     if not best then gaps = gaps + 1 end
   end
 
@@ -1671,8 +1688,9 @@ function NW.BuildPlan(key, from, to)
         or (NW.FavorBlocked and NW.FavorBlocked(r) and not isKnown(key, r))) then r = nil end
       if r then
         for sk = math.max(from, ks[1]), math.min(to, ks[2]) - 1 do
-          -- (not where it would need its own trip to the trainer: the fresh pick stands)
-          if required(key, r) <= sk and NW.SkillUpChance(r, sk) > 0 and not tripAt(i, sk) then
+          -- (a trainer trip included: the locked plan already weighed it. The fresh pick bends
+          -- to what's in your bags, so buying for a step made that step longer each time.)
+          if required(key, r) <= sk and NW.SkillUpChance(r, sk) > 0 then
             local wasGap = not pick[sk]
             pick[sk] = { i = i, needs = not (isKnown(key, r) or r.src == "trainer" or r.src == "rank") }
             if wasGap then gaps = gaps - 1 end
@@ -1709,8 +1727,9 @@ function NW.BuildPlan(key, from, to)
   end
   -- a step of the locked plan shows where the plan starts it, not your skill
   if kit then
-    for _, st in ipairs(steps) do
-      if st.recipe then
+    -- (the step you're on only: a later one starts where the step before it ends)
+    for sn, st in ipairs(steps) do
+      if st.recipe and sn == 1 then
         for n, ks in ipairs(kit.steps) do
           if ks[3] == st.recipe.name and ks[1] <= st.from and st.from < ks[2] then
             local s0 = ks[1]
