@@ -527,19 +527,9 @@ local SKILL_HEX = { red = "ff4040", orange = "ff8040", yellow = "ffe633", green 
 local NODE_X = COL_X[1]
 local NODE_W = 1020 - NODE_X - 24
 -- search, then a section each for Herbalism and Mining (one open at a time, or every match while searching)
-local nodeSearch = CreateFrame("EditBox", nil, nodesPage, "BackdropTemplate")
-nodeSearch:SetSize(200, 22)
-nodeSearch:SetPoint("TOPLEFT", NODE_X, -10)
-UI.Flat(nodeSearch, S.sunk, S.edge)
-nodeSearch:SetFontObject(ChatFontNormal)
-nodeSearch:SetTextInsets(8, 8, 0, 0)
-nodeSearch:SetAutoFocus(false)
-nodeSearch:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
-nodeSearch:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-nodeSearch:SetScript("OnTextChanged", function() refreshNodes() end)
-local searchHint = UI.Text(nodeSearch, 12, S.dim)
-searchHint:SetPoint("LEFT", 8, 0)
-searchHint:SetText("Search")
+local nodeSearch = UI.EditBox(nodesPage, 200, 20, true)
+nodeSearch:SetPoint("TOPLEFT", NODE_X, -11)
+nodeSearch:HookScript("OnTextChanged", function() refreshNodes() end)
 
 local sections = {}
 local function section(kind, title, ncols)
@@ -668,7 +658,6 @@ section("ore", "Mining", 2)
 refreshNodes = function()
   if not nodesPage:IsVisible() then return end
   local q = (nodeSearch:GetText() or ""):lower()
-  searchHint:SetShown(q == "" and not nodeSearch:HasFocus())
   local open = s().nodesOpen
   if open ~= "herb" and open ~= "ore" then
     open = (NW.GetSkill("herb") == nil and NW.GetSkill("ore") ~= nil) and "ore" or "herb"
@@ -721,8 +710,6 @@ refreshNodes = function()
   end
   NW.SetWindowSubtitle(hidden > 0 and (hidden .. " hidden") or "Showing everything")
 end
-nodeSearch:SetScript("OnEditFocusGained", function() searchHint:Hide() end)
-nodeSearch:SetScript("OnEditFocusLost", function() refreshNodes() end)
 NW.RefreshNodeOptions = function() if nodesPage:IsVisible() then refreshNodes() end end
 
 ------------------------------------------------------------------------

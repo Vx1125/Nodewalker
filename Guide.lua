@@ -271,33 +271,18 @@ end
 -- Left: search, category, filters, the materials
 ------------------------------------------------------------------------
 local ROUTES_W = 72
-local search = CreateFrame("EditBox", nil, page, "BackdropTemplate")
-search:SetSize(L_W - ROUTES_W - 6, 24)
-search:SetPoint("TOPLEFT", 16, -8)
-UI.Flat(search, S.sunk, S.edge)
-search:SetFont(UI.FONT, 12, "")
-search:SetTextColor(unpack(S.text))
-search:SetTextInsets(22, 8, 0, 0)
-search:SetAutoFocus(false)
+local search = UI.EditBox(page, L_W - ROUTES_W - 6, 20, true)
+search:SetPoint("TOPLEFT", 16, -10)
 search:SetMaxLetters(40)
+-- (the hint says what it finds: items and recipes)
+if search.Instructions then search.Instructions:SetText("Search items and recipes") end
 -- Routes: your saved routes and the one you're on, no material needed
-W.routes = UI.Button(page, "Routes", ROUTES_W, function() if NW.ShowRoutes then NW.ShowRoutes(false) end end, 24)
+W.routes = UI.Button(page, "Routes", ROUTES_W, function() if NW.ShowRoutes then NW.ShowRoutes(false) end end, 22)
 W.routes:SetPoint("LEFT", search, "RIGHT", 6, 0)
 UI.Tip(W.routes, "Routes", "Saved routes, the route where you are, and the editor.")
-local sIcon = search:CreateTexture(nil, "ARTWORK")
-sIcon:SetSize(13, 13)
-sIcon:SetPoint("LEFT", 6, 0)
-sIcon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
-sIcon:SetVertexColor(unpack(S.dim))
-local sHint = UI.Text(search, 12, S.disabled)
-sHint:SetPoint("LEFT", 22, 0)
-sHint:SetText("Search items and recipes")
 local searchText = ""
-search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
-search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-search:SetScript("OnTextChanged", function(self, userInput)
+search:HookScript("OnTextChanged", function(self, userInput)
   local t = self:GetText() or ""
-  sHint:SetShown(t == "")
   if t ~= searchText then
     searchText = t
     -- typed by you: a new browse (code clears the search through clearSearch)
@@ -312,14 +297,12 @@ local function clearSearch()
   if searchText == "" and (search:GetText() or "") == "" then return end
   searchText = ""
   search:SetText("")
-  sHint:Show()
 end
 -- put a search back (Back to where a reagent link came from)
 function W.setSearch(t)
   t = t or ""
   searchText = t
   search:SetText(t)
-  sHint:SetShown(t == "")
 end
 
 -- Category: a button that opens the list of categories

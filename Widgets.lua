@@ -738,6 +738,9 @@ end
 ------------------------------------------------------------------------
 -- Edit box: the game's input box, or its search box (magnifier and clear X)
 ------------------------------------------------------------------------
+-- A search box keeps the game's behaviour: Escape and Enter only drop the focus, the X clears it,
+-- the grey hint (e.Instructions, SEARCH by default) shows while it's empty. Hook OnTextChanged
+-- rather than set it: the template's own handler shows the X and the hint.
 function UI.EditBox(parent, w, h, search)
   local e = make("EditBox", nil, parent, search and "SearchBoxTemplate" or "InputBoxTemplate")
   if not e then
@@ -745,6 +748,16 @@ function UI.EditBox(parent, w, h, search)
     UI.Flat(e, S.sunk, S.edge)
     e:SetFontObject("ChatFontNormal")
     e:SetTextInsets(6, 6, 0, 0)
+    if search then
+      local hint = UI.Text(e, 10, S.disabled)
+      hint:SetPoint("LEFT", 6, 0)
+      hint:SetText(SEARCH or "Search")
+      e.Instructions = hint
+      local function update(self) hint:SetShown((self:GetText() or "") == "" and not self:HasFocus()) end
+      e:SetScript("OnTextChanged", update)
+      e:SetScript("OnEditFocusGained", update)
+      e:SetScript("OnEditFocusLost", update)
+    end
   end
   e:SetSize(w, h or 20)
   e:SetAutoFocus(false)
