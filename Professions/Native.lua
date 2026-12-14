@@ -51,7 +51,18 @@ local function recipeIcon(r)
 end
 
 local function tradeKey()
-  local key = NW.currentTradeKey
+  local T = C_TradeSkillUI
+  -- someone else's profession (a link, the guild, an NPC): the game's page only
+  if T then
+    for _, fn in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsNPCCrafting" }) do
+      if T[fn] then
+        local ok, v = pcall(T[fn])
+        if ok and v then return nil end
+      end
+    end
+  end
+  -- what the window shows now; the last scan only when the game doesn't say
+  local key = (NW.OpenTradeKey and NW.OpenTradeKey()) or NW.currentTradeKey
   local p = key and NW.PROF_BY_KEY[key]
   if p and p.kind == "craft" and NW.RECIPES[key] then return key, p end
 end
@@ -995,7 +1006,7 @@ local function buildPage()
   end)
 end
 
-local queued
+local queued, syncedFor
 local function sync()
   queued = nil
   if not (frame and frame:IsShown()) then return end
@@ -1011,7 +1022,10 @@ local function sync()
   holder:Show()
   if view ~= "recipes" then
     if frame.CraftingPage:IsShown() then frame.CraftingPage:Hide() end
-    if page:IsShown() then N.Refresh() else page:Show() end
+    -- rebuild only for another profession or tab (the same one redraws on its own changes)
+    local now = key .. ":" .. view
+    if not page:IsShown() then page:Show() elseif syncedFor ~= now then N.Refresh() end
+    syncedFor = now
   else
     page:Hide()
     if not frame.CraftingPage:IsShown() then frame.CraftingPage:Show() end
@@ -1112,7 +1126,7 @@ function N.Open(key, v)
   if not (p and p.kind == "craft" and NW.ProfSkill(key)) then return false end
   wantView = (v == "recipes" or LABELS[v]) and v or "leveling"
   local f = _G.ProfessionsFrame
-  if f and f:IsShown() and NW.currentTradeKey == key and not (f.BookPage and f.BookPage:IsShown()) then
+  if f and f:IsShown() and tradeKey() == key and not (f.BookPage and f.BookPage:IsShown()) then
     if buildAll() then local w = wantView; wantView = nil; N.SetView(w) end
     return true
   end
@@ -1270,8 +1284,15 @@ end
 local function onTrade()
   if buildAll() then queueSync() end
 end
-NW.On("TRADE_SKILL_SHOW", function() C_Timer.After(0.1, onTrade) end)
-NW.On("TRADE_SKILL_DATA_SOURCE_CHANGED", function() C_Timer.After(0.1, onTrade) end)
+-- right away, and once more when the profession's data has settled (quick switching
+-- between professions can leave the first look at the one before)
+local function onTradeSoon()
+  C_Timer.After(0.1, onTrade)
+  C_Timer.After(0.8, onTrade)
+end
+NW.On("TRADE_SKILL_SHOW", onTradeSoon)
+NW.On("TRADE_SKILL_DATA_SOURCE_CHANGED", onTradeSoon)
+NW.On("TRADE_SKILL_LIST_UPDATE", function() if frame then queueSync() end end)
 NW.On("ADDON_LOADED", function(name) if name == "Blizzard_Professions" then C_Timer.After(0, buildAll) end end)
 local pending
 local function later()

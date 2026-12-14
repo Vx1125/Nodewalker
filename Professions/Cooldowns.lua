@@ -106,6 +106,15 @@ local function fromScan()
   if not (NW.db and NW.charDB) then return end
   local key = NW.currentTradeKey
   local T = C_TradeSkillUI
+  -- only while the window really shows that profession, loaded: asked about another
+  -- profession's recipe (you switched since the scan) the game answers nothing, which
+  -- would read as "ready"
+  local open = NW.OpenTradeKey and NW.OpenTradeKey()
+  if open and open ~= key then return end
+  if T and T.IsTradeSkillReady then
+    local ok, ready = pcall(T.IsTradeSkillReady)
+    if ok and not ready then return end
+  end
   local scan = key and NW.charDB.recipeScan and NW.charDB.recipeScan[key]
   if not scan then return end
   local c = mine()

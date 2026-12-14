@@ -100,6 +100,21 @@ end
 local SKILL_LINE = { alchemy = 171, blacksmithing = 164, enchanting = 333, engineering = 202, leatherworking = 165,
   tailoring = 197, cooking = 185, firstaid = 129, mining = 186, herbalism = 182, skinning = 393, fishing = 356 }
 NW.SKILL_LINE = SKILL_LINE
+-- The profession the window shows right now, asked of the game (not the last scan,
+-- which lags when you switch professions quickly). nil when the game doesn't say.
+local KEY_BY_LINE
+function NW.OpenTradeKey()
+  local T = C_TradeSkillUI
+  if not (T and T.GetBaseProfessionInfo) then return nil end
+  local ok, info = pcall(T.GetBaseProfessionInfo)
+  local id = ok and info and info.professionID
+  if not id or id == 0 then return nil end
+  if not KEY_BY_LINE then
+    KEY_BY_LINE = {}
+    for k, line in pairs(SKILL_LINE) do KEY_BY_LINE[line] = k end
+  end
+  return KEY_BY_LINE[id]
+end
 local lineMemo = {}
 function NW.RecipeLineIs(id, key, baseID, baseName)
   local T = C_TradeSkillUI
