@@ -1259,6 +1259,20 @@ function NW.CentaurRecipe(r)
   end
   return ok, table.concat(parts, " or ") .. "  ·  Carved Centaur Totems"
 end
+-- Take a recipe out of this character's plans, or put it back
+function NW.SkipRecipe(key, name, on)
+  NW.charDB.planSkip = NW.charDB.planSkip or {}
+  local t = NW.charDB.planSkip[key] or {}
+  NW.charDB.planSkip[key] = t
+  t[name] = on and true or nil
+  NW.InvalidatePlans()
+end
+function NW.SkippedRecipes(key)
+  local out = {}
+  for name in pairs(NW.charDB.planSkip and NW.charDB.planSkip[key] or {}) do out[#out + 1] = name end
+  table.sort(out)
+  return out
+end
 function NW.SlowRecipe(r)
   if NW.CentaurRecipe(r) == false then return true end
   if not NW.db.settings.planFavor and r.where then
@@ -1426,8 +1440,11 @@ function NW.BuildPlan(key, from, to)
     return true
   end
   local onceOf, buyOf = {}, {} -- buyOf: a recipe item with a real price
+  local skipped = NW.charDB.planSkip and NW.charDB.planSkip[key] or {}
   for i, r in ipairs(recipes) do
-    if isKnown(key, r) then
+    if skipped[r.name] then
+      onceOf[i] = 1e9 -- you took it out of the plan (Options: Skip)
+    elseif isKnown(key, r) then
       onceOf[i] = 0
     elseif NW.NotYet(r) then
       onceOf[i] = 1e9 -- can't be learned yet
@@ -1445,7 +1462,8 @@ function NW.BuildPlan(key, from, to)
       if priced then buyOf[i] = price end
       -- not on the auction house: plan it only if a vendor on your side (or a neutral one) sells it; a drop,
       -- the other faction's vendor or no source at all (seasonal, removed, unknown) isn't a plan step
-      if not priced and not r.scanned and not NW.OwnVendor(r) then onceOf[i] = 1e9 end
+      -- (a recipe the game lists but the data has no item for stays in: its source is unknown, not a drop)
+      if not priced and not NW.OwnVendor(r) and (r.recipeItem or not r.scanned) then onceOf[i] = 1e9 end
     end
   end
   local owned = {}

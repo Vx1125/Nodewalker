@@ -1081,6 +1081,7 @@ end
 
 function detail.leveling(key, rank, row)
   W.reagentsLabel:SetText(REAGENTS)
+  N.curRecipe = (row.step and not row.prep and not row.train and row.step.recipe) or nil
   if row.shop then
     setHead("Interface\\Icons\\INV_Misc_Bag_08", "Shopping list", S.gold, ("Whole plan to %d"):format(rows.to or 300))
     local list, total = NW.ShoppingList(key, rows.plan)
@@ -1637,6 +1638,18 @@ local function buildControls(list)
     root:CreateCheckbox("Include purchasable recipes", function() return st().planRecipeItems end, function() st().planRecipeItems = not st().planRecipeItems; changed() end)
     root:CreateCheckbox("Merchant's Favor recipes", function() return st().planFavor end, function() st().planFavor = not st().planFavor; changed() end)
     root:CreateCheckbox("Use what's in my bags", function() return st().planUseBags ~= false end, function() st().planUseBags = st().planUseBags == false; changed() end)
+    -- a recipe you can't get (none on the auction house): out of the plan, until you put it back
+    local cur = N.curRecipe
+    local skippedNow = key and NW.SkippedRecipes and NW.SkippedRecipes(key) or {}
+    if (cur and key) or #skippedNow > 0 then
+      root:CreateDivider()
+      if cur and key then
+        root:CreateButton(("Skip %s"):format(cur.name), function() NW.SkipRecipe(key, cur.name, true); sel.leveling = nil; N.Refresh() end)
+      end
+      for _, name in ipairs(skippedNow) do
+        root:CreateCheckbox(("Skipped: %s"):format(name), function() return true end, function() NW.SkipRecipe(key, name, false); N.Refresh() end)
+      end
+    end
     root:CreateDivider()
     root:CreateButton("Re-plan at today's prices", function() if key then NW.RebuildKit(key) end; changed() end)
   end)
