@@ -320,6 +320,15 @@ function N.saveForAlts(key, rank, to, plan)
   pcall(M.snapshotShop, key, rank, to, plan.spend or plan.total, list, plan)
 end
 
+-- What a recipe makes, in its quality's colour (white, green, blue, purple); an enchant is white
+local function qualityColor(r)
+  local id = r and r.item
+  local q = id and ((C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)) or (GetItemInfo and select(3, GetItemInfo(id))))
+  local c = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+  if c then return { c.r, c.g, c.b } end
+  return S.text
+end
+
 -- Missing: grouped by where the recipe comes from
 local GROUPS = {
   { "now", "Learn now" }, { "later", "Trainer" }, { "vendor", "Vendor" }, { "merchant", "Merchant's Favor" },
@@ -368,9 +377,11 @@ function build.missing(key, rank)
         for _, e in ipairs(list) do
           local r = e.r
           local req = r.orange or r.yellow
-          local col = r.knownNow and GREEN or (not rank or not req or rank >= req) and S.text or RED
-          out[#out + 1] = { id = "m:" .. r.name, recipe = r, source = e.source, range = req and req > 0 and tostring(req) or "?",
-            label = r.name, color = col, right = "" }
+          -- the name in the item's quality; a skill you don't have yet is red
+          local low = rank and req and rank < req
+          local need = req and req > 0 and tostring(req) or "?"
+          out[#out + 1] = { id = "m:" .. r.name, recipe = r, source = e.source, range = low and ("|cffff2020%s|r"):format(need) or need,
+            label = r.name, color = qualityColor(r), right = "" }
         end
       end
     end
@@ -1161,8 +1172,8 @@ end
 function detail.missing(key, rank, row)
   local r = row.recipe
   local req = r.orange or r.yellow
-  local color = r.knownNow and GREEN or (not rank or not req or rank >= req) and S.text or RED
-  setHead(recipeIcon(r), r.name, color, req and req > 0 and ("Requires skill %d"):format(req) or nil, r.item, r.spell)
+  local low = rank and req and rank < req
+  setHead(recipeIcon(r), r.name, qualityColor(r), req and req > 0 and ((low and "|cffff2020%s|r" or "%s"):format(("Requires skill %d"):format(req))) or nil, r.item, r.spell)
   W.reagentsLabel:SetText(REAGENTS)
   fillItems(reagentItems(r, 1))
   local l = { ("|cffffd100Source:|r  %s"):format(row.source or "Unknown") }
