@@ -33,6 +33,9 @@ T.case("overlay destination and reuse "..tostring(templates),{templates=template
   local lines=up(up(draw,"getLine"),"lines")
   T.eq(lines[1]:GetThickness(),4,"forward leg")
   T.ok(lines[2]:GetThickness()<4)
+  local ticks=up(up(draw,"drawTick"),"ticks")
+  T.eq(#ticks,6,"one double and one single chevron")
+  T.ok(ticks[1].under:GetThickness()>ticks[1]:GetThickness())
   local marks=up(up(draw,"getMarker"),"markers")
   T.eq(marks[1]:GetWidth(),28)
   T.eq(marks[2]:GetWidth(),34)
@@ -52,10 +55,12 @@ T.case("overlay destination and reuse "..tostring(templates),{templates=template
   NW.DrawOverlay()
   T.ok(lines[2]:GetThickness()<4,"picked stops lose gold")
   T.eq(marks[2]:GetWidth(),12)
+  T.ok(not ticks[5]:IsShown() and not ticks[5].under:IsShown(),"hide extra chevron and outline")
   T.ok(not NW.overlayDestination,"compass must not highlight a picked stop")
   NW.db.routes[85]=nil
   NW.DrawOverlay()
   T.ok(not marks[1]:IsShown())
+  T.ok(not ticks[1]:IsShown() and not ticks[1].under:IsShown(),"no stale direction marks")
   map=nil
   NW.DrawOverlay()
   T.ok(not up(draw,"player"):IsShown())

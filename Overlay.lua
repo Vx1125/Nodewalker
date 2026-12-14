@@ -520,17 +520,28 @@ end
 
 -- Short white strokes for the arrowheads on the route
 local ticks, tickCount = {}, 0
-local function getTick()
+local function drawTick(x, y, ex, ey, alpha)
   tickCount = tickCount + 1
   local l = ticks[tickCount]
   if not l then
-    l = lineLayer:CreateLine(nil, "ARTWORK", nil, 2)
+    l = lineLayer:CreateLine(nil, "ARTWORK", nil, 3)
+    l.under = lineLayer:CreateLine(nil, "ARTWORK", nil, 2)
     l:SetThickness(2)
-    if l.AddMaskTexture then pcall(l.AddMaskTexture, l, lineMask) end
+    l.under:SetThickness(4.5)
+    if l.AddMaskTexture then
+      pcall(l.AddMaskTexture, l, lineMask)
+      pcall(l.under.AddMaskTexture, l.under, lineMask)
+    end
     ticks[tickCount] = l
   end
+  l.under:SetColorTexture(0.035, 0.025, 0.015, alpha)
+  l.under:SetStartPoint("CENTER", pan, x, y)
+  l.under:SetEndPoint("CENTER", pan, ex, ey)
+  l.under:Show()
+  l:SetColorTexture(1, 1, 1, alpha)
+  l:SetStartPoint("CENTER", pan, x, y)
+  l:SetEndPoint("CENTER", pan, ex, ey)
   l:Show()
-  return l
 end
 
 -- Markers are reused frame to frame rather than hidden and shown again,
@@ -545,7 +556,7 @@ local function finishPools()
     if m:IsShown() then m:Hide(); m.info = nil end
   end
   for i = lineCount + 1, #lines do lines[i]:Hide(); lines[i].under:Hide() end
-  for i = tickCount + 1, #ticks do ticks[i]:Hide() end
+  for i = tickCount + 1, #ticks do ticks[i]:Hide(); ticks[i].under:Hide() end
 end
 
 local tipRefresh = 0
@@ -1104,16 +1115,17 @@ local function drawInner(force)
       -- an arrowhead mid-piece shows which way the loop runs
       if alpha > 0.6 and len > 70 then
         local mx, my = (ax + bx) / 2, (ay + by) / 2
-        local t1, t2 = getTick(), getTick()
-        local c, sn = math.cos(2.6), math.sin(2.6) -- about 150 degrees back from the heading
         if reverse then ux, uy = -ux, -uy end
-        local w = active and 10 or 8
-        t1:SetColorTexture(1, 1, 1, alpha)
-        t2:SetColorTexture(1, 1, 1, alpha)
-        t1:SetStartPoint("CENTER", pan, mx, my)
-        t1:SetEndPoint("CENTER", pan, mx + (ux * c - uy * sn) * w, my + (ux * sn + uy * c) * w)
-        t2:SetStartPoint("CENTER", pan, mx, my)
-        t2:SetEndPoint("CENTER", pan, mx + (ux * c + uy * sn) * w, my + (-ux * sn + uy * c) * w)
+        -- A double chevron identifies the active leg even in greyscale.
+        local count = active and 2 or 1
+        local back, side = active and 8 or 7, active and 6 or 5
+        for k = 1, count do
+          local offset = (k - (count + 1) / 2) * 10 + back / 2
+          local x, y = mx + ux * offset, my + uy * offset
+          local tx, ty = x - ux * back, y - uy * back
+          drawTick(x, y, tx - uy * side, ty + ux * side, alpha)
+          drawTick(x, y, tx + uy * side, ty - ux * side, alpha)
+        end
       end
     end
     for i = 1, n do
