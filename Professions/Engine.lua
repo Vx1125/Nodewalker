@@ -2115,10 +2115,27 @@ local function bagCount(id)
 end
 
 -- The game's ID for a recipe you know, from the last look at the profession
+local liveMiss = {} -- [name] = when the open profession was last asked and didn't have it
 local function knownRecipe(key, r)
   local scan = NW.charDB and NW.charDB.recipeScan[key]
   local e = scan and scan[r.name]
   if e and e.learned and e.id then return e end
+  -- The last scan doesn't have it as learned (a recipe learned a moment ago, a scan cut short):
+  -- ask the open profession itself, so Create never sits at 0 for a recipe you know.
+  local T = C_TradeSkillUI
+  if not (T and T.GetAllRecipeIDs and T.GetRecipeInfo and NW.OpenTradeKey and NW.OpenTradeKey() == key) then return nil end
+  local now = GetTime()
+  if liveMiss[r.name] and now - liveMiss[r.name] < 3 then return nil end
+  local ok, ids = pcall(T.GetAllRecipeIDs)
+  for _, id in ipairs(ok and ids or {}) do
+    local ok2, info = pcall(T.GetRecipeInfo, id)
+    if ok2 and info and info.name == r.name and info.learned then
+      local found = { id = id, icon = info.icon, learned = true, diff = info.relativeDifficulty }
+      if scan then scan[r.name] = found end
+      return found
+    end
+  end
+  liveMiss[r.name] = now
 end
 
 -- How many you could make right now from your bags; nil if you can't craft
@@ -2132,6 +2149,18 @@ function NW.CanCraft(key, r)
     n = n and math.min(n, can) or can
   end
   return n or 0
+end
+
+-- Why one craft can't start: the first reagent your bags are short of, how many your bags hold,
+-- how many one craft takes, and how many more sit in the bank (the game crafts from bags only)
+function NW.CraftShort(r)
+  for _, re in ipairs(r.reagents or {}) do
+    local have = bagCount(re[1])
+    if have < re[2] then
+      local all = NW.ItemCount and NW.ItemCount(re[1]) or have
+      return re[1], have, re[2], math.max(0, all - have)
+    end
+  end
 end
 
 -- What your bags are short of for one craft: itemID, how many more

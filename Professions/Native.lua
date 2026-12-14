@@ -1223,9 +1223,19 @@ function detail.leveling(key, rank, row)
     offerSource(key, r, rank)
   else
     W.note:SetText("")
+    -- Create makes as many as your bags allow, up to the step's count: short of some
+    -- (36 of 60 Flask of Mojo) still crafts the ones you can
     local can = NW.CanCraft(key, r)
     setCreate(key, r, can and math.min(can, stp.crafts or can) or 0)
     offerRecipe(key, r)
+    if can == 0 and NW.CraftShort then
+      -- none at all: say which reagent, and whether it's only in the bank
+      local id, have, per, bank = NW.CraftShort(r)
+      if id then
+        W.note:SetText(("|cffff8040%d/%d %s in bags%s|r"):format(have, per, NW.ItemName(id) or "",
+          bank > 0 and (", %d in bank"):format(bank) or ""))
+      end
+    end
   end
   if row.keep then
     local was = W.note:GetText()
