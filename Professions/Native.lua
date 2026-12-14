@@ -1085,10 +1085,28 @@ function detail.leveling(key, rank, row)
     setHead("Interface\\Icons\\INV_Misc_Bag_08", "Shopping list", S.gold, ("Whole plan to %d"):format(rows.to or 300))
     local list, total = NW.ShoppingList(key, rows.plan)
     local items = {}
+    -- the recipes the plan has you get, first: bought ones with their price, a trainer's with its fee
+    local seen, recipes, rcost = {}, 0, 0
+    for _, stp in ipairs(rows.plan.steps) do
+      local r = (stp.needsRecipe or stp.fee) and stp.recipe
+      if r and not seen[r.name] then
+        seen[r.name] = true
+        local id = r.recipeItem
+        local owned = id and (NW.ItemCount(id) or 0) > 0
+        local price = stp.fee or (id and NW.Price(id))
+        recipes = recipes + 1
+        if price and not owned then rcost = rcost + price end
+        local src = NW.RecipeSource and NW.RecipeSource(key, r, rank) or ""
+        items[#items + 1] = { id, text = (id and NW.ItemName(id)) or (stp.fee and ("Train: " .. r.name) or ("Recipe: " .. r.name)),
+          icon = (id and NW.ItemIcon(id)) or "Interface\\Icons\\INV_Scroll_03",
+          right = owned and "|cff40bf40In bags|r" or (price and NW.Money(price)) or src }
+      end
+    end
     for _, e in ipairs(list) do items[#items + 1] = { e.id, e.have or 0, e.need, e.cost } end
-    W.reagentsLabel:SetText("Materials:")
+    W.reagentsLabel:SetText(recipes > 0 and "Recipes and materials:" or "Materials:")
     fillItems(items)
-    W.stats:SetText(("|cffffd100To buy:|r  %s"):format(NW.Money(total)))
+    W.stats:SetText((recipes > 0 and rcost > 0 and ("|cffffd100Recipes:|r  %s\n"):format(NW.Money(rcost)) or "")
+      .. ("|cffffd100To buy:|r  %s"):format(NW.Money(total)))
     -- your own profession: keep the list where your other characters see it (Characters)
     local M = MSx()
     if M and M.setTracked and NW.ProfSkill(key) then
