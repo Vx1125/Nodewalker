@@ -287,7 +287,7 @@ end
 function SC.dropdowns(root)
   local out = {}
   SC.walk(root or SC.page() or WOW.UIParent, function(o)
-    if o:IsObjectType("Button") and (rawget(o, "menuGenerator") or rawget(o, "menuDescription")) then
+    if o:IsObjectType("Button") and (rawget(o, "menuGenerator") or rawget(o, "menuDescription") or rawget(o, "nwMenu")) then
       out[#out + 1] = { button = o, text = o.Text and textOf(o.Text) or textOf(o) }
     end
   end)
@@ -302,7 +302,16 @@ function SC.menu(which, root)
     end
   end
   if type(b) ~= "table" then error("no dropdown " .. tostring(which), 2) end
-  local m = WOW.openMenu(b)
+  return SC.openMenu(b)
+end
+-- open a dropdown's menu as a click does: a game dropdown's own menu, or (the flat look's plain
+-- button) the context menu its click opens
+function SC.openMenu(b)
+  if rawget(b, "menuGenerator") or rawget(b, "menuDescription") then return WOW.openMenu(b) end
+  WOW.lastMenu = nil
+  b:Click()
+  local m = WOW.lastMenu
+  if not (m and m.owner == b) then error("[harness] clicking " .. tostring(SC.textOf(b)) .. " opened no menu", 2) end
   return m
 end
 function SC.entries(m) return WOW.menuEntries(m) end
@@ -310,6 +319,31 @@ function SC.pick(m, which)
   local r = WOW.pickMenu(m, which)
   settle(0.5)
   return r
+end
+-- The profession picker shown on the page: the rank bar's arrow, or the dropdown at the top right
+-- (the addon marks whichever it built as nwPicker). nil when none is shown.
+function SC.picker()
+  local found
+  local page = SC.page()
+  if not page then return nil end
+  SC.walk(page, function(o)
+    if not found and rawget(o, "nwPicker") and o:IsVisible() then found = o end
+  end)
+  return found
+end
+-- the profession the Nodewalker page shows (its key), from the addon
+function SC.shown() return SC.NW.Native.Debug and (SC.NW.Native.Debug().key) or nil end
+-- Browse to a profession through the picker, as a player would: open it (click 1), pick the
+-- entry (click 2). Returns the number of clicks it took (0 when it is already shown); raises when
+-- there is no picker or no entry for it.
+function SC.browse(name)
+  local p = SC.picker()
+  if not p then error("no profession picker shown", 2) end
+  local m = SC.openMenu(p)
+  local first = WOW.menuEntries(m)[1]
+  if first and first.kind == "title" and WOW.stripMarkup(first.text or "") == name then return 0 end -- (the shown one is the title)
+  SC.pick(m, name)
+  return 2
 end
 -- type into the page's search box (as keys typed: OnTextChanged with userInput)
 function SC.searchBox()

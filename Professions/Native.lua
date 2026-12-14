@@ -1752,11 +1752,13 @@ function N.Refresh()
     local info = not browsing and Professions and Professions.GetProfessionInfo and Professions.GetProfessionInfo()
     -- (Cooldowns and Characters: the selected tab names the page; the bar's slot stays empty)
     if W.bar then W.bar:SetShown(not wide) end
-    W.barText:SetShown((not W.bar and browsing and not wide) and true or false)
-    if W.picker then W.picker:SetShown(not wide) end
+    -- the heading: the tab's name on Cooldowns and Characters; a browsed profession's name without a bar
+    W.barText:SetShown((wide or (not W.bar and browsing)) and true or false)
+    -- the dropdown where the bar's arrow can't be used
+    W.picker:SetShown((wide or not W.arrow) and true or false)
     local rt = W.bar and W.bar.Rank and W.bar.Rank.Text
     if wide then
-      W.barText:SetText("")
+      W.barText:SetText(wide)
     elseif W.bar and browsing then
       -- a profession you're browsing: its own bar, empty and its name greyed when not learned
       local _, max = NW.ProfSkill(key)
@@ -1830,7 +1832,12 @@ local function menuButton(parent, w, filterStyle, text, gen, isDefault, reset)
   local b = UI.TryTemplate("DropdownButton", nil, parent, filterStyle and "WowStyle1FilterDropdownTemplate" or "WowStyle1DropdownTemplate")
   if not (b and b.SetupMenu) then
     if b then b:Hide() end
-    b = UI.Button(parent, text(), w, nil, 22)
+    -- no dropdown template: a plain button that opens the same menu at the mouse (the context
+    -- menu needs no template); without the Menu API at all it can only show its text
+    b = UI.Button(parent, text(), w, function(self)
+      if MenuUtil and MenuUtil.CreateContextMenu then MenuUtil.CreateContextMenu(self, function(_, root) pcall(gen, root) end) end
+    end, 22)
+    b.nwMenu = true
     function b:Refresh() self:SetText(text()) end
     return b
   end
@@ -2110,15 +2117,18 @@ local function buildPage()
   W.barText:SetPoint("TOPLEFT", 110, -42)
   W.barText:Hide()
 
-  -- Every profession, one click away: the rank bar's own arrow menu (the recipe page's skill-line
-  -- menu: the profession's name as its title, a radio each with "skill/max" at the right, 250 wide).
-  -- Your learned crafting professions are the window's side tabs: the menu lists the rest (not
-  -- learned, gathering, fishing) and the open one while you browse another. Without the bar's
-  -- arrow, a dropdown at the top right lists them all.
+  -- Every profession, two clicks away on every Nodewalker tab: the rank bar's own arrow menu (the
+  -- recipe page's skill-line menu: the profession's name as its title, a radio each with
+  -- "skill/max" at the right, 250 wide) lists every other profession, learned or not (your learned
+  -- crafting ones are also the window's side tabs). Where the bar isn't shown (Cooldowns,
+  -- Characters) or the client lacks its arrow, a dropdown at the top right lists them all.
   local function pickerMenu(root, rich)
     local cur, curP = pageKey()
     local open = tradeKey()
+    local wide = view == "cooldowns" or view == "characters"
     local function pick(p, rank)
+      -- (Cooldowns and Characters are every profession's: a profession picked there opens its Leveling)
+      if wide then view = "leveling" end
       if p.key == open then browse = nil; resync()
       elseif rank and not isGather(p.key) and N.Open(p.key, view, true) then browse = nil
       else
@@ -2131,8 +2141,7 @@ local function buildPage()
     end
     local function listed(p)
       if not rich then return true end
-      if p.key == cur then return false end
-      return p.key == open or not NW.ProfSkill(p.key) or p.kind ~= "craft"
+      return p.key ~= cur
     end
     local function add(p)
       local rank, max = NW.ProfSkill(p.key)
@@ -2187,14 +2196,19 @@ local function buildPage()
     -- (replaces the game's skill-line menu, which hides the arrow when there's one skill line)
     arrow:SetupMenu(function(_, root) pcall(pickerMenu, root, true) end)
     arrow:Show()
-  else
-    if arrow then arrow:Hide() end
-    W.picker = menuButton(page, 148, false, function()
-      local _, p = pageKey()
-      return p and p.name or (TRADE_SKILLS or "Professions")
-    end, function(root) pickerMenu(root, false) end)
-    W.picker:SetPoint("TOPRIGHT", -10, -37)
+    arrow.nwPicker = true
+    W.arrow = arrow
+  elseif arrow then
+    arrow:Hide()
   end
+  -- the dropdown at the top right: where the bar's arrow isn't (no arrow; Cooldowns, Characters)
+  W.picker = menuButton(page, 148, false, function()
+    local _, p = pageKey()
+    if view == "cooldowns" or view == "characters" or not p then return TRADE_SKILLS or "Professions" end
+    return p.name
+  end, function(root) pickerMenu(root, false) end)
+  W.picker:SetPoint("TOPRIGHT", -10, -37)
+  W.picker.nwPicker = true
 
   -- the list, the recipe list's size and art
   local list = CreateFrame("Frame", nil, page)
@@ -2580,6 +2594,9 @@ end
 ------------------------------------------------------------------------
 -- Opening it from elsewhere in Nodewalker
 ------------------------------------------------------------------------
+-- for the headless harness (tools/harness): the page's pieces and state, to read only
+function N.Debug() return { W = W, rows = rows, view = view, sel = sel, key = (pageKey()), browse = browse, onBook = onBook, trade = (tradeKey()) } end
+
 function N.IsHost(f) return f ~= nil and f == _G.ProfessionsFrame end
 
 -- the next leveling step, for the Leveling tab's tooltip (set by Professions/UI.lua)

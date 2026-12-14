@@ -35,13 +35,14 @@ local function visit(key, rank, label)
     -- gathering has no recipe window here: its pages are browsed from the overview
     SC.overview()
     SC.tab("Leveling")
-    local m = SC.menu(1 and (SC.dropdowns()[1] or {}).button or nil)
-    SC.pick(m, "Mining")
+    SC.browse("Mining")
   else
     SC.open(key)
   end
   local f = SC.frame()
   T.ok(f and f:IsShown(), key .. " " .. label .. ": the Professions window is open")
+  SC.tab(SC.tabs()[2].text)
+  T.eq(SC.shown(), key, key .. " " .. label .. ": the pages show it")
   local tabs = SC.tabs()
   T.ok(#tabs >= 3, key .. " " .. label .. ": Nodewalker's tabs show (" .. #tabs .. ")")
   local names = {}
@@ -68,7 +69,7 @@ local function visit(key, rank, label)
         end
       end
       for _, d in ipairs(SC.dropdowns()) do
-        local m = WOW.openMenu(d.button)
+        local m = SC.openMenu(d.button)
         T.ok(m and #WOW.menuEntries(m) > 0, key .. " " .. name .. ": dropdown " .. tostring(d.text) .. " has entries")
       end
     end
