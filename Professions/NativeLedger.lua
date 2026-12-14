@@ -477,7 +477,8 @@ local function placeSell()
   if not sellBtn then
     sellBtn = UI.Button(AH, "Sell materials", 150, function() NV.SellNext() end, 22)
     sellBtn:SetPoint("TOPRIGHT", AH, "TOPRIGHT", -28, -1)
-    sellBtn:SetFrameLevel((AH.GetFrameLevel and AH:GetFrameLevel() or 1) + 20)
+    -- (the window's border art is a frame at level 500 that covers the title bar; its close button is 510)
+    sellBtn:SetFrameLevel(510)
     NV.sellBtn = sellBtn
   end
   lastMat = nil
