@@ -540,11 +540,6 @@ nodeSearch:SetScript("OnTextChanged", function() refreshNodes() end)
 local searchHint = UI.Text(nodeSearch, 12, S.dim)
 searchHint:SetPoint("LEFT", 8, 0)
 searchHint:SetText("Search")
-local nodesHelp = UI.Text(nodesPage, 11, S.dim)
-nodesHelp:SetPoint("LEFT", nodeSearch, "RIGHT", 12, 0)
-nodesHelp:SetText("Ticked: shown on the map.  Colour: skill-ups at your skill.  Number: skill needed.")
-nodesHelp:SetWidth(NODE_W - 212)
-nodesHelp:SetWordWrap(false)
 
 local sections = {}
 local function section(kind, title, ncols)
@@ -645,6 +640,20 @@ local function section(kind, title, ncols)
     cb.icon = icon
     cb.label:ClearAllPoints()
     cb.label:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+    -- the skill it needs, its own column with its own tooltip
+    cb.req = cb:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    cb.req:SetPoint("LEFT", cb.label, "RIGHT", 6, 0)
+    cb.req:SetText(e.req < 999 and tostring(e.req) or "")
+    local hit = CreateFrame("Frame", nil, cb)
+    hit:SetAllPoints(cb.req)
+    hit:EnableMouse(e.req < 999)
+    hit:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText("Skill needed", 1, 1, 1)
+      GameTooltip:AddLine(tostring(e.req), S.gold[1], S.gold[2], S.gold[3])
+      GameTooltip:Show()
+    end)
+    hit:SetScript("OnLeave", GameTooltip_Hide)
     cb.entry, cb.kind = e, kind
     nodeChecks[#nodeChecks + 1] = cb
     sec.checks[#sec.checks + 1] = cb
@@ -705,7 +714,7 @@ refreshNodes = function()
         local hex = SKILL_HEX[NW.SkillColor(e.req < 999 and e.req or nil, skill)] or SKILL_HEX.unknown
         cb.icon:SetTexture(NW.NodeIcon(e.name, cb.kind))
         cb.icon:SetDesaturated(NW.IsHidden(e.name))
-        cb:SetLabel(("|cff%s%s|r  |cff6f6f74%s|r"):format(hex, e.name, e.req < 999 and e.req or ""))
+        cb:SetLabel(("|cff%s%s|r"):format(hex, e.name))
       end
       y = y - math.ceil(#matches / sec.ncols) * 22 - 10
     end

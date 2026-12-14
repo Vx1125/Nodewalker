@@ -830,10 +830,25 @@ drag:SetScript("OnDragStop", function()
   if NW.db then NW.db.settings.winPos = { p, rp, x, y } end
 end)
 
-win.version = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-win.version:SetPoint("TOPRIGHT", -30, -6)
-win.version:SetJustifyH("RIGHT")
-if GAME then win.version:SetParent(win.TitleContainer) end
+-- the version: no game window shows one in its title bar; it's on the portrait's tooltip
+local function addonVersion()
+  local v = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")
+    or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version"))
+  return (v and not v:find("@")) and ("v" .. v:gsub("^[vV]", "")) or nil
+end
+local portraitHit = CreateFrame("Frame", nil, win)
+portraitHit:SetPoint("TOPLEFT", GAME and -5 or 0, GAME and 7 or 0)
+portraitHit:SetSize(GAME and 62 or 30, GAME and 62 or 22)
+portraitHit:EnableMouse(true)
+portraitHit:SetScript("OnEnter", function(self)
+  local v = addonVersion()
+  if not v then return end
+  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  GameTooltip:SetText("Nodewalker", 1, 1, 1)
+  GameTooltip:AddLine(v, S.gold[1], S.gold[2], S.gold[3])
+  GameTooltip:Show()
+end)
+portraitHit:SetScript("OnLeave", GameTooltip_Hide)
 
 -- the summary: white text at the right of the strip under the title
 win.sub = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -1005,9 +1020,6 @@ function UI.AddTab(key, label, onShow, onHide, onTick, group, hidden)
 end
 
 win:SetScript("OnShow", function()
-  local v = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")
-    or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version"))
-  win.version:SetText((v and not v:find("@")) and ("v" .. v:gsub("^[vV]", "")) or "")
   if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) end
   -- a hidden page opens only when asked for; otherwise the window opens on a tab
   local last = NW.db and NW.db.settings.lastTab
