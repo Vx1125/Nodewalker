@@ -1,0 +1,1082 @@
+local ADDON, NW = ...
+
+------------------------------------------------------------------------
+-- Disenchanting ledger: what you pay for gear on the auction house, what disenchanting it
+-- gives, what those materials sell for. Data, events and accounting only; the page is
+-- Professions/NativeLedger.lua (Enchanting > Profit > Disenchanting).
+--
+-- It only watches: it never buys, posts, mails or disenchants for you.
+--
+-- Lots group a buying session. Attribution rules:
+--   * gear bought (buyout on the auction house, or a won bid collected from the mailbox) goes
+--     into the open lot (a new one when none is open), queued FIFO per item ID + suffix;
+--   * a disenchant seen from cast to loot takes the oldest queued copy of that item: its price
+--     is the cost of what it gave; one with no queued copy gives "untracked" materials (lot 0);
+--   * materials are queued FIFO per material by when they were received. What was already in
+--     your bags when a lot started is queued first as untracked;
+--   * a post takes materials FIFO from that queue; a sale (counted from the invoice mail when
+--     you take its money: exact figures) takes them FIFO from that post; an expired or cancelled
+--     post's materials go back to the front of the queue when you take them from the mail;
+--   * what the queue holds beyond what your bags and bank hold is "used or moved" (crafted,
+--     mailed, sold to a vendor), oldest first. Nothing is guessed: what can't be attributed is
+--     untracked and shown as such.
+-- Saved per character in NW.charDB.ledger, bounded (see the caps below).
+------------------------------------------------------------------------
+local LG = {}
+NW.Ledger = LG
+
+LG.DISENCHANT = 13262       -- the Disenchant spell
+LG.CUT = 0.05               -- the auction house's cut, for what hasn't sold yet (sales use the invoice's own)
+LG.MAX_LOTS = 40            -- lots kept; the oldest closed ones go first
+LG.MAX_RUNS = 3000          -- queued gear runs (a run: same lot and price, consecutive)
+LG.MAX_POSTS = 1000         -- open posts kept
+LG.LOOT_WINDOW = 60         -- seconds after a disenchant in which its loot is taken as its own
+LG.SETTLE = 5               -- seconds without a change before bags are reconciled
+
+-- What this client lets the ledger see; false: not tracked here (the page says so)
+LG.can = {}
+
+local function now() return time and time() or 0 end
+-- only a character with Enchanting keeps a ledger
+local function active() return not LG.off and NW.ProfSkill ~= nil and NW.ProfSkill("enchanting") ~= nil end
+LG.Active = active
+local function clock() return GetTime and GetTime() or 0 end
+local floor = math.floor
+
+------------------------------------------------------------------------
+-- Saved data
+------------------------------------------------------------------------
+local function newBucket(id, name)
+  return { id = id, name = name, t = now(), bought = 0, paid = 0, de = 0, deCost = 0, miss = 0,
+    got = {}, exp = {}, posted = {}, postVal = 0, dep = 0, sold = {}, soldN = 0, gross = 0, cut = 0, depBack = 0,
+    est = 0, ret = {}, used = {} }
+end
+
+local L -- NW.charDB.ledger
+local function db()
+  if L and NW.charDB and NW.charDB.ledger == L then return L end
+  local c = NW.charDB
+  if not c then return nil end
+  c.ledger = c.ledger or {}
+  L = c.ledger
+  L.v = L.v or 1
+  L.lots = L.lots or {}
+  L.next = L.next or 1
+  L.gear = L.gear or {}     -- ["id:suffix"] = { lot, price, n, lot, price, n, ... } oldest first
+  L.stock = L.stock or {}   -- [mat] = { lot, n, lot, n, ... } oldest first
+  L.posts = L.posts or {}   -- open posts: { m, q, u, dep, t, aid, left, out, sold, s = { lot, n, ... }, name }
+  L.un = L.un or newBucket(0, "Untracked")
+  L.waitMail = L.waitMail or {} -- [item name] = buyouts counted, their "Auction won" mail not taken yet
+  L.soldMsg = L.soldMsg or 0    -- sale messages seen, their invoice not taken yet
+  L.runs = L.runs or 0
+  return L
+end
+LG.db = db
+
+local function lotByID(id)
+  local d = db()
+  if not d then return nil end
+  if id == 0 then return d.un end
+  for _, l in ipairs(d.lots) do if l.id == id then return l end end
+  return d.un -- a deleted lot: what was left of it is untracked
+end
+LG.Lot = lotByID
+
+function LG.OpenLot()
+  local d = db()
+  if not d then return nil end
+  for _, l in ipairs(d.lots) do if not l.closed then return l end end
+end
+
+local function changed()
+  if db() then L.changedAt = now() end
+  if LG.onChange then LG.onChange() end
+end
+
+------------------------------------------------------------------------
+-- FIFO queues (flat arrays, O(1) at the ends)
+------------------------------------------------------------------------
+-- queue of { lot, n } pairs
+local function qPush(q, lot, n)
+  local k = #q
+  if k >= 2 and q[k - 1] == lot then q[k] = q[k] + n else q[k + 1] = lot; q[k + 2] = n end
+end
+local function qPushFront(q, lot, n)
+  if q[1] == lot then q[2] = q[2] + n return end
+  table.insert(q, 1, n)
+  table.insert(q, 1, lot)
+end
+-- take n from the front: { lot, n, ... } taken, and how many weren't there
+local function qTake(q, n)
+  local out = {}
+  while n > 0 and #q > 0 do
+    local c = math.min(n, q[2])
+    qPush(out, q[1], c)
+    n = n - c
+    q[2] = q[2] - c
+    if q[2] <= 0 then table.remove(q, 1); table.remove(q, 1) end
+  end
+  return out, n
+end
+local function qSum(q, lot)
+  local s = 0
+  for i = 1, #q, 2 do if lot == nil or q[i] == lot then s = s + q[i + 1] end end
+  return s
+end
+LG.qSum = qSum
+
+------------------------------------------------------------------------
+-- Items
+------------------------------------------------------------------------
+-- item ID and suffix ID from a link or item string (suffix: the "of the Bear" part)
+function LG.ParseLink(link)
+  if type(link) == "number" then return link, nil end
+  if type(link) ~= "string" then return nil end
+  local id, rest = link:match("item:(%d+)([%-%d:]*)")
+  if not id then return nil end
+  local f = {}
+  for x in (rest:sub(2) .. ":"):gmatch("([%-%d]*):") do f[#f + 1] = x end
+  -- after the ID: enchant, four gems, then the suffix
+  return tonumber(id), tonumber(f[6] or "") or 0
+end
+local function gearKey(id, suffix) return id .. ":" .. (suffix and tostring(suffix) or "?") end
+
+local deMats
+function LG.Mats()
+  if not deMats then
+    deMats = {}
+    local seen = {}
+    for _, t in pairs(NW.DE and NW.DE.T or {}) do
+      for i = 1, #t, 4 do if not seen[t[i]] then seen[t[i]] = true; deMats[#deMats + 1] = t[i] end end
+    end
+    table.sort(deMats)
+  end
+  return deMats
+end
+local function isMat(id) return id and NW.IsDisenchantMat and NW.IsDisenchantMat(id) or false end
+
+-- gear the disenchant tables price: true, false, or nil while the game hasn't sent the item
+local function eligible(id)
+  if not (id and NW.DisenchantTable) then return false end
+  if NW.ItemInfo(id) == nil then return nil end
+  return NW.DisenchantTable(id) ~= nil
+end
+
+local function nameOf(id) return id and NW.ItemName and NW.ItemName(id) or nil end
+local function linkName(link) return type(link) == "string" and link:match("%[(.-)%]") or nil end
+
+------------------------------------------------------------------------
+-- Lots
+------------------------------------------------------------------------
+local function trimLots()
+  local d = db()
+  while #d.lots > LG.MAX_LOTS do
+    local drop
+    for i, l in ipairs(d.lots) do if l.closed then drop = i break end end
+    if not drop then break end
+    table.remove(d.lots, drop) -- (its queued gear and materials read as untracked from now on)
+  end
+end
+
+-- a new open lot (the one open now is closed)
+function LG.NewLot(name)
+  local d = db()
+  if not d then return nil end
+  for _, l in ipairs(d.lots) do if not l.closed then l.closed = now() end end
+  local id = d.next
+  d.next = id + 1
+  local lot = newBucket(id, name or ("Lot %d"):format(id))
+  d.lots[#d.lots + 1] = lot
+  -- what's already in your bags and bank comes before anything this lot gives: untracked
+  for _, m in ipairs(LG.Mats()) do
+    local q = d.stock[m]
+    if not q or #q == 0 then
+      local have = NW.ItemCount and NW.ItemCount(m) or 0
+      if have > 0 then d.stock[m] = { 0, have } end
+    end
+  end
+  trimLots()
+  changed()
+  return lot
+end
+
+function LG.CloseLot(id)
+  local l = lotByID(id)
+  if l and l.id ~= 0 and not l.closed then l.closed = now(); changed() return true end
+end
+
+function LG.RenameLot(id, name)
+  local l = lotByID(id)
+  name = name and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
+  if l and l.id ~= 0 and name ~= "" then l.name = name:sub(1, 40); changed() return true end
+end
+
+-- deleted: its numbers go; whatever of it is still queued, posted or in bags is untracked
+function LG.DeleteLot(id)
+  local d = db()
+  if not d then return end
+  for i, l in ipairs(d.lots) do
+    if l.id == id then table.remove(d.lots, i); changed() return true end
+  end
+end
+
+------------------------------------------------------------------------
+-- Buying
+------------------------------------------------------------------------
+local waitInfo = {} -- purchases whose item the game hasn't sent yet: { link, price, how, tries }
+
+-- gear bought: how = "ah" (a buyout; its "Auction won" mail is still to come) or "won" (from the mail)
+function LG.Bought(link, price, how)
+  local d = db()
+  if not d or not active() then return end
+  local id, suffix = LG.ParseLink(link)
+  price = floor(tonumber(price) or 0)
+  if not id or price < 0 then return end
+  local ok = eligible(id)
+  if ok == nil then
+    waitInfo[#waitInfo + 1] = { link, price, how, 0 }
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    return
+  end
+  if not ok then return end
+  local lot = LG.OpenLot() or LG.NewLot()
+  local k = gearKey(id, suffix)
+  local q = d.gear[k]
+  if not q then q = {}; d.gear[k] = q end
+  local n = #q
+  if n >= 3 and q[n - 2] == lot.id and q[n - 1] == price then q[n] = q[n] + 1
+  else
+    q[n + 1], q[n + 2], q[n + 3] = lot.id, price, 1
+    d.runs = d.runs + 1
+    if d.runs > LG.MAX_RUNS then LG.TrimGear() end
+  end
+  lot.bought = lot.bought + 1
+  lot.paid = lot.paid + price
+  if how == "ah" then
+    local name = linkName(link) or nameOf(id)
+    if name then d.waitMail[name] = (d.waitMail[name] or 0) + 1 end
+  end
+  changed()
+  return lot
+end
+
+-- too many queued runs: the oldest go (as if gone untracked)
+function LG.TrimGear()
+  local d = db()
+  local keys = {}
+  for k in pairs(d.gear) do keys[#keys + 1] = k end
+  table.sort(keys)
+  local total = 0
+  for _, k in ipairs(keys) do total = total + #d.gear[k] / 3 end
+  local over = total - floor(LG.MAX_RUNS * 0.9)
+  for _, k in ipairs(keys) do
+    local q = d.gear[k]
+    while over > 0 and #q > 0 do
+      table.remove(q, 1); table.remove(q, 1); table.remove(q, 1)
+      over = over - 1
+    end
+    if #q == 0 then d.gear[k] = nil end
+  end
+  total = 0
+  for _, q in pairs(d.gear) do total = total + #q / 3 end
+  d.runs = total
+end
+
+NW.On("GET_ITEM_INFO_RECEIVED", function()
+  if #waitInfo == 0 then return end
+  local list = waitInfo
+  waitInfo = {}
+  for _, w in ipairs(list) do
+    local id = LG.ParseLink(w[1])
+    if eligible(id) == nil and w[4] < 3 then w[4] = w[4] + 1; waitInfo[#waitInfo + 1] = w
+    elseif eligible(id) then LG.Bought(w[1], w[2], w[3]) end
+  end
+end)
+
+-- the oldest queued copy of an item: lot ID and price (nil: none queued)
+local function takeGear(id, suffix)
+  local d = db()
+  for _, k in ipairs({ gearKey(id, suffix), gearKey(id, nil) }) do
+    local q = d.gear[k]
+    if q and #q > 0 then
+      local lot, price = q[1], q[2]
+      q[3] = q[3] - 1
+      if q[3] <= 0 then
+        table.remove(q, 1); table.remove(q, 1); table.remove(q, 1)
+        d.runs = math.max(0, d.runs - 1)
+        if #q == 0 then d.gear[k] = nil end
+      end
+      return lot, price
+    end
+  end
+end
+
+------------------------------------------------------------------------
+-- Disenchanting
+------------------------------------------------------------------------
+local cand -- the bag item a spell was last aimed at: { link, at }
+local function aimed(link)
+  if LG.off or not link then return end
+  local targeting = SpellIsTargeting and SpellIsTargeting()
+  if targeting then cand = { link = link, at = clock() } end
+end
+local function slotLink(bag, slot)
+  if C_Container and C_Container.GetContainerItemLink then return C_Container.GetContainerItemLink(bag, slot) end
+  if GetContainerItemLink then return GetContainerItemLink(bag, slot) end
+end
+-- the item the cast locked (a disenchant locks its target): the fallback when no click was seen
+local function lockedItem()
+  local info = C_Container and C_Container.GetContainerItemInfo
+  local nslots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+  if not (info and nslots) then return nil end
+  for bag = 0, NUM_BAG_SLOTS or 4 do
+    for slot = 1, nslots(bag) or 0 do
+      local ok, it = pcall(info, bag, slot)
+      if ok and type(it) == "table" and it.isLocked and it.hyperlink then return it.hyperlink end
+    end
+  end
+end
+
+local function isDisenchant(spellID, spellName)
+  if spellID == LG.DISENCHANT then return true end
+  if type(spellName) == "string" then
+    local n = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(LG.DISENCHANT)) or (GetSpellInfo and GetSpellInfo(LG.DISENCHANT))
+    return n ~= nil and n == spellName
+  end
+  return false
+end
+
+local function received(lotID, mat, n)
+  local d = db()
+  local lot = lotByID(lotID)
+  local q = d.stock[mat]
+  if not q then q = {}; d.stock[mat] = q end
+  qPush(q, lot.id, n)
+  lot.got[mat] = (lot.got[mat] or 0) + n
+end
+
+-- UNIT_SPELLCAST_SENT: unit, target, castGUID, spellID (older clients: unit, spell, rank, target)
+NW.On("UNIT_SPELLCAST_SENT", function(unit, a2, a3, a4)
+  if unit ~= "player" or not active() then return end
+  local spellID = type(a4) == "number" and a4 or nil
+  if not isDisenchant(spellID, not spellID and a2 or nil) then return end
+  local d = db()
+  if not d then return end
+  if d.pend and d.pend.stage == "done" then d.pend = nil end -- (its loot never came: counted when it finished)
+  local link = cand and clock() - cand.at < 5 and cand.link or nil
+  local how = link and "click" or nil
+  if not link then link = lockedItem(); how = link and "lock" or nil end
+  cand = nil
+  d.pend = { link = link, guid = type(a3) == "string" and a3 or nil, stage = "sent", t = now(), how = how }
+end)
+
+local function castEnded(unit, guid)
+  local d = db()
+  if unit ~= "player" or not d or not d.pend or d.pend.stage ~= "sent" then return end
+  if d.pend.guid and guid and d.pend.guid ~= guid then return end
+  d.pend = nil
+end
+NW.On("UNIT_SPELLCAST_FAILED", castEnded)
+NW.On("UNIT_SPELLCAST_INTERRUPTED", castEnded)
+
+-- the cast finished: the item is gone; its cost goes to the lot it came from
+NW.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, guid, spellID)
+  if unit ~= "player" or LG.off then return end
+  local d = db()
+  if not d or not d.pend or d.pend.stage ~= "sent" then return end
+  if d.pend.guid and type(guid) == "string" and d.pend.guid ~= guid then return end
+  if type(spellID) == "number" and spellID ~= LG.DISENCHANT then return end
+  local p = d.pend
+  local id, suffix = LG.ParseLink(p.link)
+  local lotID, price
+  if id then lotID, price = takeGear(id, suffix) end
+  local lot = lotByID(lotID or 0)
+  lot.de = lot.de + 1
+  lot.deCost = lot.deCost + (price or 0)
+  -- what our tables expect it to give (hundredths, to keep the saved numbers whole)
+  local outs = id and NW.DisenchantOutcomes and NW.DisenchantOutcomes(id)
+  for _, o in ipairs(outs or {}) do
+    lot.exp[o[1]] = (lot.exp[o[1]] or 0) + floor(o[2] * (o[3] + o[4]) / 2 * 100 + 0.5)
+  end
+  p.stage, p.t, p.lot = "done", now(), lot.id
+  changed()
+end)
+
+-- a finished disenchant whose loot never came (or whose loot came as messages): done with it
+local function expirePend()
+  local d = db()
+  local p = d and d.pend
+  if p and p.stage == "done" and now() - p.t > LG.LOOT_WINDOW then
+    if not p.gotMsg then lotByID(p.lot).miss = lotByID(p.lot).miss + 1 end
+    d.pend = nil
+  end
+end
+LG.ExpirePend = expirePend
+
+-- the loot window after it: every disenchanting material in it
+local function lootDone(items)
+  local d = db()
+  local p = d and d.pend
+  if not p or p.stage ~= "done" then return false end
+  if now() - p.t > LG.LOOT_WINDOW then
+    lotByID(p.lot).miss = lotByID(p.lot).miss + 1
+    d.pend = nil
+    return false
+  end
+  local any = false
+  for _, it in ipairs(items) do
+    if isMat(it[1]) and it[2] > 0 then received(p.lot, it[1], it[2]); any = true end
+  end
+  if not any then lotByID(p.lot).miss = lotByID(p.lot).miss + 1 end
+  d.pend = nil
+  changed()
+  return true
+end
+local function readLoot()
+  if LG.off or not (GetNumLootItems and GetLootSlotLink) then return end
+  local d = db()
+  if not (d and d.pend and d.pend.stage == "done") then return end
+  local items = {}
+  for i = 1, GetNumLootItems() or 0 do
+    local id = LG.ParseLink(GetLootSlotLink(i))
+    local q = GetLootSlotInfo and select(3, GetLootSlotInfo(i))
+    if id then items[#items + 1] = { id, tonumber(q) or 1 } end
+  end
+  if #items > 0 then lootDone(items) end
+end
+LG.can.loot = (GetNumLootItems ~= nil and GetLootSlotLink ~= nil)
+NW.On("LOOT_READY", readLoot)
+NW.On("LOOT_OPENED", readLoot)
+
+-- no loot window to read (this client lacks the calls): the loot message instead
+local function lootPattern(fmt)
+  if type(fmt) ~= "string" then return nil end
+  local p = fmt:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)"):gsub("%%%%d", "(%%d+)")
+  return "^" .. p .. "$"
+end
+NW.On("CHAT_MSG_LOOT", function(text)
+  if LG.can.loot or LG.off then return end
+  if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return end
+  local d = db()
+  if not (d and d.pend and d.pend.stage == "done") then return end
+  local link, n
+  local pm = lootPattern(LOOT_ITEM_SELF_MULTIPLE or "You receive loot: %sx%d.")
+  if pm then link, n = text:match(pm) end
+  if not link then
+    local p1 = lootPattern(LOOT_ITEM_SELF or "You receive loot: %s.")
+    link = p1 and text:match(p1)
+    n = 1
+  end
+  local id = link and LG.ParseLink(link)
+  if id and isMat(id) then
+    -- (one message per material: keep the window open for the next one)
+    received(d.pend.lot, id, tonumber(n) or 1)
+    d.pend.gotMsg = true
+    changed()
+  end
+end)
+
+------------------------------------------------------------------------
+-- Posting (the auction house's own calls, watched after they're made)
+------------------------------------------------------------------------
+local pendingPosts = {} -- posted, waiting for the auction house to confirm: { m, q, u, dep, at, name }
+
+local function locID(loc)
+  if not loc then return nil end
+  if C_Item and C_Item.GetItemID then
+    local ok, id = pcall(C_Item.GetItemID, loc)
+    if ok and id then return id end
+  end
+  if type(loc) == "table" and loc.GetBagAndSlot then
+    local ok, bag, slot = pcall(loc.GetBagAndSlot, loc)
+    if ok and bag then return LG.ParseLink(slotLink(bag, slot)) end
+  end
+end
+
+-- a post the auction house took: materials leave the queue (FIFO) into it
+local function addPost(m, q, u, dep, aid)
+  local d = db()
+  local s, short = qTake(d.stock[m] or {}, q)
+  if short > 0 then qPush(s, 0, short) end
+  local post = { m = m, q = q, u = u, dep = dep or 0, t = now(), aid = aid, left = q, out = 0, sold = 0, s = s, name = nameOf(m) }
+  -- the deposit and the listed value, shared out by units
+  local depLeft = post.dep
+  for i = 1, #s, 2 do
+    local lot = lotByID(s[i])
+    local n = s[i + 1]
+    local share = (i + 2 > #s) and depLeft or floor(post.dep * n / q)
+    depLeft = depLeft - share
+    lot.posted[m] = (lot.posted[m] or 0) + n
+    lot.postVal = lot.postVal + n * u
+    lot.dep = lot.dep + share
+  end
+  d.posts[#d.posts + 1] = post
+  while #d.posts > LG.MAX_POSTS do table.remove(d.posts, 1) end
+  changed()
+  return post
+end
+LG.AddPost = addPost
+
+local function queuePost(m, q, u, dep)
+  if not active() or not (m and isMat(m) and q and q > 0 and u) then return end
+  if not db() then return end
+  -- (posting asks again before it confirms: the same post seen twice is one)
+  for _, p in ipairs(pendingPosts) do
+    if p.m == m and p.q == q and p.u == u and clock() - p.at < 10 then p.at = clock() return end
+  end
+  pendingPosts[#pendingPosts + 1] = { m = m, q = q, u = floor(u), dep = dep, at = clock() }
+  if not LG.can.created then
+    local p = table.remove(pendingPosts, 1)
+    addPost(p.m, p.q, p.u, p.dep)
+  end
+end
+
+local function deposit(fn, ...)
+  local AH = C_AuctionHouse
+  if not (AH and AH[fn]) then return nil end
+  local ok, v = pcall(AH[fn], ...)
+  if ok and type(v) == "number" then return v end
+end
+
+local function hookAH()
+  local AH = C_AuctionHouse
+  if not AH or LG.ahHooked then return end
+  LG.ahHooked = true
+  -- buying: the auction's link and price as the bid goes in; counted when the purchase completes
+  if AH.PlaceBid then
+    LG.can.buy = true
+    hooksecurefunc(AH, "PlaceBid", function(auctionID, bid)
+      if LG.off then return end
+      local info = AH.GetAuctionInfoByID and AH.GetAuctionInfoByID(auctionID)
+      local link = info and info.itemLink
+      if not link and info and info.itemKey then link = ("item:%d::::::%d"):format(info.itemKey.itemID, info.itemKey.itemSuffix or 0) end
+      if not link then return end
+      bid = tonumber(bid) or 0
+      -- (no purchase event on this client: a buyout counts as the bid goes in)
+      if not LG.can.purchaseEvent then
+        if info.buyoutAmount == nil or bid >= info.buyoutAmount then LG.Bought(link, bid, "ah") end
+        return
+      end
+      LG.bids = LG.bids or {}
+      LG.bids[auctionID] = { link = link, bid = bid, buyout = info.buyoutAmount, at = clock() }
+    end)
+  end
+  if AH.PostCommodity then
+    LG.can.post = true
+    local function onPost(loc, duration, quantity, unitPrice)
+      local id = locID(loc)
+      queuePost(id, tonumber(quantity), tonumber(unitPrice), id and deposit("CalculateCommodityDeposit", id, duration, quantity))
+    end
+    hooksecurefunc(AH, "PostCommodity", onPost)
+    if AH.ConfirmPostCommodity then hooksecurefunc(AH, "ConfirmPostCommodity", onPost) end
+  end
+  if AH.PostItem then
+    local function onPost(loc, duration, quantity, bid, buyout)
+      local id = locID(loc)
+      quantity = tonumber(quantity) or 1
+      local price = tonumber(buyout) or tonumber(bid)
+      queuePost(id, quantity, price and price / quantity, deposit("CalculateItemDeposit", loc, duration, quantity))
+    end
+    hooksecurefunc(AH, "PostItem", onPost)
+    if AH.ConfirmPostItem then hooksecurefunc(AH, "ConfirmPostItem", onPost) end
+  end
+  if AH.CancelAuction then
+    hooksecurefunc(AH, "CancelAuction", function(aid) LG.Ended(aid, "cancel") end)
+  end
+end
+
+-- the classic auction house's calls, where the client has those instead
+local function hookLegacy()
+  if LG.legacyHooked or (C_AuctionHouse and C_AuctionHouse.PlaceBid) then return end
+  if PlaceAuctionBid and GetAuctionItemLink and GetAuctionItemInfo then
+    LG.legacyHooked = true
+    LG.can.buy = true
+    hooksecurefunc("PlaceAuctionBid", function(kind, index, bid)
+      if LG.off then return end
+      local link = GetAuctionItemLink(kind, index)
+      local buyout = select(10, GetAuctionItemInfo(kind, index))
+      -- a buyout: bought now; a bid: counted if it wins (its mail)
+      if link and buyout and buyout > 0 and (tonumber(bid) or 0) >= buyout then LG.Bought(link, buyout, "ah") end
+    end)
+  end
+  if PostAuction and GetAuctionSellItemInfo then
+    LG.legacyHooked = true
+    LG.can.post = true
+    hooksecurefunc("PostAuction", function(minBid, buyout, runTime, stackSize, numStacks)
+      local _, _, count, _, _, _, _, _, _, itemID = GetAuctionSellItemInfo()
+      stackSize = tonumber(stackSize) or tonumber(count) or 1
+      local price = (tonumber(buyout) or 0) > 0 and buyout or minBid
+      local dep
+      if CalculateAuctionDeposit then
+        local ok, v = pcall(CalculateAuctionDeposit, runTime, stackSize, numStacks)
+        if ok and type(v) == "number" then dep = v end
+      end
+      for _ = 1, tonumber(numStacks) or 1 do
+        queuePost(itemID, stackSize, price and price / stackSize, dep and floor(dep / (tonumber(numStacks) or 1)) or nil)
+      end
+    end)
+  end
+end
+
+LG.can.purchaseEvent = NW.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auctionID)
+  local b = LG.bids and LG.bids[auctionID]
+  if not b then return end
+  LG.bids[auctionID] = nil
+  -- a buyout (the bid met the price): bought now. A plain bid wins later: its mail counts it.
+  if b.buyout == nil or b.bid >= b.buyout then LG.Bought(b.link, b.bid, "ah") end
+end)
+LG.can.created = NW.On("AUCTION_HOUSE_AUCTION_CREATED", function(auctionID)
+  local p = table.remove(pendingPosts, 1)
+  if p then addPost(p.m, p.q, p.u, p.dep, auctionID) end
+end)
+NW.On("AUCTION_HOUSE_POST_ERROR", function() table.remove(pendingPosts) end)
+NW.On("AUCTION_HOUSE_CLOSED", function()
+  -- (a confirmation that never came: not posted)
+  pendingPosts = {}
+end)
+
+-- an auction ended without selling (expired, cancelled): its units wait in the mail
+function LG.Ended(aid, why)
+  local d = db()
+  if not d or not aid or LG.off then return end
+  for _, p in ipairs(d.posts) do
+    if p.aid == aid and p.left > 0 then
+      p.out = p.out + p.left
+      p.left = 0
+      changed()
+      return true
+    end
+  end
+end
+LG.can.expiredEvent = NW.On("AUCTION_HOUSE_AUCTIONS_EXPIRED", function(aid) LG.Ended(aid, "expired") end)
+NW.On("AUCTION_CANCELED", function(aid) LG.Ended(aid, "cancel") end)
+
+-- what the auction house lists as yours (Auctions tab): what's up now, per material
+NW.On("OWNED_AUCTIONS_UPDATED", function()
+  local AH = C_AuctionHouse
+  local d = db()
+  if not (d and AH and AH.GetOwnedAuctions) then return end
+  local ok, list = pcall(AH.GetOwnedAuctions)
+  if not ok or type(list) ~= "table" then return end
+  local up = {}
+  for _, a in ipairs(list) do
+    local id = a.itemKey and a.itemKey.itemID
+    -- (status 0: still listed; 1: sold, its money in the mail)
+    if id and isMat(id) and (a.status or 0) == 0 then up[id] = (up[id] or 0) + (a.quantity or 0) end
+  end
+  d.owned = { t = now(), up = up }
+end)
+
+------------------------------------------------------------------------
+-- Sales, expiries and won auctions: the mailbox
+------------------------------------------------------------------------
+local inbox = {} -- the open mailbox as it was last read: [index] = { money, invoice, kind, items }
+
+local function subjectPattern(fmt, fallback)
+  fmt = type(fmt) == "string" and fmt or fallback
+  return "^" .. fmt:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)") .. "$"
+end
+
+local function readInbox()
+  inbox = {}
+  if not (GetInboxNumItems and GetInboxHeaderInfo) then return end
+  local expired = subjectPattern(AUCTION_EXPIRED_MAIL_SUBJECT, "Auction expired: %s")
+  local removed = subjectPattern(AUCTION_REMOVED_MAIL_SUBJECT, "Auction cancelled: %s")
+  for i = 1, GetInboxNumItems() or 0 do
+    local _, _, sender, subject, money, _, _, hasItem = GetInboxHeaderInfo(i)
+    local e = { money = money or 0, subject = subject }
+    if GetInboxInvoiceInfo then
+      local kind, itemName, _, bid, buyout, dep, cut, _, _, _, count = GetInboxInvoiceInfo(i)
+      if kind then e.invoice = { kind = kind, name = itemName, bid = bid or 0, buyout = buyout or 0, dep = dep or 0, cut = cut or 0, count = tonumber(count) } end
+    end
+    if type(subject) == "string" and not e.invoice then
+      local n = subject:match(expired) or subject:match(removed)
+      if n then e.kind, e.name = "back", n end
+    end
+    if hasItem and (e.kind == "back" or (e.invoice and e.invoice.kind == "buyer")) then
+      e.items = {}
+      for a = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
+        local link = GetInboxItemLink and GetInboxItemLink(i, a)
+        -- (name, itemID, texture, count, quality, canUse)
+        local count = GetInboxItem and select(4, GetInboxItem(i, a))
+        if link then e.items[a] = { link = link, n = tonumber(count) or 1 } end
+      end
+    end
+    inbox[i] = e
+  end
+end
+LG.can.mail = NW.On("MAIL_INBOX_UPDATE", readInbox)
+NW.On("MAIL_SHOW", function() LG.mailOpen = true; readInbox() end)
+NW.On("MAIL_CLOSED", function() LG.mailOpen = false; inbox = {} end)
+
+local function matByName(name)
+  if not name then return nil end
+  for _, m in ipairs(LG.Mats()) do if nameOf(m) == name then return m end end
+end
+
+-- a sale's invoice (its money taken): exact figures
+function LG.Sold(name, count, gross, cut, depBack, estimated)
+  local d = db()
+  if not d then return end
+  local m = matByName(name)
+  if not m then return end
+  -- which of our posts: one whose price makes the sale's total, else the oldest still up
+  local post
+  for _, p in ipairs(d.posts) do
+    if p.m == m and p.left > 0 and count and p.u * count == gross then post = p break end
+  end
+  if not post then for _, p in ipairs(d.posts) do if p.m == m and p.left > 0 then post = p break end end end
+  if not post then
+    -- posted while Nodewalker didn't see it
+    local un = d.un
+    un.sold[m] = (un.sold[m] or 0) + (count or 1)
+    un.soldN = un.soldN + (count or 1)
+    un.gross, un.cut, un.depBack = un.gross + gross, un.cut + cut, un.depBack + depBack
+    if estimated then un.est = un.est + (count or 1) end
+    changed()
+    return
+  end
+  if not count or count <= 0 then count = math.max(1, floor(gross / math.max(1, post.u) + 0.5)) end
+  local c = math.min(count, post.left)
+  local s, short = qTake(post.s, c)
+  if short > 0 then qPush(s, 0, short) end
+  if count > c then qPush(s, 0, count - c) end -- (more than we saw posted: untracked)
+  post.left = post.left - c
+  post.sold = post.sold + c
+  local g0, c0, d0 = gross, cut, depBack
+  for i = 1, #s, 2 do
+    local lot = lotByID(s[i])
+    local n = s[i + 1]
+    local last = i + 2 > #s
+    local g = last and g0 or floor(gross * n / count)
+    local k = last and c0 or floor(cut * n / count)
+    local b = last and d0 or floor(depBack * n / count)
+    g0, c0, d0 = g0 - g, c0 - k, d0 - b
+    lot.sold[m] = (lot.sold[m] or 0) + n
+    lot.soldN = lot.soldN + n
+    lot.gross, lot.cut, lot.depBack = lot.gross + g, lot.cut + k, lot.depBack + b
+    if estimated then lot.est = lot.est + n end
+  end
+  if post.left == 0 and post.out == 0 then
+    for i, p in ipairs(d.posts) do if p == post then table.remove(d.posts, i) break end end
+  end
+  changed()
+end
+
+-- expired or cancelled materials taken from the mail: back to the front of the queue
+function LG.Returned(m, n)
+  local d = db()
+  if not (d and m and n and n > 0) then return end
+  local left = n
+  -- posts already known to have ended first, then any still thought up (the expiry wasn't seen)
+  for pass = 1, 2 do
+    for _, p in ipairs(d.posts) do
+      if left <= 0 then break end
+      if p.m == m and ((pass == 1 and p.out > 0) or (pass == 2 and p.left > 0)) then
+        local c = math.min(left, pass == 1 and p.out or p.left)
+        if pass == 1 then p.out = p.out - c else p.left = p.left - c end
+        local s, short = qTake(p.s, c)
+        if short > 0 then qPush(s, 0, short) end
+        local q = d.stock[m] or {}
+        d.stock[m] = q
+        -- (front: they were received before anything still queued)
+        for i = #s - 1, 1, -2 do
+          qPushFront(q, s[i], s[i + 1])
+          local lot = lotByID(s[i])
+          lot.ret[m] = (lot.ret[m] or 0) + s[i + 1]
+        end
+        left = left - c
+      end
+    end
+  end
+  for i = #d.posts, 1, -1 do
+    local p = d.posts[i]
+    if p.left == 0 and p.out == 0 then table.remove(d.posts, i) end
+  end
+  if left > 0 then d.un.ret[m] = (d.un.ret[m] or 0) + left end
+  changed()
+end
+
+-- a mail's money or items taken: count what it was, once
+local function taken(index, what)
+  local e = inbox[index]
+  if not e or not active() or not db() then return end
+  local inv = e.invoice
+  if inv and inv.kind == "seller" and (what == "money" or what == "all") and not e.moneyDone and (e.money or 0) > 0 then
+    e.moneyDone = true
+    L.soldMsg = math.max(0, L.soldMsg - 1)
+    LG.Sold(inv.name, inv.count, inv.bid, inv.cut, inv.dep)
+  end
+  if inv and inv.kind == "buyer" and (what == "item" or what == "all") and e.items and not e.itemsDone then
+    e.itemsDone = true
+    local w = L.waitMail[inv.name]
+    if w and w > 0 then
+      L.waitMail[inv.name] = w > 1 and w - 1 or nil -- (a buyout already counted)
+    else
+      for _, it in pairs(e.items) do LG.Bought(it.link, inv.bid, "won") end
+    end
+  end
+  if e.kind == "back" and e.items and (what == "item" or what == "all") then
+    for a, it in pairs(e.items) do
+      if not it.done and (what == "all" or e.attach == nil or e.attach == a) then
+        it.done = true
+        local id = LG.ParseLink(it.link)
+        if isMat(id) then LG.Returned(id, it.n) end
+      end
+    end
+  end
+end
+local function hookMail()
+  if LG.mailHooked then return end
+  LG.mailHooked = true
+  if TakeInboxMoney then hooksecurefunc("TakeInboxMoney", function(i) taken(i, "money") end) end
+  if AutoLootMailItem then hooksecurefunc("AutoLootMailItem", function(i) taken(i, "all") end) end
+  if TakeInboxItem then
+    hooksecurefunc("TakeInboxItem", function(i, a)
+      local e = inbox[i]
+      if e then e.attach = a end
+      taken(i, "item")
+      if e then e.attach = nil end
+    end)
+  end
+  LG.can.invoice = GetInboxInvoiceInfo ~= nil and TakeInboxMoney ~= nil
+end
+
+-- the system messages: a sale as it happens (the invoice follows in the mail)
+local soldPat, expiredPat
+NW.On("CHAT_MSG_SYSTEM", function(text)
+  if not active() or type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return end
+  local d = db()
+  if not d then return end
+  soldPat = soldPat or subjectPattern(ERR_AUCTION_SOLD_S, "A buyer has been found for your auction of %s.")
+  local name = text:match(soldPat)
+  if name then
+    if LG.can.invoice then
+      d.soldMsg = d.soldMsg + 1 -- (counted when its invoice's money is taken)
+      changed()
+    else
+      -- no invoices on this client: the post's listed price, marked as estimated
+      local m = matByName(name)
+      for _, p in ipairs(d.posts) do
+        if p.m == m and p.left > 0 then
+          local g = p.u * p.left
+          LG.Sold(name, p.left, g, floor(g * LG.CUT + 0.5), floor(p.dep * p.left / p.q), true)
+          break
+        end
+      end
+    end
+    return
+  end
+  -- (an expiry: the event says which auction; the message only names the item)
+  if LG.can.expiredEvent then return end
+  expiredPat = expiredPat or subjectPattern(ERR_AUCTION_EXPIRED_S, "Your auction of %s has expired.")
+  name = text:match(expiredPat)
+  if name then
+    local m = matByName(name)
+    for _, p in ipairs(d.posts) do
+      if p.m == m and p.left > 0 then p.out = p.out + p.left; p.left = 0; changed() break end
+    end
+  end
+end)
+
+------------------------------------------------------------------------
+-- Reconciling with your bags: queued materials you no longer have were used or moved
+------------------------------------------------------------------------
+function LG.Reconcile(force)
+  local d = db()
+  if not d or LG.off then return end
+  expirePend()
+  if not force then
+    if d.pend or #pendingPosts > 0 or LG.mailOpen then return end
+    if now() - (d.changedAt or 0) < LG.SETTLE then return end
+  end
+  for m, q in pairs(d.stock) do
+    local s = qSum(q)
+    local have = NW.ItemCount and NW.ItemCount(m) or 0
+    if s > have then
+      local gone = qTake(q, s - have)
+      for i = 1, #gone, 2 do
+        local lot = lotByID(gone[i])
+        lot.used[m] = (lot.used[m] or 0) + gone[i + 1]
+      end
+    end
+    if #q == 0 then d.stock[m] = nil end
+  end
+end
+
+------------------------------------------------------------------------
+-- The figures a page shows: one lot (by ID), or every lot together (nil)
+------------------------------------------------------------------------
+local function auction(id)
+  local p = NW.AuctionPrice and NW.AuctionPrice(id)
+  return (type(p) == "number" and p > 0) and p or nil
+end
+
+function LG.Summary(lotID)
+  local d = db()
+  local s = { bought = 0, paid = 0, de = 0, deCost = 0, miss = 0, posted = 0, postVal = 0, dep = 0, soldN = 0, gross = 0, cut = 0,
+    depBack = 0, est = 0, ret = 0, used = 0, onAH = 0, onAHVal = 0, out = 0, inBags = 0, inBagsVal = 0, gearLeft = 0, gearVal = 0,
+    mats = {}, unknown = false, lots = 0, open = 0 }
+  if not d then return s end
+  local live = {}
+  for _, l in ipairs(d.lots) do live[l.id] = true end
+  -- (a deleted lot's leftovers are untracked)
+  local function want(id)
+    if lotID == nil then return live[id] == true end
+    if lotID == 0 then return not live[id] end
+    return id == lotID
+  end
+  local byMat = {}
+  local function mat(m)
+    local e = byMat[m]
+    if not e then
+      e = { id = m, got = 0, exp = 0, sold = 0, onAH = 0, out = 0, inBags = 0, used = 0, ret = 0, posted = 0, price = auction(m) }
+      byMat[m] = e
+      s.mats[#s.mats + 1] = e
+    end
+    return e
+  end
+  local list = {}
+  if lotID == 0 then list = { d.un } elseif lotID then list = { lotByID(lotID) } else list = d.lots end
+  for _, l in ipairs(list) do
+    if l.id ~= 0 or lotID == 0 then
+      s.lots = s.lots + 1
+      if not l.closed and l.id ~= 0 then s.open = s.open + 1 end
+      for _, k in ipairs({ "bought", "paid", "de", "deCost", "miss", "postVal", "dep", "soldN", "gross", "cut", "depBack", "est" }) do
+        s[k] = s[k] + (l[k] or 0)
+      end
+      for m, n in pairs(l.got) do mat(m).got = mat(m).got + n end
+      for m, n in pairs(l.exp) do mat(m).exp = mat(m).exp + n / 100 end
+      for m, n in pairs(l.sold) do mat(m).sold = mat(m).sold + n end
+      for m, n in pairs(l.posted) do mat(m).posted = mat(m).posted + n; s.posted = s.posted + n end
+      for m, n in pairs(l.ret) do mat(m).ret = mat(m).ret + n; s.ret = s.ret + n end
+      for m, n in pairs(l.used) do mat(m).used = mat(m).used + n; s.used = s.used + n end
+    end
+  end
+  -- up now (at the price you listed, less the cut, plus the deposit back) and waiting in the mail
+  for _, p in ipairs(d.posts) do
+    local unsold = p.left + p.out
+    if unsold > 0 then
+      -- (the post's remaining slices are its unsold units, oldest first: the listed ones first)
+      local listed = p.left
+      for i = 1, #p.s, 2 do
+        if want(p.s[i]) then
+          local n = p.s[i + 1]
+          local e = mat(p.m)
+          local up = math.min(n, listed)
+          e.onAH = e.onAH + up
+          e.out = e.out + (n - up)
+          s.onAH = s.onAH + up
+          s.out = s.out + (n - up)
+          s.onAHVal = s.onAHVal + floor(up * p.u * (1 - LG.CUT) + p.dep * up / p.q)
+          if (n - up) > 0 then
+            -- (expired or cancelled: valued as materials again)
+            if e.price then s.inBagsVal = s.inBagsVal + floor((n - up) * e.price * (1 - LG.CUT)) else s.unknown = true end
+          end
+        end
+        listed = math.max(0, listed - p.s[i + 1])
+      end
+    end
+  end
+  for m, q in pairs(d.stock) do
+    for i = 1, #q, 2 do
+      if want(q[i]) then
+        local e = mat(m)
+        e.inBags = e.inBags + q[i + 1]
+        s.inBags = s.inBags + q[i + 1]
+        if e.price then s.inBagsVal = s.inBagsVal + floor(q[i + 1] * e.price * (1 - LG.CUT)) else s.unknown = true end
+      end
+    end
+  end
+  -- not disenchanted yet: what disenchanting it should give, at today's prices
+  for k, q in pairs(d.gear) do
+    local id = tonumber(k:match("^(%d+)"))
+    for i = 1, #q, 3 do
+      if want(q[i]) then
+        s.gearLeft = s.gearLeft + q[i + 2]
+        local v = id and NW.DisenchantValue and NW.DisenchantValue(id)
+        if v then s.gearVal = s.gearVal + floor(q[i + 2] * v * (1 - LG.CUT)) else s.unknown = true end
+      end
+    end
+  end
+  for _, e in ipairs(s.mats) do
+    e.exp = floor(e.exp + 0.5)
+    e.value = e.price and floor(e.got * e.price) or nil
+  end
+  table.sort(s.mats, function(a, b)
+    if (a.value or -1) ~= (b.value or -1) then return (a.value or -1) > (b.value or -1) end
+    return a.id < b.id
+  end)
+  s.avg = s.bought > 0 and floor(s.paid / s.bought) or 0
+  s.net = s.gross - s.cut + s.depBack
+  s.spent = s.paid + s.dep
+  s.profit = s.net - s.spent
+  s.unsold = s.onAHVal + s.inBagsVal + s.gearVal
+  s.expected = s.profit + s.unsold
+  s.margin = s.spent > 0 and floor(s.expected * 100 / s.spent + (s.expected >= 0 and 0.5 or -0.5)) or nil
+  return s
+end
+
+-- Things the ledger couldn't match, for the page's notes
+function LG.Notes()
+  local d = db()
+  local out = {}
+  if not d then return out end
+  if d.soldMsg > 0 then out[#out + 1] = { "mail", d.soldMsg } end
+  -- listed on the auction house beyond what we saw posted
+  if d.owned then
+    local mine = {}
+    for _, p in ipairs(d.posts) do mine[p.m] = (mine[p.m] or 0) + p.left end
+    local extra = 0
+    for m, n in pairs(d.owned.up) do if n > (mine[m] or 0) then extra = extra + n - (mine[m] or 0) end end
+    if extra > 0 then out[#out + 1] = { "owned", extra } end
+  end
+  return out
+end
+
+-- what this client doesn't let the ledger see
+function LG.Missing()
+  local out = {}
+  if not LG.can.buy then out[#out + 1] = "Purchases" end
+  if not LG.can.post then out[#out + 1] = "Posting" end
+  if not LG.can.invoice then out[#out + 1] = "Sales (estimated)" end
+  if not LG.can.loot and not LG.can.lootMsg then out[#out + 1] = "Disenchant loot" end
+  return out
+end
+
+function LG.Lots()
+  local d = db()
+  return d and d.lots or {}
+end
+
+------------------------------------------------------------------------
+-- Start: hooks once the game's calls exist; only a character with Enchanting keeps a ledger
+------------------------------------------------------------------------
+local function install()
+  if LG.installed then return end
+  LG.installed = true
+  hookAH()
+  hookLegacy()
+  hookMail()
+  if C_Container and C_Container.UseContainerItem then
+    hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot) aimed(slotLink(bag, slot)) end)
+  end
+  if UseContainerItem then hooksecurefunc("UseContainerItem", function(bag, slot) aimed(slotLink(bag, slot)) end) end
+  if SpellTargetItem then
+    hooksecurefunc("SpellTargetItem", function(item)
+      if type(item) == "string" and item:find("item:", 1, true) then aimed(item)
+      elseif item then local _, link = NW.ItemInfo(item); aimed(link) end
+    end)
+  end
+  LG.can.target = (C_Container and C_Container.UseContainerItem or UseContainerItem) ~= nil
+  LG.can.lootMsg = not LG.can.loot and true or nil
+  -- a disenchant that finished before a reload: its loot may still come
+  local d = db()
+  if d and d.pend and (d.pend.stage ~= "done" or now() - d.pend.t > LG.LOOT_WINDOW) then
+    if d.pend.stage == "done" then lotByID(d.pend.lot).miss = lotByID(d.pend.lot).miss + 1 end
+    d.pend = nil
+  end
+end
+table.insert(NW.OnLoad, function() pcall(install) end)
+-- (the auction house's calls, where they only exist once it has opened)
+NW.On("AUCTION_HOUSE_SHOW", function() pcall(hookAH); pcall(hookLegacy) end)

@@ -46,6 +46,8 @@ Materials\HUD.lua
 Professions\Cooldowns.lua
 Professions\UI.lua
 Professions\Native.lua
+Professions\Ledger.lua
+Professions\NativeLedger.lua
 Professions\Fishing.lua
 Professions\FishJournal.lua
 Professions\SmartFishing.lua
