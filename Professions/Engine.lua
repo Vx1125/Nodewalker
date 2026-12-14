@@ -2134,6 +2134,12 @@ NW.PROF_TIPS = {
 -- its own window for that), and every batch takes a click of yours.
 ------------------------------------------------------------------------
 local function bagCount(id)
+  -- what the game itself counts for a craft: it takes reagents from the bank too, not only
+  -- your bags (Blizzard_ProfessionsRecipeSchematicForm uses this same call)
+  if ItemUtil and ItemUtil.GetCraftingReagentCount then
+    local ok, n = pcall(ItemUtil.GetCraftingReagentCount, id)
+    if ok and type(n) == "number" then return n end
+  end
   if C_Item and C_Item.GetItemCount then return C_Item.GetItemCount(id) or 0 end
   if GetItemCount then return GetItemCount(id) or 0 end
   return 0
@@ -2167,7 +2173,14 @@ end
 -- it from here (not known, or the profession was never opened)
 function NW.CanCraft(key, r)
   if not (r and r.reagents and NW.ProfSkill(key)) then return nil end
-  if not knownRecipe(key, r) then return nil end
+  local e = knownRecipe(key, r)
+  if not e then return nil end
+  -- the open profession's own answer first: it is what the game's Create goes by
+  local T = C_TradeSkillUI
+  if T and T.GetRecipeInfo and NW.OpenTradeKey and NW.OpenTradeKey() == key then
+    local ok, info = pcall(T.GetRecipeInfo, e.id)
+    if ok and info and type(info.numAvailable) == "number" then return info.numAvailable end
+  end
   local n
   for _, re in ipairs(r.reagents) do
     local can = math.floor(bagCount(re[1]) / re[2])
