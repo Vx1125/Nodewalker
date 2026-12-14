@@ -67,6 +67,15 @@ local function tradeKey()
   if p and p.kind == "craft" and NW.RECIPES[key] then return key, p end
 end
 
+-- The profession the Nodewalker pages show: the open one, or one picked to browse
+-- (a profession you haven't learned: its plan from 1, its recipes, what they earn)
+local browse
+local function pageKey()
+  local open, p = tradeKey()
+  if browse and browse ~= open and NW.PROF_BY_KEY[browse] then return browse, NW.PROF_BY_KEY[browse], true end
+  return open, p, false
+end
+
 local function money(c) return NW.Money(c, "mid") end
 local function signed(c)
   if c >= 0 then return "|cff20ff20+|r" .. money(c) end
@@ -105,7 +114,7 @@ local build = {}
 
 function build.leveling(key, rank)
   local out = {}
-  if not rank then return out, "Open the profession once" end
+  rank = rank or 1 -- not learned: the plan from the start
   local to = target(key, rank)
   if rank >= to then return out, ("Skill %d. Nothing left to level."):format(rank) end
   local plan = NW.BuildPlan(key, rank, to)
@@ -193,13 +202,14 @@ function build.profit(key)
   local s = st()
   local known = NW.charDB.known[key] or {}
   local scan = NW.charDB.recipeScan and NW.charDB.recipeScan[key]
+  local all = not NW.ProfSkill(key) -- not learned: what every recipe would earn
   local seen, list = {}, {}
   for _, src in ipairs({ NW.RECIPES[key] or {}, NW.CATALOG[key] or {} }) do
     for _, r in ipairs(src) do
       if r.item and not seen[r.name] then
         seen[r.name] = true
         local e = scan and scan[r.name]
-        if (known[r.name] or (e and e.learned)) and matches(r) then
+        if (all or known[r.name] or (e and e.learned)) and matches(r) then
           local count = NW.CanCraft(key, r) or 0
           local cd = NW.RecipeOnCooldown and NW.RecipeOnCooldown(r)
           if cd then count = math.min(count, 1) end
@@ -397,6 +407,7 @@ local function setHead(icon, name, color, sub, item, spell)
 end
 
 local function setCreate(key, r, n)
+  if key ~= tradeKey() then W.create:Hide() return end
   W.create:Show()
   W.create:SetText(("%s [%d]"):format(CREATE_PROFESSION or "Create", n))
   W.create:SetEnabled(n > 0)
@@ -612,7 +623,7 @@ local lastView
 -- Draw the rows already built: what a click on a row needs (no re-planning, no re-pricing)
 function N.Render()
   if not (page and page:IsShown()) then return end
-  local key = tradeKey()
+  local key = pageKey()
   if not key then return end
   local rank = NW.ProfSkill(key)
 
@@ -686,7 +697,7 @@ end
 -- Build the rows again (plans, prices, bags or filters changed), then draw
 function N.Refresh()
   if not (page and page:IsShown()) then return end
-  local key = tradeKey()
+  local key, prof, browsing = pageKey()
   if not key then return end
   local rank = NW.ProfSkill(key)
 
@@ -694,11 +705,18 @@ function N.Refresh()
   local now = key .. ":" .. tostring(rank)
   if shownFor ~= now then
     shownFor = now
-    local info = Professions and Professions.GetProfessionInfo and Professions.GetProfessionInfo()
-    if W.bar and W.bar.Update and info then pcall(W.bar.Update, W.bar, info) end
+    local info = not browsing and Professions and Professions.GetProfessionInfo and Professions.GetProfessionInfo()
+    if W.bar then W.bar:SetShown(not browsing) end
+    W.barText:SetShown(browsing)
+    if browsing then
+      W.barText:SetText(("%s  |cff808080%s|r"):format(prof.name, rank and ("%d"):format(rank) or "Not learned"))
+    elseif W.bar and W.bar.Update and info then
+      pcall(W.bar.Update, W.bar, info)
+    end
     local bgAtlas = info and Professions.GetProfessionBackgroundAtlas and Professions.GetProfessionBackgroundAtlas(info)
     if not (bgAtlas and UI.SetAtlas(W.detBg, bgAtlas)) then UI.ProfessionBackground(W.detBg) end
   end
+  if W.picker then W.picker:Refresh() end
 
   for v, list in pairs(controls) do
     if v ~= view then for _, c in ipairs(list) do c:Hide() end end
@@ -744,10 +762,10 @@ local function changed() NW.InvalidatePlans(); N.Refresh() end
 local function buildControls(list)
   -- Leveling: Level to, and the plan's options
   local levelTo = menuButton(list, 150, false, function()
-    local key = tradeKey()
+    local key = pageKey()
     return ("Level to %d"):format(key and target(key, NW.ProfSkill(key)) or 300)
   end, function(root)
-    local key = tradeKey()
+    local key = pageKey()
     if not key then return end
     local rank = NW.ProfSkill(key) or 0
     for _, rk in ipairs(NW.RANKS) do
@@ -762,7 +780,7 @@ local function buildControls(list)
   end)
   levelTo:SetPoint("TOPLEFT", 21, -10)
   local planOpts = menuButton(list, 100, true, function() return "Options" end, function(root)
-    local key = tradeKey()
+    local key = pageKey()
     root:CreateTitle("Strategy")
     for _, o in ipairs({ { false, "Cheapest" }, { "crafts", "Fewest crafts" }, { "known", "Known recipes" } }) do
       root:CreateRadio(o[2], function() return (st().planStrategy or false) == o[1] end, function() st().planStrategy = o[1] or nil; changed() end)
@@ -845,13 +863,48 @@ local function buildPage()
   if bar and bar.Update then
     bar.ownerManagesEvents = true
     bar:SetFrameStrata("HIGH")
-    bar:SetPoint("TOPLEFT", 110, -40)
+    bar:SetPoint("TOPLEFT", 86, -40) -- (a little left of the recipe page's, for the profession picker)
     if bar.ExpansionDropdownButton then bar.ExpansionDropdownButton:Hide() end
     if bar.Rank then bar.Rank:SetFrameLevel(bar:GetFrameLevel() + 5) end
     W.bar = bar
   elseif bar then
     bar:Hide()
   end
+
+  -- a profession you're browsing has no bar: its name instead
+  W.barText = fs(page, font("GameFontHighlightLarge", "GameFontHighlight"))
+  W.barText:SetPoint("TOPLEFT", 110, -42)
+  W.barText:Hide()
+
+  -- every profession, one click away
+  W.picker = menuButton(page, 136, false, function()
+    local _, p = pageKey()
+    return p and p.name or "Professions"
+  end, function(root)
+    local cur = pageKey()
+    local function add(p)
+      local rank = NW.ProfSkill(p.key)
+      local label = ("|T%s:16:16:0:0:64:64:5:59:5:59|t %s  %s"):format(p.icon, p.name,
+        rank and ("|cffffffff%d|r"):format(rank) or "|cff808080Not learned|r")
+      if p.kind ~= "craft" or not NW.RECIPES[p.key] then
+        -- gathering has no page here yet: its plan opens in the Nodewalker window
+        root:CreateButton(label, function() NW.OpenProfession(p.key) end)
+      else
+        root:CreateRadio(label, function() return pageKey() == p.key end, function()
+          if p.key == tradeKey() then browse = nil; N.Refresh()
+          elseif rank and N.Open(p.key, view) then browse = nil
+          else browse = p.key; sel[view] = nil; N.Refresh() end
+        end)
+      end
+    end
+    root:CreateTitle("Professions")
+    for _, p in ipairs(NW.PROFS) do if p.kind == "craft" and not p.secondary then add(p) end end
+    root:CreateTitle("Secondary")
+    for _, p in ipairs(NW.PROFS) do if p.kind == "craft" and p.secondary then add(p) end end
+    root:CreateTitle("Gathering")
+    for _, p in ipairs(NW.PROFS) do if p.kind ~= "craft" then add(p) end end
+  end)
+  W.picker:SetPoint("TOPRIGHT", -10, -37)
 
   -- the list, the recipe list's size and art
   local list = CreateFrame("Frame", nil, page)
@@ -1006,7 +1059,7 @@ local function buildPage()
   end)
 end
 
-local queued, syncedFor
+local queued, syncedFor, openKey
 local function sync()
   queued = nil
   if not (frame and frame:IsShown()) then return end
@@ -1024,6 +1077,7 @@ local function sync()
     if frame.CraftingPage:IsShown() then frame.CraftingPage:Hide() end
     -- rebuild only for another profession or tab (the same one redraws on its own changes)
     local now = key .. ":" .. view
+    if openKey ~= key then openKey = key; browse = nil end
     if not page:IsShown() then page:Show() elseif syncedFor ~= now then N.Refresh() end
     syncedFor = now
   else
@@ -1041,6 +1095,7 @@ local function queueSync()
 end
 
 function N.SetView(v)
+  if v == "recipes" then browse = nil end -- (the game's page is always the open profession)
   view = v
   if NW.db then st().nativeView = v end
   sync()
