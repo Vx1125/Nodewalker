@@ -2661,6 +2661,18 @@ function N.Check()
   for _, g in ipairs(GROUPS) do heads[#heads + 1] = g[2] end
   for _, h in ipairs(heads) do line(headFont, listW - 8 - 30 - natural("GameFontHighlightSmall", "999") - 6, h, "heading") end
   line("GameFontDisableSmall", 50, "300-300", "skill range")
+  -- the bottom buttons side by side, each its text + 30 (at least 80), inside the details
+  section = "Buttons"
+  local okC, createText = pcall(string.format, PROFESSIONS_CREATE_ALL_FORMAT or "%s [%d]", CREATE_PROFESSION or "Create", 99)
+  if not okC then createText = "Create [99]" end
+  local room = w(W.det, 356) - 3
+  for _, set in ipairs({ { createText, "Search AH", "Show recipe" }, { "Show vendor", "Search AH", "Search recipe" },
+    { "Show trainer", "Search AH", "Search recipe" }, { "Prepare mail", "Search AH", REMOVE or "Remove" }, { "Build route", "Item Finder" } }) do
+    tested = tested + 1
+    local total = 0
+    for i, t in ipairs(set) do total = total + math.max(80, natural("GameFontNormal", t) + 30) + (i > 1 and 6 or 0) end
+    if total > room then note("wide", "buttons", table.concat(set, " | "), math.floor(total + 0.5), math.floor(room)) end
+  end
   section = nil
 
   for _, p in ipairs(NW.PROFS) do
