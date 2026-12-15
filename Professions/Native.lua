@@ -690,6 +690,7 @@ end
 
 local function fillItems(items)
   W.short = {}
+  W.needsReagents = false
   for i, it in ipairs(items) do
     local r = getItemRow(i)
     local id, have, need = it[1], it[2], it[3]
@@ -724,6 +725,7 @@ local function fillItems(items)
       if have < need then count = HEX.red .. count .. "|r" end
       r.text:SetText(count .. " " .. (name or (HEX.dim .. (RETRIEVING_ITEM_INFO or "Retrieving item information") .. "|r")))
       local buy = it.remaining or math.max(0, need - have)
+      if buy > 0 then W.needsReagents = true end
       -- what you'd pay for the part you're short; in grey, what the ones you have are worth
       local amount = ""
       if buy > 0 and it.shopping then
@@ -1728,6 +1730,22 @@ local function getLine(i)
   return b
 end
 
+function N.FarmAction(key, row)
+  local recipe = (row.prep and row.prep.recipe) or row.recipe or (row.profit and row.profit.r) or (row.step and row.step.recipe)
+  local ms = NW.ProfMS
+  if recipe and recipe.reagents and not (row.train or row.tool or row.shop)
+      and ms and ms.openRecipeFarm and NW.FindMaterial then
+    local crafts = (row.prep and row.prep.crafts) or (row.step and row.step.crafts) or 1
+    local originView, originRow = view, row.id
+    return function()
+      ms.openRecipeFarm(key, recipe, crafts, function()
+        sel[originView] = originRow
+        if not N.Open(key, originView) and NW.OpenProfession then NW.OpenProfession(key) end
+      end)
+    end
+  end
+end
+
 -- Right-click on a row: the row's own actions, as the recipe list's context menu
 -- (MenuUtil.CreateContextMenu): Skip for a step or a make-first row, then what the
 -- bottom buttons offer for it (Show vendor, Search AH, Show recipe, Remove ...).
@@ -1756,19 +1774,8 @@ function rowMenu(b)
       acts[#acts + 1] = { "Skip", function() NW.SkipRecipe(key, name, true); sel.leveling = nil; N.Refresh() end }
     end
   end
-  local recipe = (row.prep and row.prep.recipe) or row.recipe or (row.profit and row.profit.r) or (row.step and row.step.recipe)
-  local ms = NW.ProfMS
-  if recipe and recipe.reagents and not (row.train or row.tool or row.shop)
-      and ms and ms.openRecipeFarm and NW.FindMaterial then
-    local crafts = (row.prep and row.prep.crafts) or (row.step and row.step.crafts) or 1
-    local originView, originRow = view, row.id
-    acts[#acts + 1] = { "Farm missing materials", function()
-      ms.openRecipeFarm(key, recipe, crafts, function()
-        sel[originView] = originRow
-        if not N.Open(key, originView) and NW.OpenProfession then NW.OpenProfession(key) end
-      end)
-    end }
-  end
+  local farm = N.FarmAction(key, row)
+  if farm then acts[#acts + 1] = { "Farm missing materials", farm } end
   for _, w in ipairs({ W.map, W.search, W.alt, W.alt2 }) do
     if w:IsShown() and w:IsEnabled() and w.go and (w:GetText() or "") ~= "" then acts[#acts + 1] = { w:GetText(), w.go } end
   end
@@ -1943,6 +1950,9 @@ function N.Render()
   W.empty:SetPoint("TOP", 0, -60 - 21 * (rows.pinned or 0)) -- (below an extension's pinned rows)
   W.alt2:Hide()
   W.altCheck:Hide()
+  W.farmMaterials:Hide()
+  W.farmMaterials.go = nil
+  W.needsReagents = false
   if rows.fdetail then
     -- the fishing guide: its own detail, selection or not
     setDetailShown(true)
@@ -1972,6 +1982,11 @@ function N.Render()
         if ok and d then guideDetail(d, d.sum) else setDetailShown(false) end
       else
         detail[view](key, rank, row)
+        if W.needsReagents and W.reagentsLabel:IsShown() then
+          local farm = N.FarmAction(key, row)
+          W.farmMaterials.go = farm
+          W.farmMaterials:SetShown(farm ~= nil)
+        end
       end
     else
       setDetailShown(false)
@@ -2596,6 +2611,12 @@ local function buildPage()
   -- the reagents' label: the recipe page's container label (GameFontNormalSmall)
   W.reagentsLabel = fs(det, "GameFontNormalSmall")
   W.reagentsLabel:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -24)
+  W.farmMaterials = UI.Button(det, "Farm materials", 116, function()
+    if W.farmMaterials.go then W.farmMaterials.go() end
+  end, 20)
+  W.farmMaterials:SetPoint("LEFT", W.reagentsLabel, "RIGHT", 12, 0)
+  UI.Tip(W.farmMaterials, "Farm missing materials", "Track missing reagents and open Item Finder to choose a source.")
+  W.farmMaterials:Hide()
   -- the materials scroll between the label and the totals
   W.reagents = {}
   local rscroll = CreateFrame("ScrollFrame", nil, det)

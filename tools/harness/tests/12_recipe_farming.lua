@@ -48,14 +48,13 @@ T.case("recipe farming: from a native plan step to Item Finder and back", functi
   end
   SC.open("alchemy")
   SC.tab("Leveling")
-  local row, index = SC.selectWhere(function(r) return r.step and r.step.recipe
+  local row = SC.selectWhere(function(r) return r.step and r.step.recipe
     and r.step.recipe.name == "Elixir of Minor Defense" end)
   if not T.ok(row, "the Elixir of Minor Defense step is displayed") then return end
   local origin = row.id
-  WOW.lastMenu = nil
-  SC.rows()[index].button:Click("RightButton")
-  if not T.ok(WOW.lastMenu, "right-click opens the recipe menu") then return end
-  SC.pick(WOW.lastMenu, "Farm missing materials")
+  local farm = SC.button("Farm materials", ProfessionsFrame)
+  if not T.ok(farm and farm:IsEnabled(), "missing reagents expose a visible farming action") then return end
+  farm:Click()
   T.eq(NW.CurrentTab(), "guide", "opens Item Finder")
   local goal = NW.Mat.Active()
   T.ok(goal and goal.n > 0 and goal.from == "alchemy", "creates and selects a missing reagent goal")
@@ -79,5 +78,8 @@ T.case("recipe farming: from a native plan step to Item Finder and back", functi
   local selected, state = SC.selected()
   T.eq(state.view, "leveling", "returns to Leveling")
   T.eq(selected and selected.id, origin, "restores the recipe row")
+  SC.tab("Cooldowns")
+  SC.settle()
+  T.ok(not farm:IsShown(), "farming action is hidden on an unrelated tab")
   T.eq(#T.errorsSince(), 0, "no Lua errors")
 end)
