@@ -20,17 +20,15 @@ jobs:
           lua5.1 tools/test_overlay_visibility.lua
           lua5.1 tools/test_compass_session.lua
           lua5.1 tools/test_recipe_farming.lua
-          lua5.1 tools/test_recipe_share.lua
       - name: Check material source reports
         run: |
           python3 tools/test_source_reports.py
           python3 tools/test_sources.py
-      - name: Exercise window sizing, node observations, and guild lookup
+      - name: Exercise window sizing and node observations
         run: |
           set -e
           lua5.1 tools/test_window_fit.lua
           lua5.1 tools/test_node_observation.lua
-          lua5.1 tools/test_guild_directory.lua
       - name: Verify the installable review ZIP
         run: python3 tools/package_review.py --output "$RUNNER_TEMP/nodewalker-review"
       - name: Exercise the profession and overlay mock journeys

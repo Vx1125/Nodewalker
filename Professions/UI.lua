@@ -5586,11 +5586,6 @@ do
   -- back to the item view
   local backItems = UI.Button(fpage, "‹ Items", 80, function() fpage:Hide() if NW.ItemFinderRefresh then NW.ItemFinderRefresh() end end, 22)
   backItems:SetPoint("TOPRIGHT", fpage, "TOPLEFT", LIST_X + LIST_W2, -6)
-  fpage.guildCrafters = UI.Button(fpage, "Guild crafters", 114, function()
-    if NW.OpenGuildDirectory then NW.OpenGuildDirectory(chosen and chosen.name or nil) end
-  end, 22)
-  fpage.guildCrafters:SetPoint("RIGHT", backItems, "LEFT", -8, 0)
-  UI.Tip(fpage.guildCrafters, "Find a guild crafter", "Search learned recipes shared by online guildmates using Nodewalker.")
   -- Item Finder's search, here
   function NW.SetFindText(t)
     t = (t or ""):lower()

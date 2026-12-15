@@ -43,10 +43,6 @@ Creature spawns and drop chances are WoW Classic data and may differ in WoW Fore
 
 Existing targets keep their progress. Vendor items, unlearned components and other ingredients without a supported farming source may need separate sourcing.
 
-## Find a guild crafter
-
-Open **Guild crafters** in Compare Crafts or type `/nwguild`. Search for a recipe. Online guildmates who enabled **Share this session** can reply with a matching learned recipe and their character name. Sharing starts off each login. Use `/nwshare tailoring` to copy a list for manual sharing.
-
 ## Level a profession
 
 1. Type `/nw prof`.

@@ -55,11 +55,6 @@ local tools = {
     NW.OpenFishJournal()
     return true
   end },
-  { "Guild crafters", "Guild recipe directory", "guild crafter recipes sharing nwguild", function()
-    if not NW.OpenGuildDirectory then return false end
-    NW.OpenGuildDirectory()
-    return true
-  end },
   { "Consumes", "Nodewalker › Consumes", "consumables buff flasks potions raid prep", tab("consumes") },
   { "Gathering settings", "Settings › Gathering", "gather herbs ore nodes alerts tracking", tab("gather") },
   { "Import GatherMate2", "Settings › Data & Integrations", "import data pack gather mate spots nodes integrations", tab("data") },

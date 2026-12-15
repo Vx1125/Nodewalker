@@ -11,7 +11,6 @@ Target client is WoW Forever, Interface 16001. The review ZIP installs under `In
 | Characters and economy | Alt recipe snapshot dates, price uncertainty, and return estimates after the auction cut |
 | Recipe completion | Progress totals independent of search and filters |
 | Personal farming | Measured gathering pace, price coverage, and recent re-gather intervals where enough observations exist |
-| Sharing | Manual export and live guild lookup with per-login consent |
 
 ## Client acceptance
 
@@ -20,7 +19,6 @@ Target client is WoW Forever, Interface 16001. The review ZIP installs under `In
 3. Compare Cheapest and Gathering first for the same profession. Check that a missing auction price leaves ROI incomplete. Verify alt recipe and inventory snapshots across two logins.
 4. Scan a profession, open Missing, and verify the total stays steady as filters change.
 5. Farm for more than a minute. Check observed gathering pace and estimated gold separately. Re-gather a saved spot enough times to verify the observation tooltip.
-6. With two online Forever clients in the same guild, enable sharing on one and search on the other. Turn sharing off and confirm that subsequent searches get no reply from that character. Test the manual export with `/nwshare tailoring`.
 
 ## Validation commands
 
@@ -28,4 +26,4 @@ Target client is WoW Forever, Interface 16001. The review ZIP installs under `In
 - `python3 tools/verify_source_rebuild.py --cmangos PATH --pfquest PATH` reproduces the material database from pinned checkouts and checks each rejected row.
 - `python3 tools/package_review.py` builds an installable ZIP from tracked files and validates the TOC, assets, and archive.
 
-Live client acceptance remains open. Guild matching depends on the Forever server's addon-message transport. Gathering intervals are measurements between your successful gathers, and actual node availability is unknown.
+Live client acceptance remains open. Gathering intervals are measurements between your successful gathers, and actual node availability is unknown.
