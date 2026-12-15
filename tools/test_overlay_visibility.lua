@@ -35,7 +35,7 @@ local env = setmetatable({
 env.NW.overlay = env.overlay
 local src = section("Overlay.lua", "local inCombat = false", "local slow, alphaNow")
   .. section("Overlay.lua", 'NW.On("PLAYER_REGEN_DISABLED"', "function NW.RefreshOverlayArt")
-  .. section("Options.lua", "local mapPage = page", 'heading(2, "Visibility")')
+  .. section("Options.lua", "local mapPage = page", 'heading(1, "Appearance")')
 setfenv(assert(loadstring(src)), env)()
 
 local function expect(v, label)

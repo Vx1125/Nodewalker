@@ -3,7 +3,7 @@ local ADDON, NW = ...
 local C = NW.COLORS
 local S = NW.STYLE
 local BAR_W = 760
-local HALF = BAR_W / 2
+local half = BAR_W / 2
 local PI = math.pi
 
 ------------------------------------------------------------------------
@@ -26,11 +26,19 @@ local line = bar:CreateTexture(nil, "ARTWORK")
 line:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 0.9)
 line:SetSize(BAR_W, 2)
 line:SetPoint("BOTTOM", bar, "BOTTOM", 0, 8)
-local fadeL = bar:CreateTexture(nil, "ARTWORK")
-fadeL:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 1)
-fadeL:SetGradient("HORIZONTAL", CreateColor(0, 0, 0, 0), CreateColor(C.gold[1], C.gold[2], C.gold[3], 0.9))
-fadeL:SetSize(90, 2)
-fadeL:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", -90, 8)
+local function sizeBar()
+  local width = math.min(BAR_W, math.max(100, UIParent:GetWidth() - 36))
+  half = width / 2
+  bar:SetWidth(width)
+  line:SetWidth(width)
+end
+table.insert(NW.OnLoad, sizeBar)
+NW.On("DISPLAY_SIZE_CHANGED", sizeBar)
+NW.On("UI_SCALE_CHANGED", sizeBar)
+
+local destination = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+destination:SetPoint("TOP", bar, "TOP", 0, -23)
+destination:Hide()
 
 local center = bar:CreateTexture(nil, "OVERLAY")
 center:SetColorTexture(C.next[1], C.next[2], C.next[3], 1)
@@ -82,11 +90,12 @@ end
 local function barX(angle, facing)
   local rel = norm(angle - facing)
   if math.abs(rel) >= PI / 2 then return nil end
-  return -rel / (PI / 2) * HALF
+  return -rel / (PI / 2) * half
 end
 
 function NW.UpdateCompass()
   if not bar:IsShown() then return end
+  destination:Hide()
   local facing = NW.Facing()
   local mapID, px, py = NW.PlayerPos()
   local info = mapID and C_Map.GetMapInfo(mapID)
@@ -121,27 +130,53 @@ function NW.UpdateCompass()
     end
   end
 
-  -- Route stops within range, by bearing
-  local route = mapID and NW.db.routes[mapID]
   local w, h = NW.MapSize(mapID)
-  if not route or not w then return end
-  for _, st in ipairs(route.stops) do
+  if not (mapID and px and py and w and h) then return end
+
+  local target = NW.overlayDestination
+  local hunt = NW.Hunt and NW.Hunt.Route()
+  if hunt and hunt.map == mapID and NW.db.settings.huntOverlay ~= false then
+    target = hunt.stops[hunt.cur] or target
+  end
+
+  local route = NW.db.routes[mapID]
+  for _, st in ipairs(route and route.stops or {}) do
     local dx, dy = (st.x - px) * w, (st.y - py) * h
     local d = math.sqrt(dx * dx + dy * dy)
-    local isNext = st == NW.overlayDestination
-    if isNext or d < 300 then
+    if st ~= target and d < 300 then
       local x = barX(math.atan2(-dx, -dy), facing)
       if x then
         local dot = getDot()
         local edge = st.kind == "herb" and C.herbEdge or C.oreEdge
-        if isNext then edge = C.next end
-        local size = isNext and 14 or 10
-        dot:SetSize(size, size)
-        dot:SetColorTexture(edge[1], edge[2], edge[3], isNext and 1 or 0.85)
+        dot:SetSize(8, 8)
+        dot:SetColorTexture(edge[1], edge[2], edge[3], 0.8)
         dot:ClearAllPoints()
         dot:SetPoint("CENTER", bar, "BOTTOM", x, 9)
       end
     end
+  end
+
+  if target then
+    local dx, dy = (target.x - px) * w, (target.y - py) * h
+    local yards = math.sqrt(dx * dx + dy * dy)
+    local angle = math.atan2(-dx, -dy)
+    local x = barX(angle, facing)
+    local cue = ""
+    if yards < 1 then
+      x = 0
+    elseif not x then
+      local left = norm(angle - facing) > 0
+      x = left and -half or half
+      cue = left and "< " or "> "
+    end
+    destination:SetText(("%s%d yd"):format(cue, math.floor(yards + 0.5)))
+    destination:Show()
+
+    local dot = getDot()
+    dot:SetSize(14, 14)
+    dot:SetColorTexture(C.next[1], C.next[2], C.next[3], 1)
+    dot:ClearAllPoints()
+    dot:SetPoint("CENTER", bar, "BOTTOM", x, 9)
   end
 end
 
@@ -149,7 +184,7 @@ end
 -- Session panel, bottom right
 ------------------------------------------------------------------------
 local panel = CreateFrame("Frame", "NodewalkerSession", UIParent, "BackdropTemplate")
-panel:SetSize(200, 112)
+panel:SetSize(214, 128)
 panel:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -24, 180)
 panel:SetFrameStrata("MEDIUM")
 -- drag it anywhere; it stays where you leave it
@@ -175,8 +210,8 @@ NW.sessionPanel = panel
 
 panel.title = NW.UI.Text(panel, 12, S.gold)
 panel.title:SetPoint("TOPLEFT", 12, -10)
-panel.title:SetText("Session")
-local ROWS = { "Duration", "Gathered", "Loops", "Est. value", "Est. per hour" }
+panel.title:SetText("Gathering Session")
+local ROWS = { "Duration", "Nodes gathered", "Loops", "Nodes per hour", "Est. value", "Est. gold per hour" }
 panel.rows = {}
 for i, label in ipairs(ROWS) do
   local l = NW.UI.Text(panel, 11, S.dim)
@@ -189,8 +224,13 @@ end
 panel:EnableMouse(true)
 panel:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-  GameTooltip:SetText("Session", 1, 1, 1)
-  GameTooltip:AddLine("What you've actually gathered since login or /nw reset session. Value is at Auctionator prices, not gold in your bags.", S.dim[1], S.dim[2], S.dim[3], true)
+  GameTooltip:SetText("Gathering Session", 1, 1, 1)
+  GameTooltip:AddLine("Rates use time since login or /nw reset session. They show after one minute.", S.dim[1], S.dim[2], S.dim[3], true)
+  GameTooltip:AddLine("Estimated value uses auction or vendor prices. + marks a subtotal with items missing prices.", S.dim[1], S.dim[2], S.dim[3], true)
+  local unpriced = NW.session.unpriced or 0
+  if unpriced > 0 then
+    GameTooltip:AddLine(("%d looted units had no price."):format(unpriced), S.dim[1], S.dim[2], S.dim[3])
+  end
   GameTooltip:AddLine("Drag to move.", S.dim[1], S.dim[2], S.dim[3])
   GameTooltip:Show()
 end)
@@ -210,14 +250,18 @@ function NW.UpdateSession()
   if not panel:IsShown() then return end
   local s = NW.session
   local secs = GetTime() - s.started
-  local hours = math.max(secs / 3600, 1 / 60)
+  local hours = secs >= 60 and secs / 3600
   local hasValue = (s.value or 0) > 0 and NW.Money
+  local dash = "|cff938c80–|r"
+  local partial = (s.unpriced or 0) > 0 and "+" or ""
   local vals = {
     fmtDuration(secs),
     tostring(s.nodes),
     s.loops > 0 and (("%d  |cff938c80last %s|r"):format(s.loops, fmtTime(s.lastLoopTime))) or "0",
-    hasValue and ("~" .. NW.Money(s.value, "gs")) or "|cff938c80–|r",
-    hasValue and ("~" .. NW.Money(math.floor(s.value / hours), "gs")) or (("%d nodes"):format(math.floor(s.nodes / hours))),
+    hours and tostring(math.floor(s.nodes / hours)) or dash,
+    hasValue and ("~" .. NW.Money(s.value, "gs") .. partial)
+      or ((s.unpriced or 0) > 0 and "Unpriced" or dash),
+    hasValue and hours and ("~" .. NW.Money(math.floor(s.value / hours), "gs") .. partial) or dash,
   }
   for i, row in ipairs(panel.rows) do row[2]:SetText(vals[i]) end
 end

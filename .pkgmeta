@@ -10,6 +10,7 @@ ignore:
   - VERSION
   - CURSEFORGE.md
   - DEVELOPMENT.md
+  - STATUS.md
   - MARKETING.md
   - UI_DESIGN_STANDARD.md
   - screenshots

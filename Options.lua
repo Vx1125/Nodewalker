@@ -366,60 +366,8 @@ local function applyPreset(name, own)
   changed()
   refreshAll()
 end
-heading(1, "Look", COL_W - 250)
-do
-  local x = COL_X[1] + COL_W - 240
-  for i, pr in ipairs(PRESETS) do
-    local b = UI.Button(page, pr[1], 76, function() applyPreset(pr[1], IsShiftKeyDown and IsShiftKeyDown()) end, 20)
-    b:SetPoint("TOPLEFT", page, "TOPLEFT", x + (i - 1) * 82, -8)
-    b.name = pr[1]
-    b:HookScript("OnLeave", function() presetMark.Refresh() end)
-    UI.Tip(b, pr[1], function()
-      local ch = presetChanges(pr[1])
-      return pr[2] .. "\nGold: your settings match it."
-        .. (#ch > 0 and ("\n*Your changes kept: " .. table.concat(ch, ", ") .. ". Shift-click: its own values.") or "")
-    end)
-    presetBtns[i] = b
-  end
-end
-slider(1, "Overlay size", 0.25, 1, 0.05, function(v) return pct(v) .. " of the screen" end, "overlaySize",
-  function() if NW.SizeOverlay then NW.SizeOverlay() end presetMark.Refresh() end)
--- with Terrain colour off there's no terrain: opacity and map style are greyed out (values kept)
-local function terrainOn() return s().tint ~= "none" end
-local function whileTerrain(widget)
-  local old = widget.Refresh
-  function widget:Refresh()
-    if old then old(self) end
-    local on = terrainOn()
-    local sl = rawget(self, "slider")
-    if sl then sl:SetEnabled(on) end
-    self:SetAlpha(on and 1 or 0.45)
-  end
-  return widget
-end
-whileTerrain(slider(1, "Terrain opacity", 0.1, 1, 0.05, pct, "opacity", function() presetMark.Refresh() end,
-  "How strongly the map shows under your icons and route."))
-slider(1, "Map zoom", 0.5, 3, 0.1, function(v) return ("%.1fx"):format(v) end, "scale", function() changed() presetMark.Refresh() end)
-track("terrainSource", "Map style")
-whileTerrain(place(1, UI.Dropdown(page, COL_W, "Map style", {
-  { "minimap", "Detailed (minimap tiles)" }, { "zonemap", "World map art" },
-}, function() return s().terrainSource end, function(v) s().terrainSource = v; changed() end, 190,
-  "With Terrain colour off, no map is drawn."), 30))
-track("tint", "Terrain colour")
-place(1, UI.Dropdown(page, COL_W, "Terrain colour", {
-  { "natural", "Natural" }, { "slate", "Slate" }, { "muted", "Muted" }, { "silhouette", "Silhouette (dark)" },
-  { "gold", "Gold tint" }, { "blue", "Blue tint" }, { "none", "Off (icons and route only)" },
-}, function() return s().tint end, function(v) s().tint = v; noteTweak("tint", v); changed(); refreshAll() end, 190), 30)
--- says why the two above do nothing while it's off
-local terrainNote = UI.Text(page, 11, S.dim)
-terrainNote:SetText("Terrain off: opacity and map style don't apply.")
-terrainNote:SetWidth(COL_W)
-place(1, terrainNote, 18, 2)
-local tnRefresh = { Refresh = function() terrainNote:SetShown(not terrainOn()) end }
-widgets[#widgets + 1] = tnRefresh
 heading(1, "Overlay")
 check(1, "Show overlay", "overlayShown", "Same as /nw or your key binding. Changes here show on it straight away.", nil, true)
-check(1, "Zoom out when mounted", "mountZoom", "With live nodes on, the minimap's herb dots shift while it zooms.")
 -- Preview: the real overlay, shown for a while whatever the visibility rules say;
 -- your Show overlay setting isn't touched, so it goes back as it was
 local mapPage = page
@@ -456,6 +404,59 @@ mapPage:HookScript("OnShow", function() NW.UpdateVisibility() end)
 UI.Tip(preview, "Preview overlay", "Shows the overlay for 20 seconds, even where it would be hidden, so you can see your changes. Ends in combat or when you leave this page; Show overlay stays as you set it.")
 mapPage:HookScript("OnHide", endPreview)
 
+heading(1, "Appearance")
+do
+  local y = cols[1].y
+  for i, pr in ipairs(PRESETS) do
+    local b = UI.Button(page, pr[1], 76, function() applyPreset(pr[1], IsShiftKeyDown and IsShiftKeyDown()) end, 20)
+    b:SetPoint("TOPLEFT", page, "TOPLEFT", COL_X[1] + 2 + (i - 1) * 82, y)
+    b.name = pr[1]
+    b:HookScript("OnLeave", function() presetMark.Refresh() end)
+    UI.Tip(b, pr[1], function()
+      local ch = presetChanges(pr[1])
+      return pr[2] .. "\nGold: your settings match it."
+        .. (#ch > 0 and ("\n*Your changes kept: " .. table.concat(ch, ", ") .. ". Shift-click: its own values.") or "")
+    end)
+    presetBtns[i] = b
+  end
+  cols[1].y = y - 26
+end
+slider(1, "Overlay size", 0.25, 1, 0.05, function(v) return pct(v) .. " of the screen" end, "overlaySize",
+  function() if NW.SizeOverlay then NW.SizeOverlay() end presetMark.Refresh() end)
+-- with Terrain colour off there's no terrain: opacity and map style are greyed out (values kept)
+local function terrainOn() return s().tint ~= "none" end
+local function whileTerrain(widget)
+  local old = widget.Refresh
+  function widget:Refresh()
+    if old then old(self) end
+    local on = terrainOn()
+    local sl = rawget(self, "slider")
+    if sl then sl:SetEnabled(on) end
+    self:SetAlpha(on and 1 or 0.45)
+  end
+  return widget
+end
+whileTerrain(slider(1, "Terrain opacity", 0.1, 1, 0.05, pct, "opacity", function() presetMark.Refresh() end,
+  "How strongly the map shows under your icons and route."))
+slider(1, "Map zoom", 0.5, 3, 0.1, function(v) return ("%.1fx"):format(v) end, "scale", function() changed() presetMark.Refresh() end)
+track("terrainSource", "Map style")
+whileTerrain(place(1, UI.Dropdown(page, COL_W, "Map style", {
+  { "minimap", "Detailed (minimap tiles)" }, { "zonemap", "World map art" },
+}, function() return s().terrainSource end, function(v) s().terrainSource = v; changed() end, 190,
+  "With Terrain colour off, no map is drawn."), 30))
+track("tint", "Terrain colour")
+place(1, UI.Dropdown(page, COL_W, "Terrain colour", {
+  { "natural", "Natural" }, { "slate", "Slate" }, { "muted", "Muted" }, { "silhouette", "Silhouette (dark)" },
+  { "gold", "Gold tint" }, { "blue", "Blue tint" }, { "none", "Off (icons and route only)" },
+}, function() return s().tint end, function(v) s().tint = v; noteTweak("tint", v); changed(); refreshAll() end, 190), 30)
+-- says why the two above do nothing while it's off
+local terrainNote = UI.Text(page, 11, S.dim)
+terrainNote:SetText("Terrain off: opacity and map style don't apply.")
+terrainNote:SetWidth(COL_W)
+place(1, terrainNote, 18, 2)
+local tnRefresh = { Refresh = function() terrainNote:SetShown(not terrainOn()) end }
+widgets[#widgets + 1] = tnRefresh
+check(1, "Zoom out when mounted", "mountZoom", "With live nodes on, the minimap's herb dots shift while it zooms.")
 heading(2, "Visibility")
 check(2, "Hide in combat", "hideCombat")
 check(2, "Hide in cities and inns", "hideResting")
@@ -1117,7 +1118,7 @@ syncNav = function()
 end
 -- old Settings tabs (a saved last tab, a link) open where their settings live now
 NW.TAB_ALIAS = NW.TAB_ALIAS or {}
-NW.TAB_ALIAS.overlay = function() return "general" end
+NW.TAB_ALIAS.overlay = function() return "map" end
 NW.TAB_ALIAS.look = function() return "map" end
 NW.TAB_ALIAS.routes = function() return "gather" end
 

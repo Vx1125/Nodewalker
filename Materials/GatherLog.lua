@@ -184,9 +184,8 @@ function GL.Record(id, qty, method, npc, newWindow)
     if newWindow then s.events = s.events or {}; s.events[method] = (s.events[method] or 0) + 1 end
     -- herbs and ore are valued from the loot message (Nodes.lua); creature materials here
     -- (within a few seconds of a node, Nodes.lua values every loot message itself)
-    if (method == "skin" or method == "loot" or method == "obj") and NW.Price and not (s.lootUntil and GetTime() <= s.lootUntil) then
-      local price, from = NW.Price(id)
-      if price and (from == "ah" or from == "vendor") then s.value = (s.value or 0) + price * qty end
+    if (method == "skin" or method == "loot" or method == "obj") and NW.RecordSessionValue and not (s.lootUntil and GetTime() <= s.lootUntil) then
+      NW.RecordSessionValue(id, qty)
     end
   end
   changed(id)

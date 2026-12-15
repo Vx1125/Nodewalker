@@ -428,11 +428,32 @@ local function sourcesDefault()
   return true
 end
 
+local function altRecipeTip(tt, key, name)
+  local names = {}
+  for who, char in pairs(NW.db.chars or {}) do
+    local known = char.known and char.known[key]
+    local scanAt = char.recipeScanAt and char.recipeScanAt[key]
+    if char ~= NW.charDB and known and known[name] and type(who) == "string" then
+      names[#names + 1] = { who = who, at = scanAt }
+    end
+  end
+  tt:SetText(name)
+  if #names == 0 then return end
+  table.sort(names, function(a, b) return a.who < b.who end)
+  tt:AddLine("Known by alts when last recorded", 1, 0.82, 0)
+  for _, entry in ipairs(names) do
+    local when = type(entry.at) == "number" and date("%d %b %Y", entry.at) or "scan date unknown"
+    tt:AddDoubleLine(entry.who, when, 1, 1, 1, 0.75, 0.75, 0.75)
+  end
+end
+
 function build.missing(key, rank)
   local out = {}
   if not (NW.MissingList and NW.RecipeSource) then return out, "Not loaded" end
-  local by, total = {}, 0
-  for _, r in ipairs(NW.MissingList(key, search ~= "")) do
+  local by, total, known, available = {}, 0, 0, 0
+  for _, r in ipairs(NW.MissingList(key, true)) do
+    available = available + 1
+    if r.knownNow then known = known + 1 end
     if r.knownNow then
       -- a search finds the ones you know too
       if search ~= "" and matches(r) then
@@ -463,12 +484,23 @@ function build.missing(key, rank)
           local low = rank and req and rank < req
           local need = req and req > 0 and tostring(req) or "?"
           out[#out + 1] = { id = "m:" .. r.name, recipe = r, source = e.source, range = low and (HEX.red .. "%s|r"):format(need) or need,
-            label = r.name, color = qualityColor(r), right = "", skill = rank and not low and difficulty(r, rank) or nil }
+            label = r.name, color = qualityColor(r), right = "", skill = rank and not low and difficulty(r, rank) or nil,
+            tip = function(tt) altRecipeTip(tt, key, r.name) end }
         end
       end
     end
   end
-  return out, total == 0 and (search ~= "" and "No recipe matches your search." or "Nothing missing") or nil
+  if available > 0 and rank then
+    local scanned = NW.charDB.recipeScanAt and NW.charDB.recipeScanAt[key]
+    out.completion = scanned and ("%d / %d recipes known"):format(known, available) or "Open Recipes to check completion."
+  end
+  local empty
+  if total == 0 then
+    if search ~= "" then empty = "No recipe matches your search."
+    elseif known == available and available > 0 then empty = "All listed recipes known."
+    else empty = "No missing recipes match your filters." end
+  end
+  return out, empty
 end
 
 -- Profit: what each craft earns at today's prices
@@ -495,7 +527,7 @@ function build.profit(key)
             local profit, cost, sale, unknown, de = NW.RecipeProfit(r)
             cost = cost or 0
             local x = { r = r, profit = profit, cost = cost, sale = sale, unknown = unknown, de = de, cd = cd, count = count,
-              roi = profit and cost > 0 and math.floor(profit / cost * 100 + 0.5) or nil, age = sale and NW.PriceAge and NW.PriceAge(r.item) or nil }
+              roi = profit and not unknown and cost > 0 and math.floor(profit / cost * 100 + 0.5) or nil, age = sale and not de and NW.PriceAge and NW.PriceAge(r.item) or nil }
             x.total = profit and profit * count or 0
             local keep = true
             if s.profitComplete and (not profit or unknown) then keep = false end
@@ -1528,10 +1560,10 @@ function detail.profit(key, rank, row)
   W.reagentsLabel:SetText(REAGENTS)
   fillItems(reagentItems(r, 1))
   local l = { ("|cffffd100Materials:|r  %s%s"):format(money(x.cost), x.unknown and "  " .. HEX.red .. "+?|r" or "") }
-  l[#l + 1] = ("|cffffd100Sells for:|r  %s"):format(x.sale and money(x.sale) or HEX.dim .. "?|r")
+  l[#l + 1] = ("|cffffd100After AH cut:|r  %s"):format(x.sale and money(x.sale) or HEX.dim .. "?|r")
   if x.profit then
     local roi = x.roi and not x.unknown and ("  " .. HEX.dim .. "(%s%d%%)|r"):format(x.roi > 0 and "+" or "", x.roi) or ""
-    l[#l + 1] = ("|cffffd100Profit:|r  %s%s"):format(signed(x.profit), roi)
+    l[#l + 1] = ("|cffffd100Profit:|r  %s%s%s"):format(x.unknown and "at most " or "", signed(x.profit), roi)
   end
   W.stats:SetText(table.concat(l, "\n"))
   if x.age and x.age >= 3 then W.note:SetText((HEX.yellow .. "Price %d days old|r"):format(x.age)) end
@@ -1724,6 +1756,13 @@ function rowMenu(b)
       acts[#acts + 1] = { "Skip", function() NW.SkipRecipe(key, name, true); sel.leveling = nil; N.Refresh() end }
     end
   end
+  local recipe = row.recipe or (row.profit and row.profit.r) or (row.step and row.step.recipe)
+  local ms = NW.ProfMS
+  if recipe and recipe.reagents and not (row.train or row.tool or row.shop or row.prep)
+      and ms and ms.openRecipeFarm and NW.FindMaterial then
+    local crafts = row.step and row.step.crafts or 1
+    acts[#acts + 1] = { "Farm missing materials", function() ms.openRecipeFarm(key, recipe, crafts) end }
+  end
   for _, w in ipairs({ W.map, W.search, W.alt, W.alt2 }) do
     if w:IsShown() and w:IsEnabled() and w.go and (w:GetText() or "") ~= "" then acts[#acts + 1] = { w:GetText(), w.go } end
   end
@@ -1889,6 +1928,10 @@ function N.Render()
   if lastView ~= view then lastView = view; W.scroll:SetVerticalScroll(0)
   elseif W.scroll:GetVerticalScroll() > max then W.scroll:SetVerticalScroll(max) end
 
+  local progress = view == "missing" and rows.completion
+  W.recipeCompletion:SetText(progress or "")
+  W.recipeCompletion:SetShown(progress and true or false)
+  if progress then W.scroll:SetPoint("TOPLEFT", 8, -54) end
   W.empty:SetText(emptyText or "")
   W.empty:SetShown(#rows == (rows.pinned or 0))
   W.empty:SetPoint("TOP", 0, -60 - 21 * (rows.pinned or 0)) -- (below an extension's pinned rows)
@@ -2133,7 +2176,7 @@ local function buildControls(list)
     if key and NW.ROUTES and NW.ROUTES[key] then
       root:CreateRadio("Guide", guided, function() st().planStrategy = nil; NW.SetPlanMode("guide"); changed() end)
     end
-    for _, o in ipairs({ { false, "Cheapest" }, { "crafts", "Fewest crafts" }, { "known", "Known recipes" } }) do
+    for _, o in ipairs({ { false, "Cheapest" }, { "crafts", "Fewest crafts" }, { "known", "Known recipes" }, { "gather", "Gathering first" } }) do
       root:CreateRadio(o[2], function() return not guided() and (st().planStrategy or false) == o[1] end,
         function() st().planStrategy = o[1] or nil; NW.SetPlanMode("cheapest"); changed() end)
     end
@@ -2456,6 +2499,9 @@ local function buildPage()
   W.empty:SetWidth(240)
   W.empty:SetWordWrap(true)
   W.empty:Hide()
+  W.recipeCompletion = fs(list, "GameFontHighlightSmall")
+  W.recipeCompletion:SetPoint("TOPLEFT", 13, -34)
+  W.recipeCompletion:Hide()
 
   local scroll = CreateFrame("ScrollFrame", nil, list)
   scroll:SetPoint("TOPLEFT", 8, -35)

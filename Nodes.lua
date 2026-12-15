@@ -274,6 +274,17 @@ function NW.ResetSession()
   NW.session = { started = GetTime(), nodes = 0, loops = 0, value = 0, loopStarted = nil, lastLoopTime = nil }
 end
 
+function NW.RecordSessionValue(id, qty)
+  local s = NW.session
+  local price, source
+  if NW.Price then price, source = NW.Price(id) end
+  if price and (source == "ah" or source == "vendor") then
+    s.value = s.value + price * qty
+  else
+    s.unpriced = (s.unpriced or 0) + qty
+  end
+end
+
 -- What you gather is worth: loot within a few seconds of gathering a node,
 -- at Auctionator's price (vendor price when it has none).
 local function lootPattern(fmt)
@@ -298,11 +309,7 @@ NW.On("CHAT_MSG_LOOT", function(msg)
     if pat and not link then link = msg:match(pat) end
   end
   local id = link and tonumber(link:match("|Hitem:(%d+)"))
-  if not id or not NW.Price then return end
-  local price, src = NW.Price(id)
-  if price and (src == "ah" or src == "vendor") then
-    s.value = (s.value or 0) + price * (tonumber(count) or 1)
-  end
+  if id then NW.RecordSessionValue(id, tonumber(count) or 1) end
 end)
 
 ------------------------------------------------------------------------

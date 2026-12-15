@@ -1625,7 +1625,7 @@ end
 -- opt.exclude: recipe names that may not be picked (a replacement for part of a locked plan).
 local function pickPoints(key, from, to, opt)
   local s = NW.db.settings
-  -- strategy: nil (cheapest), "crafts" (fewest crafts) or "known" (recipes you know, then the trainer's)
+  -- Strategy affects recipe selection. The shopping list still uses actual prices.
   local strategy = s.planStrategy
   -- Cooking can be held to some ingredients (fish only, no fish, or what the Fishing + Cooking plan allows)
   local allow = key == "cooking" and NW.CookAllow or nil
@@ -1638,6 +1638,26 @@ local function pickPoints(key, from, to, opt)
   for _, r in ipairs(NW.CATALOG and NW.CATALOG[key] or {}) do if r.item then madeHere[r.item] = true end end
   local costOf, unknownOf = {}, {}
   for i, r in ipairs(recipes) do costOf[i], unknownOf[i] = craftCost(r, sell) end
+  local gatherWeight
+  if strategy == "gather" and NW.Mat and NW.Mat.Get then
+    gatherWeight = {}
+    local weights = {}
+    for i, r in ipairs(recipes) do
+      local units = 0
+      for _, re in ipairs(r.reagents) do
+        local id = re[1]
+        if not weights[id] then
+          local entry = NW.Mat.Get(id)
+          local src = entry and entry.src
+          local farmable = src and (src.nodes or src.obj or src.fishing or src.skin or src.loot)
+          -- Count the effort of farming and prefer it to units without a direct farming source.
+          weights[id] = farmable and 1 or 20
+        end
+        units = units + re[2] * weights[id]
+      end
+      gatherWeight[i] = 1 + units
+    end
+  end
 
   -- What it costs once to get a recipe you don't know: the recipe item, or
   -- the trainer's fee. Spread over the points it would be used for, so the
@@ -1764,6 +1784,11 @@ local function pickPoints(key, from, to, opt)
             if not used[i] and strategy ~= "crafts" then
               local once = onceOf[i] + (tripAt(i, sk) and TRIP or 0)
               if once > 0 then c = c + once / math.max(1, math.min(r.green + (r.grey - r.green) / 2, to) - sk) end
+            end
+            if gatherWeight then
+              -- A bought recipe is an additional purchase. Ordinary costs break score ties.
+              local buyRecipe = needsRecipe and not ownedItem[i] and 20 or 0
+              c = (gatherWeight[i] + buyRecipe) / p + math.max(0, c) / (1 + math.max(0, c)) * 0.5
             end
             if not here[i] then here[i] = { c, needsRecipe, p } end
             if not best or c < bestCost then best, bestCost, bestNeeds = i, c, needsRecipe end

@@ -331,11 +331,16 @@ local optRow = CreateFrame("Frame", nil, mid)
 optRow:SetPoint("TOPLEFT", viewRow, "BOTTOMLEFT", 0, -8)
 optRow:SetSize(MID_W, 20)
 local opts = {
-  UI.Dropdown(optRow, 196, "Strategy", { { false, "Cheapest" }, { "crafts", "Fewest crafts" }, { "known", "Known recipes" } },
+  UI.Dropdown(optRow, 196, "Strategy", { { false, "Cheapest" }, { "crafts", "Fewest crafts" }, { "known", "Known recipes" }, { "gather", "Gathering first" } },
     function() return st().planStrategy or false end,
-    function(v) st().planStrategy = v or nil; NW.InvalidatePlans(); refresh() end, 124,
+    function(v)
+      st().planStrategy = v or nil
+      NW.SetPlanMode("cheapest")
+      NW.InvalidatePlans()
+      refresh()
+    end, 124,
     "Cheapest: lowest cost after anything you resell. Fewest crafts: the best skill-up chance at each point. "
-    .. "Known recipes: what you know, then trainer recipes where nothing you know works; never bought ones."),
+    .. "Known recipes: what you know, then trainer recipes where nothing you know works; never bought ones. Gathering first: prefer recipes with ingredients you can gather, fish, skin or loot."),
   UI.Dropdown(optRow, 160, "", { { false, "Keep crafted items" }, { true, "Resell crafted items" }, { "de", "Disenchant them" } },
     function() return st().planSellBack or false end,
     function(v) st().planSellBack = v; NW.InvalidatePlans(); refresh() end, 160,
@@ -427,7 +432,7 @@ do
   -- the row's few words: strategy, crafted items (Cooking: ingredients), and what else is on
   function MS.planOptsSummary()
     local o = st()
-    local parts = { ({ [false] = "Cheapest", crafts = "Fewest crafts", known = "Known recipes" })[o.planStrategy or false] or "Cheapest" }
+    local parts = { ({ [false] = "Cheapest", crafts = "Fewest crafts", known = "Known recipes", gather = "Gathering first" })[o.planStrategy or false] or "Cheapest" }
     if selected == "cooking" then
       parts[2] = ({ [false] = "All ingredients", fish = "Fish recipes", nofish = "No fish" })[o.cookSource or false] or "All ingredients"
     else
@@ -3854,18 +3859,22 @@ local function buildMissing(key, withKnown)
   local all = withKnown or searchText ~= ""
   for _, list in ipairs({ NW.RECIPES[key] or {}, NW.CATALOG[key] or {} }) do
     for _, r in ipairs(list) do
-      have[r.name] = true
-      local e = scan and scan[r.name]
-      r.knownNow = (known[r.name] or (e and e.learned) or (r.where and r.where:sub(1, 1) == "B")) and true or false
-      if (all or not r.knownNow) and (r.knownNow or not NW.NotYet(r)) then out[#out + 1] = r end
+      if not have[r.name] then
+        have[r.name] = true
+        local e = scan and scan[r.name]
+        r.knownNow = (known[r.name] or (e and e.learned) or (r.where and r.where:sub(1, 1) == "B")) and true or false
+        if (all or not r.knownNow) and (r.knownNow or not NW.NotYet(r)) then out[#out + 1] = r end
+      end
     end
   end
   -- recipes the game lists that Nodewalker's data doesn't have
   for name, e in pairs(scan or {}) do
     local belongs = NW.RecipeBelongs(name, key)
     if belongs == nil then belongs = NW.RecipeLineIs(e.id, key) end -- not in the lists: ask the game
-    if not e.learned and not have[name] and belongs ~= false then
-      out[#out + 1] = { name = name, src = "scan", item = e.item, icon = e.icon, reagents = e.reagents or {}, scanned = e, cat = e.cat }
+    if (all or not e.learned) and not have[name] and belongs ~= false then
+      local r = { name = name, src = "scan", item = e.item, icon = e.icon, reagents = e.reagents or {},
+        scanned = e, cat = e.cat, knownNow = e.learned and true or false }
+      if r.knownNow or not NW.NotYet(r) then out[#out + 1] = r end
     end
   end
   table.sort(out, function(a, b)
@@ -6452,6 +6461,60 @@ function MS.setTargets(p)
   if set == 0 then return (full and "Item Finder's target list is full." or "Nothing on the list to gather.") .. skipped end
   return ("%d farming target%s set in Item Finder%s."):format(set, set == 1 and "" or "s", full and " (its list is full)" or "") .. skipped
 end
+-- Native recipe rows use the same acquisition categories as saved shopping lists.
+-- Compute this at click time so a bag update cannot leave stale quantities in the menu.
+function MS.recipeFarmNeeds(recipe, crafts)
+  local totals, ids, entries = {}, {}, {}
+  crafts = math.max(1, math.floor(crafts or 1))
+  for _, re in ipairs(recipe.reagents or {}) do
+    local id, count = re[1], re[2]
+    if not totals[id] then ids[#ids + 1] = id end
+    totals[id] = (totals[id] or 0) + count * crafts
+  end
+  for _, id in ipairs(ids) do
+    -- Item Finder can drill into crafted components using their current stock.
+    -- Target only directly farmable reagents here to avoid overcounting subcrafts.
+    local need = math.max(0, totals[id] - NW.ItemCount(id))
+    if need > 0 then entries[#entries + 1] = { id = id, remain = need } end
+  end
+  return entries
+end
+
+function MS.openRecipeFarm(key, recipe, crafts)
+  local M = NW.Mat
+  if not (M and M.Get and M.Goal and M.SetGoal and NW.FindMaterial) then return end
+  local entries = MS.recipeFarmNeeds(recipe, crafts)
+  local first, firstNeed, fallback, fallbackNeed
+  local set, existing, full, other = 0, 0, 0, 0
+  for _, entry in ipairs(entries) do
+    local id, need = entry.id, entry.remain
+    local e = M.Get(id)
+    if e and MS.FARM[MS.acquire(id)] then
+      if not first then first, firstNeed = id, need end
+      -- A goal may be from a different recipe or have collection progress.
+      if M.Goal(id) then existing = existing + 1
+      else
+        local goal, err = M.SetGoal(id, "more", need, key)
+        if goal then set = set + 1 elseif err == "full" then full = full + 1 end
+      end
+    else
+      other = other + 1
+      if e and not fallback then fallback, fallbackNeed = id, need end
+    end
+  end
+  local summary = ("%d farming target%s added."):format(set, set == 1 and "" or "s")
+  if existing > 0 then summary = summary .. (" %d existing kept."):format(existing) end
+  if full > 0 then summary = summary .. " The target list is full." end
+  if other > 0 then summary = summary .. (" %d reagent%s need another source."):format(other, other == 1 and "" or "s") end
+  NW.Print(#entries > 0 and summary or "You already have these reagents.")
+  if first then
+    if M.Goal(first) and M.SetActive then M.SetActive(first) end
+    NW.FindMaterial(first, key, firstNeed)
+  elseif fallback then
+    NW.FindMaterial(fallback, key, fallbackNeed)
+  end
+end
+
 -- the right column's send section and buttons (made once)
 function MS.altsSendBuild()
   local s = CreateFrame("Frame", nil, right)
