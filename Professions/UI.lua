@@ -5586,6 +5586,11 @@ do
   -- back to the item view
   local backItems = UI.Button(fpage, "‹ Items", 80, function() fpage:Hide() if NW.ItemFinderRefresh then NW.ItemFinderRefresh() end end, 22)
   backItems:SetPoint("TOPRIGHT", fpage, "TOPLEFT", LIST_X + LIST_W2, -6)
+  fpage.guildCrafters = UI.Button(fpage, "Guild crafters", 114, function()
+    if NW.OpenGuildDirectory then NW.OpenGuildDirectory(chosen and chosen.name or nil) end
+  end, 22)
+  fpage.guildCrafters:SetPoint("RIGHT", backItems, "LEFT", -8, 0)
+  UI.Tip(fpage.guildCrafters, "Find a guild crafter", "Search learned recipes shared by online guildmates using Nodewalker.")
   -- Item Finder's search, here
   function NW.SetFindText(t)
     t = (t or ""):lower()
@@ -6464,32 +6469,75 @@ end
 -- Native recipe rows use the same acquisition categories as saved shopping lists.
 -- Compute this at click time so a bag update cannot leave stale quantities in the menu.
 function MS.recipeFarmNeeds(recipe, crafts)
-  local totals, ids, entries = {}, {}, {}
+  local totals, roots, entries = {}, {}, {}
   crafts = math.max(1, math.floor(crafts or 1))
-  for _, re in ipairs(recipe.reagents or {}) do
-    local id, count = re[1], re[2]
-    if not totals[id] then ids[#ids + 1] = id end
+  for _, reagent in ipairs(recipe.reagents or {}) do
+    local id, count = reagent[1], reagent[2]
+    if not totals[id] then roots[#roots + 1] = id end
     totals[id] = (totals[id] or 0) + count * crafts
   end
-  for _, id in ipairs(ids) do
-    -- Item Finder can drill into crafted components using their current stock.
-    -- Target only directly farmable reagents here to avoid overcounting subcrafts.
-    local need = math.max(0, totals[id] - NW.ItemCount(id))
-    if need > 0 then entries[#entries + 1] = { id = id, remain = need } end
+
+  -- Visit outputs before calculating shared input needs. Two components can use
+  -- the same intermediate, and its stock and batch yield should count only once.
+  local known = NW.charDB and NW.charDB.known or {}
+  local state, order, makers, acquisition = {}, {}, {}, {}
+  local function visit(id)
+    if state[id] then return state[id] == "done" end
+    state[id] = "visiting"
+    local method = MS.acquire(id)
+    acquisition[id] = method
+    if method == "craft" and id ~= recipe.item then
+      local maker, key = NW.RecipeFor(id)
+      if maker and known[key] and known[key][maker.name] and #maker.reagents > 0
+        and not (NW.RecipeOnCooldown and NW.RecipeOnCooldown(maker))
+        and not (NW.NotYet and NW.NotYet(maker)) then
+        local safe = true
+        for _, reagent in ipairs(maker.reagents) do
+          if reagent[1] == recipe.item or not visit(reagent[1]) then safe = false end
+        end
+        if safe then makers[id] = maker end
+      end
+    end
+    state[id] = "done"
+    order[#order + 1] = id
+    return true
   end
-  return entries
+  for _, id in ipairs(roots) do visit(id) end
+
+  local missing, needsCraft = {}, false
+  for i = #order, 1, -1 do
+    local id = order[i]
+    if totals[id] then
+      local need = math.max(0, totals[id] - NW.ItemCount(id))
+      local maker = makers[id]
+      if need > 0 and maker then
+        needsCraft = true
+        local batches = math.ceil(need / math.max(1, maker.yield or 1))
+        for _, reagent in ipairs(maker.reagents) do
+          local input, count = reagent[1], reagent[2]
+          totals[input] = (totals[input] or 0) + count * batches
+        end
+      elseif need > 0 then
+        missing[id] = { id = id, remain = need, method = acquisition[id] }
+      end
+    end
+  end
+  for _, id in ipairs(order) do
+    if missing[id] then entries[#entries + 1] = missing[id] end
+  end
+  return entries, needsCraft
 end
 
-function MS.openRecipeFarm(key, recipe, crafts)
+function MS.openRecipeFarm(key, recipe, crafts, returnTo)
   local M = NW.Mat
   if not (M and M.Get and M.Goal and M.SetGoal and NW.FindMaterial) then return end
-  local entries = MS.recipeFarmNeeds(recipe, crafts)
+  local entries, needsCraft = MS.recipeFarmNeeds(recipe, crafts)
   local first, firstNeed, fallback, fallbackNeed
   local set, existing, full, other = 0, 0, 0, 0
   for _, entry in ipairs(entries) do
     local id, need = entry.id, entry.remain
     local e = M.Get(id)
-    if e and MS.FARM[MS.acquire(id)] then
+    if e and MS.FARM[entry.method] then
       if not first then first, firstNeed = id, need end
       -- A goal may be from a different recipe or have collection progress.
       if M.Goal(id) then existing = existing + 1
@@ -6506,12 +6554,17 @@ function MS.openRecipeFarm(key, recipe, crafts)
   if existing > 0 then summary = summary .. (" %d existing kept."):format(existing) end
   if full > 0 then summary = summary .. " The target list is full." end
   if other > 0 then summary = summary .. (" %d reagent%s need another source."):format(other, other == 1 and "" or "s") end
-  NW.Print(#entries > 0 and summary or "You already have these reagents.")
+  if #entries == 0 then
+    NW.Print(needsCraft and "Make the missing components from your current stock." or "You already have these reagents.")
+    return
+  end
+  if needsCraft then summary = summary .. " Includes ingredients for components you can craft." end
+  NW.Print(summary)
   if first then
     if M.Goal(first) and M.SetActive then M.SetActive(first) end
-    NW.FindMaterial(first, key, firstNeed)
+    NW.FindMaterial(first, key, firstNeed, returnTo)
   elseif fallback then
-    NW.FindMaterial(fallback, key, fallbackNeed)
+    NW.FindMaterial(fallback, key, fallbackNeed, returnTo)
   end
 end
 

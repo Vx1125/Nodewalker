@@ -437,7 +437,12 @@ local function checkShop(where, key)
   local plan = D().rows.plan
   local c = NW().PlanCosts(key, plan)
   local sl = shopLine()
-  T.eq(sl.right, NW().Money(c.total, "mid"), where .. ": the row's total is NW.PlanCosts' total")
+  local missing = c.unpricedMaterials + c.unpricedRecipes > 0
+  local estimated = c.estimatedMaterials > 0
+  local shown = sl.right:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  local expected = missing and c.total == 0 and "?" or
+    (estimated and "~" or "") .. NW().Money(c.total, "mid") .. (missing and " +?" or "")
+  T.eq(shown, expected, where .. ": the row shows the total and its price confidence")
   local d = SC.detail()
   local m = d.money
   T.eq(m["To buy"], SC.coins(NW().Money(c.total)), where .. ": To buy = NW.PlanCosts' total")

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Right-click a profession recipe and choose **Farm missing materials**. Nodewalker accounts for learned components, saves farming targets and offers a way back to the recipe.
+- **Gathering first** gives leveling plans a way to favor recipes with directly farmable ingredients.
+- The compass points toward off-screen stops. Completed route legs fade, the next-stop label has more contrast, and the window fits smaller displays.
+- Saved gathering spots can show your recent re-gather intervals after enough observations. The session panel separates measured gathering pace from estimated gold.
+- Missing Recipes shows completion and recorded alt crafters. Profit keeps incomplete costs out of return-on-investment rankings.
+- Use **Guild crafters** or `/nwguild` to find online guildmates who chose to share learned recipes. Use `/nwshare` for a copyable list.
+
 - The Characters and Leveling tabs now flag incomplete costs. Vendor items use the vendor price across shopping views. Missing recipes distinguish full reagent cost from what you still need to buy.
 - Hover over Pristine Leather, Pristine Hide, Fel Leather, Malleable Essence of Nature or Large Brilliant Shard in reagent lists for a Forever sourcing tip.
 - Long route legs stay visible when both stops are outside the overlay. Direction arrows leave room for the player marker.

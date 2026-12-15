@@ -28,12 +28,25 @@ When you enter a zone without a route, Nodewalker builds one by itself. To rebui
 
 Creature spawns and drop chances are WoW Classic data and may differ in WoW Forever.
 
+## Farm for a recipe
+
+1. In the profession window, right-click a recipe and choose **Farm missing materials**.
+2. Review the targets and sources in Item Finder. Learned component recipes use your recorded stock and batch yields.
+3. Pick a source and review its route. Start the route and use the overlay for navigation.
+4. Use **Back** in Item Finder to return to the recipe. Craft any required components, then the final recipe.
+
+Existing targets keep their progress. Vendor items, unlearned components and other ingredients without a supported farming source may need separate sourcing.
+
+## Find a guild crafter
+
+Open **Guild crafters** in Compare Crafts or type `/nwguild`. Search for a recipe. Online guildmates who enabled **Share this session** can reply with a matching learned recipe and their character name. Sharing starts off each login. Use `/nwshare tailoring` to copy a list for manual sharing.
+
 ## Level a profession
 
 1. Type `/nw prof`.
 2. Pick a profession on the left.
 3. Open **Leveling**.
-4. Set **Target skill** and a **Strategy** (Cheapest, Fewest crafts, Known recipes).
+4. Set **Target skill** and a **Strategy** (Cheapest, Fewest crafts, Known recipes, Gathering first).
 5. Read the plan: steps by rank, crafts per step, total cost.
 6. At the auction house, click **Search missing** and buy what's listed.
 7. Visit each trainer as the plan reaches it (click a Train row to put the trainer on your map), and craft from the plan.

@@ -153,7 +153,7 @@ local GOLD_HEX = "|cffd6b266"
 newPage("general", "General", "Interface\\Icons\\INV_Misc_Gear_01")
 heading(1, "Window")
 slider(1, "Window size", 0.6, 1.5, 0.05, pct, "winScale", function() NW.SetWindowScale(s().winScale or 1) end,
-  "Or drag the grip in the window's bottom-right corner.")
+  "Drag the grip in the bottom-right corner to resize. The window scales down automatically on smaller screens.")
 check(1, "Minimap button", "minimapButton", "Nodewalker is also in the game's AddOns menu.")
 check(1, "Profession cooldown alerts", "profCDAlert", "Says in chat when a transmute, Mooncloth or Salt Shaker is ready, on any of your characters.")
 check(1, "Cooldowns under profession windows", "profCDBook", "A small box under the game's profession window and Professions book with every character's cooldowns.", function() if NW.ProfCD then NW.ProfCD.DrawBookBox() end end)
@@ -319,9 +319,9 @@ local PRESETS = {
     brightNear = true, liveDots = true, showRangeRing = true, showCompass = true, showSession = true, hidePicked = false } },
   { "Questing", "Smaller and fainter, out of the way.", {
     overlaySize = 0.35, opacity = 0.2, scale = 1.0, tint = "natural", fadeMoving = true, fadeMovingAlpha = 0.4,
-    brightNear = true, showRangeRing = false, showCompass = false, showSession = false, hidePicked = false } },
+    brightNear = true, liveDots = false, showRangeRing = false, showCompass = false, showSession = false, hidePicked = false } },
   { "Minimal", "Icons and route only, no terrain or panels.", {
-    tint = "none", fadeMoving = false, showRangeRing = false, showCompass = false, showSession = false, hidePicked = true } },
+    tint = "none", fadeMoving = false, liveDots = false, showRangeRing = false, showCompass = false, showSession = false, hidePicked = true } },
 }
 -- (zooming out when mounted is yours to choose: no preset changes it)
 for _, pr in ipairs(PRESETS) do PRESET_DEFAULTS[pr[1]] = pr[3] end
@@ -391,7 +391,7 @@ preview = UI.Button(page, "Preview overlay", 150, function()
   local id = (rawget(preview, "pid") or 0) + 1
   preview.pid = id
   C_Timer.After(20, function() if preview.pid == id then endPreview() end end)
-end, 24)
+end, 24, "primary")
 place(1, preview, 30, 2)
 NW.EndOverlayPreview = endPreview
 local overlayStatus = UI.Text(page, 12, S.gold)
@@ -432,10 +432,16 @@ local function whileTerrain(widget)
     local on = terrainOn()
     local sl = rawget(self, "slider")
     if sl then sl:SetEnabled(on) end
+    if self.button then self.button:SetEnabled(on) end
     self:SetAlpha(on and 1 or 0.45)
   end
   return widget
 end
+track("tint", "Terrain colour")
+place(1, UI.Dropdown(page, COL_W, "Terrain colour", {
+  { "natural", "Natural" }, { "slate", "Slate" }, { "muted", "Muted" }, { "silhouette", "Silhouette (dark)" },
+  { "gold", "Gold tint" }, { "blue", "Blue tint" }, { "none", "Off (icons and route only)" },
+}, function() return s().tint end, function(v) s().tint = v; noteTweak("tint", v); changed(); refreshAll() end, 190), 30)
 whileTerrain(slider(1, "Terrain opacity", 0.1, 1, 0.05, pct, "opacity", function() presetMark.Refresh() end,
   "How strongly the map shows under your icons and route."))
 slider(1, "Map zoom", 0.5, 3, 0.1, function(v) return ("%.1fx"):format(v) end, "scale", function() changed() presetMark.Refresh() end)
@@ -444,11 +450,6 @@ whileTerrain(place(1, UI.Dropdown(page, COL_W, "Map style", {
   { "minimap", "Detailed (minimap tiles)" }, { "zonemap", "World map art" },
 }, function() return s().terrainSource end, function(v) s().terrainSource = v; changed() end, 190,
   "With Terrain colour off, no map is drawn."), 30))
-track("tint", "Terrain colour")
-place(1, UI.Dropdown(page, COL_W, "Terrain colour", {
-  { "natural", "Natural" }, { "slate", "Slate" }, { "muted", "Muted" }, { "silhouette", "Silhouette (dark)" },
-  { "gold", "Gold tint" }, { "blue", "Blue tint" }, { "none", "Off (icons and route only)" },
-}, function() return s().tint end, function(v) s().tint = v; noteTweak("tint", v); changed(); refreshAll() end, 190), 30)
 -- says why the two above do nothing while it's off
 local terrainNote = UI.Text(page, 11, S.dim)
 terrainNote:SetText("Terrain off: opacity and map style don't apply.")

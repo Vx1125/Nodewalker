@@ -1,7 +1,6 @@
 name: Check Lua
 
-# Syntax-checks every .lua file (including subfolders) on each push and pull request.
-# Syntax only: it can't catch wrong game function names or runtime errors.
+# Checks Lua 5.1 syntax, mock behavior, source reports, and the review package.
 on:
   push:
   pull_request:
@@ -26,3 +25,13 @@ jobs:
         run: |
           python3 tools/test_source_reports.py
           python3 tools/test_sources.py
+      - name: Exercise window sizing, node observations, and guild lookup
+        run: |
+          set -e
+          lua5.1 tools/test_window_fit.lua
+          lua5.1 tools/test_node_observation.lua
+          lua5.1 tools/test_guild_directory.lua
+      - name: Verify the installable review ZIP
+        run: python3 tools/package_review.py --output "$RUNNER_TEMP/nodewalker-review"
+      - name: Exercise the profession and overlay mock journeys
+        run: python3 tools/harness/suite.py 00_mock 01_load 07_window 08_regressions 09_plan_states 11_guide 12_recipe_farming test_overlay test_reagent test_shopping

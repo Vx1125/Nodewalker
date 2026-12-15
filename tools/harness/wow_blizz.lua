@@ -526,6 +526,68 @@ def("WowStyle1ArrowDropdownMixin", G.CreateFromMixins(G.ButtonStateBehaviorMixin
 -- the DropdownButton frame type carries DropdownButtonMixin (an intrinsic)
 H.__DropdownButton = function(o) for k, v in pairs(DropdownButtonMixin) do rawset(o, k, v) end end
 
+-- Behavioral fixtures for clean checkouts. XML exports, when supplied, take precedence.
+local function dropdown(o, mixin, showText)
+  for k, v in pairs(mixin) do rawset(o, k, v) end
+  if showText then
+    o.Text = o:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    o.Text:SetPoint("LEFT", 8, 0)
+    o.Text:SetPoint("RIGHT", -18, 0)
+  end
+end
+if not WOW.TEMPLATES.WowStyle1DropdownTemplate then
+  H.WowStyle1DropdownTemplate = function(o) dropdown(o, G.WowStyle1DropdownMixin, true) end
+end
+if not WOW.TEMPLATES.WowStyle1FilterDropdownTemplate then
+  H.WowStyle1FilterDropdownTemplate = function(o) dropdown(o, G.WowStyle1FilterDropdownMixin, true) end
+end
+if not WOW.TEMPLATES.UIPanelButtonTemplate then
+  H.UIPanelButtonTemplate = H.UIPanelButtonNoTooltipTemplate
+end
+if not WOW.TEMPLATES.SharedButtonSmallTemplate then
+  H.SharedButtonSmallTemplate = H.UIPanelButtonNoTooltipTemplate
+end
+if not WOW.TEMPLATES.PanelTabButtonTemplate then
+  H.PanelTabButtonTemplate = function(o)
+    H.UIPanelButtonNoTooltipTemplate(o)
+    for _, part in ipairs({ "LeftActive", "MiddleActive", "RightActive" }) do
+      o[part] = o:CreateTexture(nil, "BACKGROUND")
+      o[part]:Hide()
+    end
+  end
+end
+if not WOW.TEMPLATES.PortraitFrameTemplate then
+  H.PortraitFrameTemplate = function(o)
+    o.NineSlice = WOW.CreateFrame("Frame", nil, o)
+    o.NineSlice:SetAllPoints()
+    o.TitleContainer = WOW.CreateFrame("Frame", nil, o)
+    o.TitleContainer:SetPoint("TOPLEFT", 60, 0)
+    o.TitleContainer:SetPoint("TOPRIGHT", -30, 0)
+    o.TitleContainer:SetHeight(22)
+    o.TitleContainer.TitleText = o.TitleContainer:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    o.TitleContainer.TitleText:SetPoint("CENTER")
+    o.SetTitle = function(self, text) self.TitleContainer.TitleText:SetText(text) end
+    o.CloseButton = WOW.CreateFrame("Button", nil, o)
+    o.CloseButton:SetSize(24, 24)
+    o.CloseButton:SetPoint("TOPRIGHT")
+  end
+end
+if not WOW.TEMPLATES.ProfessionsRankBarTemplate then
+  H.ProfessionsRankBarTemplate = function(o)
+    o:SetSize(220, 20)
+    o.Rank = WOW.CreateFrame("Frame", nil, o)
+    o.Rank:SetAllPoints()
+    o.Rank.Text = o.Rank:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    o.Rank.Text:SetPoint("CENTER")
+    o.ExpansionDropdownButton = WOW.CreateFrame("DropdownButton", nil, o)
+    o.ExpansionDropdownButton:SetSize(20, 20)
+    o.ExpansionDropdownButton:SetPoint("RIGHT")
+    o.Update = function(self, info)
+      self.Rank.Text:SetText(("%s %d/%d"):format(info.professionName or "", info.skillLevel or 0, info.maxSkillLevel or 0))
+    end
+  end
+end
+
 -- open a dropdown's menu (as a click does) and return it: { owner, root, entries = { {desc, depth, path} } }
 function WOW.openMenu(owner)
   local gen = rawget(owner, "menuGenerator")
@@ -652,7 +714,37 @@ function WOW.loadBlizzardLua()
     end
   end
 end
-WOW.loadBlizzardLua()
+-- A client export is optional. When explicitly supplied, surface any broken paths.
+local export = io.open(BLIZZ .. "/" .. WOW.BLIZZARD_LUA[1], "r")
+if export or BLIZZARD_ROOT then WOW.loadBlizzardLua() end
+if export then export:close() end
+
+-- Use the mock's current skill line when the client's helper is unavailable.
+if not rawget(G, "Professions") then def("Professions", {}) end
+if not G.Professions.GetProfessionInfo then
+  G.Professions.GetProfessionInfo = function() return WOW.profInfo(WOW.trade.open) end
+end
+
+if not rawget(G, "PanelTemplates_TabResize") then
+  def("PanelTemplates_TabResize", function(tab, padding, absolute, minimum, maximum)
+    local width = absolute or tab:GetTextWidth() + (padding or 0) + 20
+    if minimum then width = max(width, minimum) end
+    if maximum then width = min(width, maximum) end
+    tab:SetWidth(width)
+  end)
+end
+
+if not rawget(G, "PanelTemplates_SetTab") then
+  def("PanelTemplates_SetTab", function(holder, index)
+    holder.selectedTab = index
+    for _, child in ipairs(holder.__s.children) do
+      if child:IsObjectType("Button") and child.LeftActive then
+        local selected = child:GetID() == index
+        for _, part in ipairs({ child.LeftActive, child.MiddleActive, child.RightActive }) do part:SetShown(selected) end
+      end
+    end
+  end)
+end
 
 -- mixins the export's XML names but whose Lua the mock doesn't run
 local function ensure(name, t) if rawtype(rawget(G, name)) ~= "table" then def(name, t) end end

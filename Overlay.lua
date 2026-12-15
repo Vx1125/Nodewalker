@@ -108,7 +108,7 @@ arrow:SetPoint("CENTER")
 
 local nextLabel = CreateFrame("Frame", nil, markerLayer, "BackdropTemplate")
 nextLabel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-nextLabel:SetBackdropColor(0.05, 0.055, 0.07, 0.8)
+nextLabel:SetBackdropColor(0.05, 0.04, 0.025, 0.96)
 nextLabel:SetBackdropBorderColor(1, 0.84, 0.47, 0.55)
 nextLabel:SetFrameLevel(markerLayer:GetFrameLevel() + 5)
 nextLabel.title = nextLabel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -412,6 +412,27 @@ local function nodeLines(info)
   return lines
 end
 
+local function addReturnTooltip(info)
+  local node = info.n
+  if not node and info.singleStop then
+    -- A route stop can stand in for several nodes. Only use a nearby,
+    -- unambiguous recapture for a single-node stop.
+    for _, spot in ipairs(NW.db.nodes[info.mapID] or {}) do
+      if spot.name == info.node then
+        local yards = NW.Yards(info.mapID, spot.x, spot.y, info.singleStop.x, info.singleStop.y)
+        if yards and yards <= 8 then
+          if node then return end
+          node = spot
+        end
+      end
+    end
+  end
+  local median, low, high, count = NW.NodeReturnObservation(node)
+  if not median then return end
+  GameTooltip:AddLine(("Your re-gathers: %.1f min typical (%.1f–%.1f, %d observations)"):format(median / 60, low / 60, high / 60, count), 0.85, 0.81, 0.73, true)
+  GameTooltip:AddLine("Time between your gatherings. The exact respawn time is unknown.", 0.65, 0.65, 0.65, true)
+end
+
 local function getMarker()
   markerCount = markerCount + 1
   local m = markers[markerCount]
@@ -447,6 +468,7 @@ local function getMarker()
       for _, l in ipairs(self.info.lines or {}) do
         GameTooltip:AddLine(l[1], l[2] or 0.85, l[3] or 0.81, l[4] or 0.73, true)
       end
+      addReturnTooltip(self.info)
       if self.info.node then GameTooltip:AddLine("Ctrl-right-click: hide all " .. self.info.node, 0.6, 0.6, 0.6) end
       GameTooltip:Show()
     end)
@@ -1102,7 +1124,7 @@ local function drawInner(force)
     local fadeRadius = math.max(1, math.min(view:GetWidth(), view:GetHeight()) / 2)
     -- one straight piece of a leg, short of the icons at either end
     local reverse = route.open and prog and prog.direction == -1
-    local function piece(ax, ay, bx, by, ga, gb, active)
+    local function piece(ax, ay, bx, by, ga, gb, active, completed)
       local dx, dy = bx - ax, by - ay
       if not (onScreen(ax, ay) and onScreen(bx, by)) then
         local first, last = clipAxis(ax, dx, halfW, 0, 1)
@@ -1125,6 +1147,7 @@ local function drawInner(force)
       local color = active and C.next or C.route
       local width = active and 4 or (alpha > 0.4 and 2.5 or 1.5)
       if active then alpha = math.max(0.8, alpha) end
+      if completed then width, alpha = 1.5, alpha * 0.4 end
       l:SetThickness(width)
       l.under:SetThickness(width + 2.5)
       l:SetColorTexture(color[1], color[2], color[3], alpha)
@@ -1170,8 +1193,11 @@ local function drawInner(force)
         local gb = ib and (ib.cluster.picked and 7 or GAP) or 0
         local target = reverse and i or j
         local active = stops[target] == NW.overlayDestination
+        local visited = prog and prog.visited
+        local from, to = visited and visited[i], visited and visited[j]
+        local completed = not active and from and to and now - from < respawn and now - to < respawn
         for q = 1, #pts - 1 do
-          piece(vx[q], vy[q], vx[q + 1], vy[q + 1], q == 1 and ga or 0, q == #pts - 1 and gb or 0, active)
+          piece(vx[q], vy[q], vx[q + 1], vy[q + 1], q == 1 and ga or 0, q == #pts - 1 and gb or 0, active, completed)
         end
       end
     end
@@ -1227,6 +1253,7 @@ local function drawInner(force)
         m.nodeInfo = info
         info.title, info.node, info.n, info.mapID, info.seenAgo, info.lines = n.name, n.name, n, mapID, seenAgo, nil
         info.sub, info.stop = nil, nil
+        info.singleStop = (st.count == 1) and st or nil
         m.info = info
       end
       m:SetPoint("CENTER", pan, "CENTER", vx, vy)

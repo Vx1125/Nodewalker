@@ -294,7 +294,10 @@ search:HookScript("OnTextChanged", function(self, userInput)
   if t ~= searchText then
     searchText = t
     -- typed by you: a new browse (code clears the search through clearSearch)
-    if userInput ~= false then W.listOffset = 0; sel.hist = nil end
+    if userInput ~= false then
+      W.listOffset = 0
+      sel.hist, sel.from, sel.returnTo, sel.linkedID = nil, nil, nil, nil
+    end
     if NW.SetFindText then NW.SetFindText(t) end
     refresh()
   end
@@ -364,7 +367,7 @@ for i = 1, CAT_N do
   b:SetScript("OnClick", function(self)
     sel.cat = self.key
     st().matCat = self.key
-    sel.hist, sel.from = nil, nil
+    sel.hist, sel.from, sel.returnTo, sel.linkedID = nil, nil, nil, nil
     W.listOffset = 0
     catBox:Hide()
     clearSearch()
@@ -457,7 +460,7 @@ for i = 1, LROW_MAX do
   r:SetScript("OnClick", function(self)
     if not self.e then return end
     if IsShiftKeyDown() and type(self.e.id) == "number" and NW.ChatLink and NW.ChatLink(self.e.id, nil, true) then return end
-    sel.id, sel.src, sel.zone, sel.hist, sel.from = self.e.id, nil, nil, nil, nil
+    sel.id, sel.src, sel.zone, sel.hist, sel.from, sel.returnTo, sel.linkedID = self.e.id, nil, nil, nil, nil, nil, nil
     st().matSel = self.e.id
     refresh()
   end)
@@ -554,7 +557,7 @@ W.back = UI.Button(right, "", 120, function()
     local pe = M.Get(prev.id)
     if pe then
       sel.id, sel.src, sel.zone, sel.cat = prev.id, prev.src, nil, prev.cat or pe.cat
-      sel.need, sel.needFor = prev.need, prev.id
+      sel.need, sel.needFor, sel.linkedID = prev.need, prev.id, prev.linkedID
       W.setSearch(prev.search)
       W.listOffset = prev.off or 0
       W.lastSel = prev.id
@@ -562,6 +565,7 @@ W.back = UI.Button(right, "", 120, function()
       return
     end
   end
+  if sel.returnTo then sel.returnTo() return end
   if sel.from == "consumes" then NW.ShowTab("consumes") return end
   if sel.from and NW.OpenProfession then NW.OpenProfession(sel.from) end
 end, 22)
@@ -2957,6 +2961,13 @@ refresh = function()
     BOTH.name = bothName()
     table.insert(list, 1, BOTH)
   end
+  -- Explicit links should work even with browsing filters such as In my bags.
+  if sel.linkedID and sel.linkedID == sel.id then
+    local listed = false
+    for _, item in ipairs(list) do if item.id == sel.linkedID then listed = true break end end
+    local linked = not listed and M.Get(sel.linkedID)
+    if linked then table.insert(list, 1, linked) end
+  end
   -- One selection: the material must be in the list on screen. A category or
   -- search that leaves it out picks the first result (or nothing), and
   -- everything below (source, zone, map, actions) follows from that.
@@ -3058,6 +3069,8 @@ refresh = function()
   if prev then
     local pe = M.Get(prev.id)
     W.back:SetText("‹ " .. (pe and M.Name(pe) or "Back"))
+  elseif sel.returnTo then
+    W.back:SetText("‹ Recipe")
   elseif fromP then
     W.back:SetText("‹ " .. fromP.name)
   end
@@ -3298,7 +3311,7 @@ function NW.MaterialSelection() return sel, W end
 function NW.ItemFinderSelect(id)
   local e = M.Get(id)
   if not e then return end
-  sel.id, sel.src, sel.zone = id, nil, nil
+  sel.id, sel.src, sel.zone, sel.linkedID = id, nil, nil, nil
   if searchText == "" then sel.cat = e.cat end
   refresh()
 end
@@ -3310,10 +3323,11 @@ local function open()
 end
 -- Open on one material: from a profession's shopping list (from = its key,
 -- need = what's missing, offered as a target), or anywhere else
-function NW.FindMaterial(id, from, need)
+function NW.FindMaterial(id, from, need, returnTo)
   local e = M.Get(id)
   if not e then return false end
   sel.id, sel.src, sel.zone, sel.from, sel.need, sel.needFor, sel.hist = id, nil, nil, from, need, id, nil
+  sel.returnTo, sel.linkedID = returnTo, id
   sel.cat = e.cat
   clearSearch()
   open()
@@ -3331,11 +3345,11 @@ W.goTo = function(id, need)
   local curE = sel.id and M.Get(sel.id)
   if sel.id and sel.id ~= id then
     -- where you were: the item, its view, the amount, and the search and list position
-    hist[#hist + 1] = { id = sel.id, src = sel.src, cat = curE and curE.cat or sel.cat, need = sel.need, search = searchText, off = W.listOffset }
+    hist[#hist + 1] = { id = sel.id, src = sel.src, cat = curE and curE.cat or sel.cat, need = sel.need, search = searchText, off = W.listOffset, linkedID = sel.linkedID }
   end
   while #hist > 5 do table.remove(hist, 1) end
   sel.hist = hist
-  sel.id, sel.src, sel.zone, sel.need, sel.needFor = id, nil, nil, need, id
+  sel.id, sel.src, sel.zone, sel.need, sel.needFor, sel.linkedID = id, nil, nil, need, id, id
   sel.cat = e.cat
   clearSearch()
   refresh()
@@ -3344,8 +3358,8 @@ end
 function NW.FindMaterialAt(id, src, zone)
   local e = M.Get(id)
   if not e then return false end
-  if sel.id ~= id then sel.from, sel.need, sel.needFor, sel.hist = nil, nil, id, nil end -- same material: keep its shopping target and trail
-  sel.id, sel.src, sel.zone = id, src, zone
+  if sel.id ~= id then sel.from, sel.need, sel.needFor, sel.hist, sel.returnTo = nil, nil, id, nil, nil end -- same material: keep its shopping target and trail
+  sel.id, sel.src, sel.zone, sel.linkedID = id, src, zone, id
   sel.cat = e.cat
   W.zoneOffset = 0
   clearSearch()
@@ -3359,7 +3373,7 @@ function NW.GuideSelectHerb(name)
 end
 -- Open on a category, optionally a material and a source (Skinning's ranges)
 function NW.FindMaterials(cat, id, src)
-  sel.cat, sel.from, sel.need, sel.hist = cat, nil, nil, nil
+  sel.cat, sel.from, sel.need, sel.hist, sel.returnTo, sel.linkedID = cat, nil, nil, nil, nil, id
   if id then sel.id = id end
   sel.src, sel.zone = src, nil
   clearSearch()

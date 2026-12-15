@@ -1756,12 +1756,18 @@ function rowMenu(b)
       acts[#acts + 1] = { "Skip", function() NW.SkipRecipe(key, name, true); sel.leveling = nil; N.Refresh() end }
     end
   end
-  local recipe = row.recipe or (row.profit and row.profit.r) or (row.step and row.step.recipe)
+  local recipe = (row.prep and row.prep.recipe) or row.recipe or (row.profit and row.profit.r) or (row.step and row.step.recipe)
   local ms = NW.ProfMS
-  if recipe and recipe.reagents and not (row.train or row.tool or row.shop or row.prep)
+  if recipe and recipe.reagents and not (row.train or row.tool or row.shop)
       and ms and ms.openRecipeFarm and NW.FindMaterial then
-    local crafts = row.step and row.step.crafts or 1
-    acts[#acts + 1] = { "Farm missing materials", function() ms.openRecipeFarm(key, recipe, crafts) end }
+    local crafts = (row.prep and row.prep.crafts) or (row.step and row.step.crafts) or 1
+    local originView, originRow = view, row.id
+    acts[#acts + 1] = { "Farm missing materials", function()
+      ms.openRecipeFarm(key, recipe, crafts, function()
+        sel[originView] = originRow
+        if not N.Open(key, originView) and NW.OpenProfession then NW.OpenProfession(key) end
+      end)
+    end }
   end
   for _, w in ipairs({ W.map, W.search, W.alt, W.alt2 }) do
     if w:IsShown() and w:IsEnabled() and w.go and (w:GetText() or "") ~= "" then acts[#acts + 1] = { w:GetText(), w.go } end

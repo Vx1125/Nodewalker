@@ -1225,24 +1225,44 @@ function NW.ToggleWindow(key)
   win:Show()
 end
 
-function NW.SetWindowScale(v)
-  NW.db.settings.winScale = v
-  -- keep the top-left corner where it is
-  local l, t = win:GetLeft(), win:GetTop()
+local SCALE_MIN, SCALE_MAX = 0.6, 1.5
+local function fitScale(preferred)
+  local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+  if width <= 24 or height <= 24 then return preferred end
+  -- Leave room for the outer border on either side.
+  return math.min(preferred, (width - 24) / WIN_W, (height - 24) / WIN_H)
+end
+
+local function applyWindowScale(preferred, savePosition)
+  local scale = fitScale(preferred)
   local old = win:GetScale()
-  win:SetScale(v)
-  if l and t then
+  if scale == old then return end
+  -- Keep the visible top-left corner anchored across scale changes.
+  local left, top = win:GetLeft(), win:GetTop()
+  win:SetScale(scale)
+  if left and top then
     win:ClearAllPoints()
-    win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l * old / v, t * old / v)
-    local p, _, rp, x, y = win:GetPoint()
-    NW.db.settings.winPos = { p, rp, x, y }
+    win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * old / scale, top * old / scale)
+    if savePosition then
+      local point, _, relative, x, y = win:GetPoint()
+      NW.db.settings.winPos = { point, relative, x, y }
+    end
   end
 end
+
+function NW.SetWindowScale(v)
+  NW.db.settings.winScale = v
+  applyWindowScale(v, true)
+end
+local function refitWindow()
+  if NW.db then applyWindowScale(NW.db.settings.winScale or 1, false) end
+end
+NW.On("DISPLAY_SIZE_CHANGED", refitWindow)
+NW.On("UI_SCALE_CHANGED", refitWindow)
 
 -- A size grip in the bottom-right corner: drag to make the whole window
 -- bigger or smaller (it scales; the top-left corner stays put). Saved as
 -- the same Window scale as in Settings › Appearance.
-local SCALE_MIN, SCALE_MAX = 0.6, 1.5
 local grip = CreateFrame("Button", nil, win)
 grip:SetSize(16, 16)
 grip:SetPoint("BOTTOMRIGHT", -4, 4)
@@ -1259,7 +1279,7 @@ grip:SetScript("OnMouseDown", function(self, button)
     local w = WIN_W * g.startScale + (cursorX() - g.startX)
     local v = math.max(SCALE_MIN, math.min(SCALE_MAX, w / WIN_W))
     v = math.floor(v * 100 + 0.5) / 100
-    if math.abs(v - win:GetScale()) >= 0.01 then NW.SetWindowScale(v) end
+    if math.abs(fitScale(v) - win:GetScale()) >= 0.01 then NW.SetWindowScale(v) end
   end)
 end)
 grip:SetScript("OnMouseUp", function(self) self:SetScript("OnUpdate", nil) end)
@@ -1272,7 +1292,7 @@ grip:SetScript("OnEnter", function(self)
 end)
 grip:SetScript("OnLeave", GameTooltip_Hide)
 table.insert(NW.OnLoad, function()
-  win:SetScale(NW.db.settings.winScale or 1)
+  win:SetScale(fitScale(NW.db.settings.winScale or 1))
   local p = NW.db.settings.winPos
   if p then
     win:ClearAllPoints()

@@ -9,12 +9,15 @@ end
 
 local goals = { [2] = { n = 12, base = 3 } }
 local sources = { [1] = { nodes = true }, [2] = { loot = true }, [3] = { vendor = true } }
-local found, active, message
+local found, active, message, returned
+local stock = { [1] = 3 }
+local makers = {}
 local env = setmetatable({
   MS = {},
   NW = {
-    ItemCount = function(id) return id == 1 and 3 or 0 end,
-    RecipeFor = function() end,
+    ItemCount = function(id) return stock[id] or 0 end,
+    RecipeFor = function(id) return makers[id], "test" end,
+    charDB = { known = { test = {} } },
     Mat = {
       Get = function(id) return sources[id] and { src = sources[id] } end,
       Sources = function(e) local keys = {}; for k in pairs(e.src) do keys[#keys + 1] = k end; return keys end,
@@ -28,7 +31,7 @@ local env = setmetatable({
       end,
       SetActive = function(id) active = id end,
     },
-    FindMaterial = function(id, key, n) assert(key == "test"); found = {id, n} end,
+    FindMaterial = function(id, key, n, returnTo) assert(key == "test"); found = {id, n}; returned = returnTo end,
     Print = function(text) message = text end,
   },
 }, {__index = _G})
@@ -47,6 +50,51 @@ assert(found[1] == 3 and not goals[3])
 sources[4] = { fishing = true }
 env.MS.openRecipeFarm("test", {reagents = {{4, 1}}})
 assert(found[1] == 4 and not goals[4] and message:find("full", 1, true))
+
+-- Two subcomponents and the finished recipe share inputs. Stock and batches
+-- apply to the total demand, including surplus produced by a batch.
+local known = env.NW.charDB.known.test
+local function maker(id, name, yield, reagents, learned)
+  sources[id] = { craft = true }
+  makers[id] = { item = id, name = name, yield = yield, reagents = reagents }
+  known[name] = learned
+end
+maker(10, "First", 2, {{12, 1}}, true)
+maker(11, "Second", 1, {{12, 1}}, true)
+maker(12, "Shared", 2, {{1, 4}}, true)
+stock[10], stock[12] = 1, 1
+local nested = { item = 20, reagents = {{10, 2}, {11, 1}, {12, 1}, {1, 1}} }
+local entries, needsCraft = env.MS.recipeFarmNeeds(nested, 1)
+assert(needsCraft and #entries == 1 and entries[1].id == 1 and entries[1].remain == 2)
+goals[1] = nil
+local back = function() end
+env.MS.openRecipeFarm("test", nested, 1, back)
+assert(goals[1].n == 2 and returned == back)
+assert(message:find("components you can craft", 1, true))
+stock[1] = 5
+found = nil
+env.MS.openRecipeFarm("test", nested, 1)
+assert(not found and message:find("current stock", 1, true))
+stock[1] = 3
+known.Shared = false
+entries = env.MS.recipeFarmNeeds(nested, 1)
+assert(#entries == 1 and entries[1].id == 12 and entries[1].remain == 2)
+known.Shared = true
+env.NW.RecipeOnCooldown = function(r) return r.name == "Shared" end
+entries = env.MS.recipeFarmNeeds(nested, 1)
+assert(#entries == 1 and entries[1].id == 12 and entries[1].remain == 2)
+env.NW.RecipeOnCooldown = nil
+
+-- Cycles stop at an unresolved component. Never plan to use the result of
+-- the main recipe as an input for one of its own components.
+maker(13, "Loop A", 1, {{14, 1}}, true)
+maker(14, "Loop B", 1, {{13, 1}}, true)
+entries = env.MS.recipeFarmNeeds({ item = 20, reagents = {{13, 1}} }, 1)
+assert(#entries == 1 and entries[1].id == 14)
+maker(13, "Loop A", 1, {{20, 1}}, true)
+entries, needsCraft = env.MS.recipeFarmNeeds({ item = 20, reagents = {{13, 1}} }, 1)
+assert(not needsCraft and #entries == 1 and entries[1].id == 13)
+
 
 local settings = {}
 local recipes = {

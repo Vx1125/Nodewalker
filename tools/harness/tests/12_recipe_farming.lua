@@ -1,0 +1,83 @@
+T.case("recipe farming: native recipe to filtered Finder and back", { templates = false }, function()
+  SC.character{profs = {tailoring = 1}, known = {tailoring = "trainer"}}
+  local NW = SC.load()
+  SC.open("tailoring")
+  SC.tab("Leveling")
+  local native = NW.Native.Debug()
+  local byId = {}
+  for _, row in ipairs(native.rows) do
+    if row.id then byId[row.id] = row end
+  end
+  local recipeRow
+  for _, visible in ipairs(SC.rows()) do
+    local row = byId[visible.id]
+    if row and row.step and row.step.recipe and not (row.prep or row.train or row.tool or row.shop) then
+      recipeRow = visible
+      break
+    end
+  end
+  if not T.ok(recipeRow, "there is a recipe step") then return end
+  local settings = NW.db.settings
+  settings.matHave, settings.matPriced, settings.matCan = true, true, true
+  recipeRow.button:GetScript("OnClick")(recipeRow.button, "RightButton")
+  SC.pick(WOW.lastMenu, "Farm missing materials")
+  T.eq(NW.CurrentTab(), "guide", "opens Item Finder")
+  local selection, widgets = NW.MaterialSelection()
+  T.ok(selection.id and NW.Mat.Goal(selection.id), "selects and tracks a missing reagent")
+  T.ok(settings.matHave and settings.matPriced and settings.matCan, "keeps the browsing filters")
+  local material = selection.id
+  NW.FindMaterialAt(material, selection.src, 1)
+  WOW.settle()
+  T.eq(selection.id, material, "route opens the same material with filters on")
+  T.ok(widgets.back:IsShown(), "recipe return is available")
+  widgets.back:Click()
+  WOW.settle()
+  local returned = NW.Native.Debug()
+  T.eq(returned.view, "leveling", "returns to the originating view")
+  T.eq(returned.sel.leveling, recipeRow.id, "reselects the originating recipe")
+end)
+
+-- Verify the player-facing recipe menu and the link back from Item Finder.
+T.case("recipe farming: from a native plan step to Item Finder and back", function()
+  SC.character{ profs = { alchemy = 1 }, known = { alchemy = "trainer" }, money = 500000 }
+  local NW = SC.load()
+  for _, name in ipairs({ "Silverleaf", "Peacebloom" }) do
+    NW.AddNode(1429, .35, .35, name, "herb", "test", true)
+    NW.AddNode(1429, .38, .39, name, "herb", "test", true)
+    NW.AddNode(1429, .43, .41, name, "herb", "test", true)
+  end
+  SC.open("alchemy")
+  SC.tab("Leveling")
+  local row, index = SC.selectWhere(function(r) return r.step and r.step.recipe
+    and r.step.recipe.name == "Elixir of Minor Defense" end)
+  if not T.ok(row, "the Elixir of Minor Defense step is displayed") then return end
+  local origin = row.id
+  WOW.lastMenu = nil
+  SC.rows()[index].button:Click("RightButton")
+  if not T.ok(WOW.lastMenu, "right-click opens the recipe menu") then return end
+  SC.pick(WOW.lastMenu, "Farm missing materials")
+  T.eq(NW.CurrentTab(), "guide", "opens Item Finder")
+  local goal = NW.Mat.Active()
+  T.ok(goal and goal.n > 0 and goal.from == "alchemy", "creates and selects a missing reagent goal")
+  local build = SC.button("Build route", NW.window)
+  if not T.ok(build and build:IsEnabled(), "Build route is available for seeded herbs") then return end
+  build:Click()
+  SC.settle(0.5)
+  T.ok(NW.routeDraft and NW.Routes.IsOpen(), "route opens as a draft")
+  T.eq(NW.db.routes[1429], nil, "draft preserves saved route")
+  local start = SC.button("Save and start route", NW.window)
+  if not T.ok(start and start:IsEnabled(), "the draft can be started") then return end
+  start:Click()
+  SC.settle(0.5)
+  T.ok(NW.db.routes[1429] and #NW.db.routes[1429].stops >= 2, "start saves the gathering route")
+  NW.Routes.Close()
+  SC.settle(0.5)
+  local back = SC.button("‹ Recipe", NW.window)
+  if not T.ok(back, "Item Finder shows the recipe return button") then return end
+  back:Click()
+  SC.settle(0.5)
+  local selected, state = SC.selected()
+  T.eq(state.view, "leveling", "returns to Leveling")
+  T.eq(selected and selected.id, origin, "restores the recipe row")
+  T.eq(#T.errorsSince(), 0, "no Lua errors")
+end)

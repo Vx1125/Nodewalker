@@ -15,9 +15,64 @@ local function spellName(spellID)
   return nil
 end
 
+-- The client exposes gather events and player position. It does not tell us
+-- when a depleted node becomes available again. Keep measured re-gather
+-- intervals for close, named casts during one login, never a live timer.
+local previousGather = setmetatable({}, { __mode = "k" })
+local RETURN_MIN, RETURN_MAX, RETURN_MAX_SAMPLES = 120, 1800, 7
+local RETURN_STALE = 30 * 86400
+local RETURN_YARDS = 8
+
+local function observedGather(node, mapID, x, y, name, exact)
+  local history = node.returnHistory
+  local anchored = history and history.name == name
+    and (NW.Yards(mapID, history.x, history.y, x, y) or math.huge) <= RETURN_YARDS
+  if history and not anchored then
+    node.returnHistory = nil
+    history = nil
+  end
+  local previous = previousGather[node]
+  previousGather[node] = nil
+  if not exact or NW.db.settings.gatherTrack == false then return end
+  local now = GetTime()
+  previousGather[node] = { name = name, x = x, y = y, t = now }
+  if not previous or previous.name ~= name then return end
+  if (NW.Yards(mapID, previous.x, previous.y, x, y) or math.huge) > RETURN_YARDS then return end
+  local elapsed = now - previous.t
+  -- Reject repeated taps and long gaps when a node may have cycled.
+  if elapsed < RETURN_MIN or elapsed > RETURN_MAX then return end
+  local stamp = time()
+  if not history then
+    history = { name = name, x = x, y = y, samples = {} }
+    node.returnHistory = history
+  end
+  local samples = history.samples
+  for i = #samples, 1, -1 do
+    if stamp - samples[i][2] > RETURN_STALE then table.remove(samples, i) end
+  end
+  if #samples >= RETURN_MAX_SAMPLES then table.remove(samples, 1) end
+  samples[#samples + 1] = { math.floor(elapsed + 0.5), stamp }
+end
+
+function NW.NodeReturnObservation(node)
+  if NW.db.settings.gatherTrack == false then return end
+  local history = node and node.returnHistory
+  if not history or history.name ~= node.name or #history.samples < 3 then return end
+  local stamp, samples = time(), {}
+  for _, pair in ipairs(history.samples) do
+    local age = stamp - pair[2]
+    if age >= 0 and age <= RETURN_STALE then samples[#samples + 1] = pair[1] end
+  end
+  local count = #samples
+  if count < 3 then return end
+  table.sort(samples)
+  local median = (samples[math.floor((count + 1) / 2)] + samples[math.ceil((count + 1) / 2)]) / 2
+  return median, samples[1], samples[count], count
+end
+
 -- Add a node, or refresh one already saved within SAME_NODE_YARDS.
 -- Returns the node's index in its zone list.
-function NW.AddNode(mapID, x, y, name, kind, src)
+function NW.AddNode(mapID, x, y, name, kind, src, exact)
   NW.db.nodes[mapID] = NW.db.nodes[mapID] or {}
   local list = NW.db.nodes[mapID]
   for i, n in ipairs(list) do
@@ -25,13 +80,16 @@ function NW.AddNode(mapID, x, y, name, kind, src)
       local d = NW.Yards(mapID, n.x, n.y, x, y)
       if d and d < SAME_NODE_YARDS then
         if src == "me" then
+          observedGather(n, mapID, x, y, name, exact)
           n.x, n.y, n.name, n.src, n.t = x, y, name, "me", time()
         end
         return i, false
       end
     end
   end
-  table.insert(list, { x = x, y = y, name = name, kind = kind, src = src, t = time() })
+  local node = { x = x, y = y, name = name, kind = kind, src = src, t = time() }
+  table.insert(list, node)
+  if src == "me" then observedGather(node, mapID, x, y, name, exact) end
   return #list, true
 end
 
@@ -91,11 +149,12 @@ NW.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, castGUID)
   pending = nil
   local mapID, x, y = NW.PlayerPos()
   if not mapID then return end
+  local exact = p.name and NW.NODES[p.name] and NW.NODES[p.name][1] == p.kind
   p.name = p.name or nearestName(mapID, x, y, p.kind)
   local i
   if p.name then
     local isNew
-    i, isNew = NW.AddNode(mapID, x, y, p.name, p.kind, "me")
+    i, isNew = NW.AddNode(mapID, x, y, p.name, p.kind, "me", exact)
     if isNew and NW.InsertIntoRoute then NW.InsertIntoRoute(mapID, NW.db.nodes[mapID][i]) end
     NW.picked[NW.PickedKey(mapID, i)] = GetTime()
     NW.seen[NW.PickedKey(mapID, i)] = nil

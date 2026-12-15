@@ -48,6 +48,7 @@ Professions\Cooldowns.lua
 Professions\UI.lua
 Professions\Native.lua
 Professions\RecipeShare.lua
+Professions\GuildDirectory.lua
 Professions\Ledger.lua
 Professions\NativeLedger.lua
 Professions\Fishing.lua

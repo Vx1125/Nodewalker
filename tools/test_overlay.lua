@@ -57,6 +57,10 @@ T.case("overlay destination and reuse "..tostring(templates),{templates=template
   T.eq(marks[2]:GetWidth(),12)
   T.ok(not ticks[5]:IsShown() and not ticks[5].under:IsShown(),"hide extra chevron and outline")
   T.ok(not NW.overlayDestination,"compass must not highlight a picked stop")
+  NW.progress[85].visited[1]=GetTime()
+  NW.DrawOverlay()
+  T.eq(lines[1]:GetThickness(),1.5,"completed leg is subdued")
+  T.ok(lines[2]:GetThickness()>1.5,"unvisited leg keeps normal weight")
   NW.db.routes[85]=nil
   NW.DrawOverlay()
   T.ok(not marks[1]:IsShown())
@@ -105,3 +109,35 @@ T.case("zone map retries missing Forever art and caches success",function()
   T.eq(calls,2)
   T.ok(up(build,"tiles")[1]:IsShown())
 end)
+
+for _, templates in ipairs({true, false}) do
+T.case("Map & Overlay presets restore terrain and live tracking (" .. tostring(templates) .. ")", {templates = templates}, function()
+  SC.character{profs = {}}
+  local NW = SC.load()
+  NW.window:Show()
+  NW.ShowTab("map")
+  SC.settle()
+  local s = NW.db.settings
+  local style = SC.findAll(function(o)
+    local label, button = rawget(o, "label"), rawget(o, "button")
+    return button and label and SC.textOf(label) == "Map style"
+  end, NW.window)[1]
+  T.ok(style, "map style control is visible")
+  if not style then return end
+  local function choose(label)
+    local button = SC.button(label, NW.window)
+    T.ok(button, label .. " preset is visible")
+    if button then button:Click(); SC.settle() end
+  end
+  choose("Farming")
+  T.eq(s.liveDots, true)
+  T.ok(style.button:IsEnabled())
+  choose("Minimal")
+  T.eq(s.liveDots, false)
+  T.eq(s.tint, "none")
+  T.ok(not style.button:IsEnabled(), "no map style interaction with terrain off")
+  choose("Questing")
+  T.eq(s.liveDots, false)
+  T.ok(style.button:IsEnabled(), "map style becomes interactive again")
+end)
+end
