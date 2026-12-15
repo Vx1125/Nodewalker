@@ -159,10 +159,14 @@ local function countMoney(n, c, pre) return c ~= 0 and ("%s%d  ·  %s"):format(p
 
 -- the pipeline, stage by stage (rows that would only say 0 are left out)
 local function pipeline(R, s, what)
-  if what ~= "untracked" then
+  if what ~= "untracked" and (s.bought > 0 or s.added == 0) then
     R[#R + 1] = { head = "Bought" }
     R[#R + 1] = { "Items", countMoney(s.bought, s.paid) }
     if s.bought > 1 then R[#R + 1] = { "Average", money(s.avg) } end
+    R[#R + 1] = "gap"
+  end
+  if s.added > 0 then
+    R[#R + 1] = { "Added from bags", tostring(s.added) }
     R[#R + 1] = "gap"
   end
   R[#R + 1] = { head = "Disenchanted" }
@@ -221,6 +225,13 @@ local function lotDetail(id)
   if not l or l.id == 0 then return nil end
   local s = LG.Summary(id)
   local d = { icon = ICON, title = l.name, sub = lotSub(l), head = "", rows = {}, sum = totals(s) }
+  if not l.closed then
+    d.rows[#d.rows + 1] = { "Bag queue", #(l.bagGear or {}) .. " queued", click = NV.Bags,
+      tip = function(tt)
+        tipLines(tt, "Manage items from your bags", { { "Add gear you found or remove it from this lot." } })
+      end }
+    d.rows[#d.rows + 1] = "gap"
+  end
   pipeline(d.rows, s, "lot")
   -- Where Create sits: Disenchant, one bought item per click (the game needs your click for each).
   -- Then Close lot and Items (the list of what the lot bought, with Rename and Delete).
@@ -250,10 +261,11 @@ local function allDetail()
     R[#R + 1] = { "Tracked on the character that disenchants." }
     R[#R + 1] = { "Open this tab on your enchanter." }
   elseif #lots == 0 then
-    R[#R + 1] = { "Gear you buy on the auction house starts a lot." }
+    R[#R + 1] = { "Add gear from your bags or buy gear on the auction house to start a lot." }
   else
     R[#R + 1] = { head = "All lots" }
-    R[#R + 1] = { "Bought", countMoney(s.bought, s.paid) }
+    if s.bought > 0 or s.added == 0 then R[#R + 1] = { "Bought", countMoney(s.bought, s.paid) } end
+    if s.added > 0 then R[#R + 1] = { "Added from bags", tostring(s.added) } end
     R[#R + 1] = { "Disenchanted", ("%d of %d"):format(s.de, s.de + s.gearLeft) }
     R[#R + 1] = { "Sold", countMoney(s.soldN, s.gross, s.est > 0 and "~" or nil) }
     R[#R + 1] = "gap"
@@ -298,7 +310,10 @@ local function allDetail()
     R[#R + 1] = "gap"
     R[#R + 1] = { HEX.dim .. "Not tracked here: " .. table.concat(miss, ", ") .. "|r" }
   end
-  if NW.ProfSkill("enchanting") then d.b1 = { "New lot", NV.NewLot } end
+  if NW.ProfSkill("enchanting") then
+    d.b1 = { "Add from bags", NV.Bags }
+    d.b2 = { "New lot", NV.NewLot }
+  end
   return d
 end
 
@@ -307,14 +322,19 @@ end
 -- over the page's button and is aimed at the lot's next item just before each click.
 ------------------------------------------------------------------------
 local deBtn
+local placement = 0
 local function hideDE()
+  placement = placement + 1
   if deBtn and deBtn:IsShown() and not (InCombatLockdown and InCombatLockdown()) then deBtn:Hide() end
 end
 N.ext.onRender = hideDE
 function NV.PlaceDisenchant(lotID)
   if not lotID then return hideDE() end
   -- (after the page has laid its buttons out)
+  placement = placement + 1
+  local request = placement
   C_Timer.After(0, function()
+    if placement ~= request then return end
     if InCombatLockdown and InCombatLockdown() then return end
     local slot = N.ext.W and N.ext.W.map
     if not (slot and slot:IsShown()) then return end
@@ -331,8 +351,10 @@ function NV.PlaceDisenchant(lotID)
       hl:SetColorTexture(1, 1, 1, 0.08)
       b:SetScript("PreClick", function(self)
         if InCombatLockdown and InCombatLockdown() then return end
-        local bag, bslot = LG.NextGear(self.lot)
-        self:SetAttribute("spell", LG.DisenchantName())
+        local bag, bslot, link, _, guid = LG.NextGear(self.lot)
+        LG.MarkDisenchantTarget(link, guid, self.lot)
+        self:SetAttribute("type", bag and bslot and "spell" or nil)
+        self:SetAttribute("spell", bag and LG.DisenchantName() or nil)
         self:SetAttribute("target-bag", bag)
         self:SetAttribute("target-slot", bslot)
       end)
@@ -356,6 +378,109 @@ end
 -- Items: what the lot bought, in a window beside the Professions window
 ------------------------------------------------------------------------
 local UI = NW.UI
+local bagWindow
+local function drawBags(message)
+  local win = bagWindow
+  local items, unavailable = LG.BagCandidates()
+  local lot = LG.OpenLot()
+  local count = lot and #(lot.bagGear or {}) or 0
+  win.sub:SetText(lot and ("%s  ·  %d queued"):format(lot.name, count) or "Selecting gear starts a lot.")
+  win.note:SetText(message or (unavailable and "Some gear could not be identified by the client." or
+    (#items == 0 and "No eligible gear to add. Auction purchases appear in the lot automatically." or
+      "Choose gear to queue at zero purchase cost. Disenchant still takes your click.")))
+  for i, item in ipairs(items) do
+    local row = win.rows[i]
+    if not row then
+      row = CreateFrame("Button", nil, win.child)
+      row:SetSize(386, 28)
+      row:SetPoint("TOPLEFT", 0, -(i - 1) * 28)
+      row.tex = row:CreateTexture(nil, "ARTWORK")
+      row.tex:SetSize(20, 20)
+      row.tex:SetPoint("LEFT", 2, 0)
+      row.label = UI.Text(row, 12, S.text)
+      row.label:SetPoint("LEFT", row.tex, "RIGHT", 7, 0)
+      row.label:SetWidth(263)
+      row.label:SetWordWrap(false)
+      row.action = UI.Button(row, "Add", 84, function()
+        local pick = row.item
+        local wasOpen = LG.OpenLot()
+        local updated
+        if pick.queued then
+          updated = LG.RemoveBagItem(pick.guid)
+        else
+          updated = LG.QueueBagItem(pick.bag, pick.slot, pick.guid)
+        end
+        if updated and not wasOpen then N.ext.select("led:" .. updated.id, true) end
+        drawBags(not updated and "That item could not be updated. The list has been refreshed." or nil)
+      end, 22)
+      row.action:SetPoint("RIGHT")
+      row:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetHyperlink(self.item.link)
+        if self.item.missing then GameTooltip:AddLine("Queued gear outside your bags.", 1, 0.82, 0) end
+        GameTooltip:Show()
+      end)
+      row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      win.rows[i] = row
+    end
+    row.item = item
+    row.tex:SetTexture(NW.ItemIcon(item.id) or "Interface\Icons\INV_Misc_QuestionMark")
+    row.tex:SetDesaturated(item.missing or false)
+    local name = item.link:match("%[(.-)%]") or NW.ItemName(item.id) or ("Item " .. item.id)
+    row.label:SetText(name .. (item.missing and " (away)" or ""))
+    row.action:SetText(item.queued and "Remove" or "Add")
+    row:Show()
+  end
+  for i = #items + 1, #win.rows do win.rows[i]:Hide() end
+  win.child:SetHeight(math.max(1, #items * 28))
+  win.sf:SetVerticalScroll(math.min(win.sf:GetVerticalScroll(), math.max(0, win.child:GetHeight() - win.sf:GetHeight())))
+end
+
+function NV.Bags()
+  if not LG.Active() then return end
+  if not bagWindow then
+    local win = UI.Panel("NodewalkerDisenchantBags", ProfessionsFrame or UIParent, 444, 392)
+    bagWindow = win
+    win:SetPoint("CENTER")
+    win:SetClampedToScreen(true)
+    win:SetFrameStrata("DIALOG")
+    win:EnableMouse(true)
+    if UISpecialFrames then table.insert(UISpecialFrames, win:GetName()) end
+    local close = UI.Close(win, function() win:Hide() end)
+    close:SetPoint("TOPRIGHT", -6, -6)
+    local title = UI.Text(win, 15, S.gold)
+    title:SetPoint("TOPLEFT", 16, -16)
+    title:SetText("Disenchant bag gear")
+    win.sub = UI.Text(win, 12, S.text)
+    win.sub:SetPoint("TOPLEFT", 16, -39)
+    win.sub:SetWidth(400)
+    win.note = UI.Text(win, 12, S.dim)
+    win.note:SetPoint("TOPLEFT", 16, -59)
+    win.note:SetWidth(400)
+    local sf = CreateFrame("ScrollFrame", nil, win)
+    sf:SetPoint("TOPLEFT", 16, -103)
+    sf:SetPoint("BOTTOMRIGHT", -30, 18)
+    local child = CreateFrame("Frame", nil, sf)
+    child:SetSize(386, 1)
+    sf:SetScrollChild(child)
+    UI.ScrollBar(sf, 6)
+    sf:EnableMouseWheel(true)
+    sf:SetScript("OnMouseWheel", function(self, delta)
+      local max = math.max(0, child:GetHeight() - self:GetHeight())
+      self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - delta * 56)))
+    end)
+    win.sf, win.child, win.rows = sf, child, {}
+  end
+  bagWindow:Show()
+  drawBags()
+end
+
+local function refreshBagWindow()
+  if bagWindow and bagWindow:IsVisible() then drawBags() end
+end
+NW.On("BAG_UPDATE_DELAYED", refreshBagWindow)
+NW.On("GET_ITEM_INFO_RECEIVED", refreshBagWindow)
+
 function NV.Items(lotID, keepOpen)
   local l = LG.Lot(lotID)
   if not l or not UI then return end
@@ -502,4 +627,7 @@ N.extensions.profit = N.extensions.profit or {}
 table.insert(N.extensions.profit, { rows = rows, detail = detail })
 
 -- a purchase, a disenchant, a sale: the page follows (one redraw for a burst)
-LG.onChange = function() if N.Later then N.Later() end end
+LG.onChange = function()
+  if N.Later then N.Later() end
+  if bagWindow and bagWindow:IsVisible() then C_Timer.After(0, refreshBagWindow) end
+end

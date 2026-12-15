@@ -53,6 +53,14 @@ Open **Guild crafters** in Compare Crafts or type `/nwguild`. Search for a recip
 
 Costs and craft counts are estimates. Prices move and skill-ups are random.
 
+## Disenchant gear you find
+
+1. Open **Enchanting → Profit → Disenchanting**.
+2. Click **Add from bags** and add the gear you want to track. The first item starts a lot if none is open.
+3. Close the picker and use **Disenchant** in the open lot. Each item takes your own click. The ledger tracks the materials with that lot.
+
+Use **Bag queue** in the lot to add or remove gear. Found items have zero purchase cost. The queue follows item instances when the client exposes their identities.
+
 ## Find crafts worth making
 
 1. Type `/nw prof` and pick a profession.

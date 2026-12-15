@@ -183,7 +183,7 @@ end
 function LG.NewLot(name)
   local d = db()
   if not d then return nil end
-  for _, l in ipairs(d.lots) do if not l.closed then l.closed = now() end end
+  for _, l in ipairs(d.lots) do if not l.closed then l.closed = now(); l.bagGear = nil end end
   local id = d.next
   d.next = id + 1
   local lot = newBucket(id, name or ("Lot %d"):format(id))
@@ -203,7 +203,7 @@ end
 
 function LG.CloseLot(id)
   local l = lotByID(id)
-  if l and l.id ~= 0 and not l.closed then l.closed = now(); changed() return true end
+  if l and l.id ~= 0 and not l.closed then l.closed = now(); l.bagGear = nil; changed() return true end
 end
 
 function LG.RenameLot(id, name)
@@ -325,12 +325,124 @@ local cand -- the bag item a spell was last aimed at: { link, at }
 local function aimed(link)
   if LG.off or not link then return end
   local targeting = SpellIsTargeting and SpellIsTargeting()
-  if targeting then cand = { link = link, at = clock() } end
+  if targeting and not (cand and cand.bagGUID and cand.link == link and clock() - cand.at < 1) then
+    cand = { link = link, at = clock() }
+  end
 end
 local function slotLink(bag, slot)
   if C_Container and C_Container.GetContainerItemLink then return C_Container.GetContainerItemLink(bag, slot) end
   if GetContainerItemLink then return GetContainerItemLink(bag, slot) end
 end
+-- The manual queue follows item instances when they move between bag slots.
+-- With no stable identity we can't safely aim at another copy of the same gear.
+local function bagGUID(bag, slot, item)
+  local guid = item and item.itemGUID
+  if not guid and ItemLocation and ItemLocation.CreateFromBagAndSlot and C_Item and C_Item.GetItemGUID then
+    local ok, value = pcall(function()
+      return C_Item.GetItemGUID(ItemLocation:CreateFromBagAndSlot(bag, slot))
+    end)
+    if ok then guid = value end
+  end
+  if NW.Readable and not NW.Readable(guid) then return nil end
+  return type(guid) == "string" and guid ~= "" and guid or nil
+end
+
+local function bagItem(bag, slot)
+  local info = C_Container and C_Container.GetContainerItemInfo
+  if not info then return nil end
+  local ok, item = pcall(info, bag, slot)
+  if ok and type(item) == "table" then return item end
+end
+
+local function pendingPurchase(id)
+  for key in pairs(db().gear) do
+    if tonumber(key:match("^(%d+):")) == id then return true end
+  end
+  return false
+end
+
+local function findBagGear(lot, guid)
+  for index, entry in ipairs(lot and lot.bagGear or {}) do
+    if entry.guid == guid then return index, entry end
+  end
+end
+
+function LG.BagCandidates()
+  local out, found, unavailable = {}, {}, false
+  local lot = LG.OpenLot()
+  local nslots = C_Container and C_Container.GetContainerNumSlots
+  if not (active() and nslots) then return out end
+  for bag = 0, NUM_BAG_SLOTS or 4 do
+    for slot = 1, nslots(bag) or 0 do
+      local it = bagItem(bag, slot)
+      if it and it.hyperlink and (it.stackCount or 1) == 1 then
+        local guid = bagGUID(bag, slot, it)
+        local queued = guid and findBagGear(lot, guid)
+        if queued or (not it.isLocked and NW.DisenchantTable and NW.DisenchantTable(it.itemID) and not pendingPurchase(it.itemID)) then
+          if guid then
+            found[guid] = true
+            out[#out + 1] = { id = it.itemID, link = it.hyperlink, guid = guid, bag = bag, slot = slot, queued = queued ~= nil }
+          else
+            unavailable = true
+          end
+        end
+      end
+    end
+  end
+  for _, entry in ipairs(lot and lot.bagGear or {}) do
+    if not found[entry.guid] then
+      out[#out + 1] = { id = entry.id, link = entry.link, guid = entry.guid, queued = true, missing = true }
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.queued ~= b.queued then return a.queued end
+    if a.id ~= b.id then return a.id < b.id end
+    return a.guid < b.guid
+  end)
+  return out, unavailable
+end
+
+function LG.QueueBagItem(bag, slot, guid)
+  if not active() or not guid then return nil end
+  local it = bagItem(bag, slot)
+  if not it or it.isLocked or not it.hyperlink or (it.stackCount or 1) ~= 1
+    or guid ~= bagGUID(bag, slot, it) or not eligible(it.itemID) or pendingPurchase(it.itemID) then return nil end
+  local lot = LG.OpenLot() or LG.NewLot()
+  if not lot then return nil end
+  lot.bagGear = lot.bagGear or {}
+  if findBagGear(lot, guid) or #lot.bagGear >= LG.MAX_BUYS then return nil end
+  lot.bagGear[#lot.bagGear + 1] = { id = it.itemID, guid = guid, link = it.hyperlink }
+  changed()
+  return lot
+end
+
+function LG.RemoveBagItem(guid)
+  local lot = LG.OpenLot()
+  local index = findBagGear(lot, guid)
+  if not index then return nil end
+  table.remove(lot.bagGear, index)
+  changed()
+  return lot
+end
+
+function LG.MarkDisenchantTarget(link, guid, lotID)
+  cand = link and { link = link, at = clock(), bagGUID = guid, bagLot = lotID } or nil
+end
+
+local function aimBagSlot(bag, slot)
+  local link = slotLink(bag, slot)
+  local lot = LG.OpenLot()
+  if link and lot and lot.bagGear and SpellIsTargeting and SpellIsTargeting() then
+    local item = bagItem(bag, slot)
+    local guid = item and bagGUID(bag, slot, item)
+    if guid and findBagGear(lot, guid) then
+      LG.MarkDisenchantTarget(link, guid, lot.id)
+      return
+    end
+  end
+  aimed(link)
+end
+
 -- the item the cast locked (a disenchant locks its target): the fallback when no click was seen
 local function lockedItem()
   local info = C_Container and C_Container.GetContainerItemInfo
@@ -345,11 +457,21 @@ local function lockedItem()
 end
 
 -- One item disenchanted: its cost goes to the lot it came from (the untracked lot when none)
-function LG.BookDisenchant(id, suffix, anySuffix)
+function LG.BookDisenchant(id, suffix, anySuffix, manualGUID, manualLot)
   local d = db()
   local lotID, price
-  if id then lotID, price = takeGear(id, suffix) end
-  if id and not lotID then
+  if manualGUID then
+    local chosen = lotByID(manualLot)
+    local index, entry = findBagGear(chosen, manualGUID)
+    if index and entry.id == id then
+      table.remove(chosen.bagGear, index)
+      chosen.bagDone = (chosen.bagDone or 0) + 1
+      lotID = chosen.id
+    end
+  elseif id then
+    lotID, price = takeGear(id, suffix)
+  end
+  if id and not lotID and not manualGUID then
     -- The auction house names a bought item without its "of the ..." suffix, the bags with it:
     -- the same item under another suffix is that purchase.
     for k in pairs(d.gear) do
@@ -369,7 +491,7 @@ function LG.BookDisenchant(id, suffix, anySuffix)
     lot.exp[o[1]] = (lot.exp[o[1]] or 0) + floor(o[2] * (o[3] + o[4]) / 2 * 100 + 0.5)
   end
   for i = 1, #(lot.buys or {}), 3 do
-    if lot.buys[i] == id and lot.buys[i + 2] == 0 then lot.buys[i + 2] = 1 break end
+    if not manualGUID and lot.buys[i] == id and lot.buys[i + 2] == 0 then lot.buys[i + 2] = 1 break end
   end
   return lot
 end
@@ -400,11 +522,12 @@ NW.On("UNIT_SPELLCAST_SENT", function(unit, a2, a3, a4)
   local d = db()
   if not d then return end
   if d.pend and d.pend.stage == "done" then d.pend = nil end -- (its loot never came: counted when it finished)
-  local link = cand and clock() - cand.at < 5 and cand.link or nil
+  local target = cand and clock() - cand.at < 5 and cand or nil
+  local link = target and target.link
   local how = link and "click" or nil
   if not link then link = lockedItem(); how = link and "lock" or nil end
   cand = nil
-  d.pend = { link = link, guid = type(a3) == "string" and a3 or nil, stage = "sent", t = now(), how = how }
+  d.pend = { link = link, guid = type(a3) == "string" and a3 or nil, stage = "sent", t = now(), how = how, bagGUID = target and target.bagGUID, bagLot = target and target.bagLot }
 end)
 
 local function castEnded(unit, guid)
@@ -427,7 +550,7 @@ NW.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, guid, spellID)
   -- (which item it was isn't known: the bags will say, below)
   if not p.link then d.pend = nil return end
   local id, suffix = LG.ParseLink(p.link)
-  local lot = LG.BookDisenchant(id, suffix)
+  local lot = LG.BookDisenchant(id, suffix, nil, p.bagGUID, p.bagLot)
   p.stage, p.t, p.lot = "done", now(), lot.id
   changed()
 end)
@@ -639,11 +762,21 @@ function LG.NextGear(lotID)
     local id = tonumber(k:match("^(%d+):"))
     for i = 1, #q, 3 do if id and (not lotID or q[i] == lotID) then want[id] = (want[id] or 0) + q[i + 2] end end
   end
+  local open = LG.OpenLot()
+  local queued = {}
+  for _, row in ipairs(open and open.bagGear or {}) do queued[row.guid] = row.id end
   local bag1, slot1, link1, n = nil, nil, nil, 0
+  local bagManual, slotManual, linkManual, guidManual
   for bag = 0, NUM_BAG_SLOTS or 4 do
     for slot = 1, nslots(bag) or 0 do
       local ok, it = pcall(info, bag, slot)
-      if ok and type(it) == "table" and it.itemID and (want[it.itemID] or 0) > 0 and not it.isLocked then
+      local guid = ok and type(it) == "table" and next(queued) and bagGUID(bag, slot, it)
+      if guid and queued[guid] == it.itemID then
+        if (not lotID or lotID == open.id) and not it.isLocked and it.hyperlink then
+          n = n + 1
+          if not bagManual then bagManual, slotManual, linkManual, guidManual = bag, slot, it.hyperlink, guid end
+        end
+      elseif ok and type(it) == "table" and it.itemID and (want[it.itemID] or 0) > 0 and not it.isLocked then
         local c = math.min(want[it.itemID], it.stackCount or 1)
         want[it.itemID] = want[it.itemID] - c
         n = n + c
@@ -651,6 +784,7 @@ function LG.NextGear(lotID)
       end
     end
   end
+  if bagManual then return bagManual, slotManual, linkManual, n, guidManual end
   return bag1, slot1, link1, n
 end
 
@@ -1103,7 +1237,7 @@ end
 
 function LG.Summary(lotID)
   local d = db()
-  local s = { bought = 0, paid = 0, de = 0, deCost = 0, miss = 0, posted = 0, postVal = 0, dep = 0, soldN = 0, gross = 0, cut = 0,
+  local s = { bought = 0, added = 0, paid = 0, de = 0, deCost = 0, miss = 0, posted = 0, postVal = 0, dep = 0, soldN = 0, gross = 0, cut = 0,
     depBack = 0, est = 0, ret = 0, used = 0, onAH = 0, onAHVal = 0, out = 0, inBags = 0, inBagsVal = 0, gearLeft = 0, gearVal = 0,
     mats = {}, unknown = false, lots = 0, open = 0 }
   if not d then return s end
@@ -1179,6 +1313,19 @@ function LG.Summary(lotID)
   end
   -- not disenchanted yet: what disenchanting it should give, at today's prices
   local deMemo = {}
+  for _, lot in ipairs(list) do
+    local queue = lot.bagGear or {}
+    s.added = s.added + #queue + (lot.bagDone or 0)
+    for _, item in ipairs(queue) do
+      s.gearLeft = s.gearLeft + 1
+      local value = deMemo[item.id]
+      if value == nil then
+        value = NW.DisenchantValue and NW.DisenchantValue(item.id) or false
+        deMemo[item.id] = value
+      end
+      if value then s.gearVal = s.gearVal + floor(value * (1 - LG.CUT)) else s.unknown = true end
+    end
+  end
   for k, q in pairs(d.gear) do
     local id = tonumber(k:match("^(%d+)"))
     for i = 1, #q, 3 do
@@ -1264,9 +1411,9 @@ local function install()
   hookLegacy()
   hookMail()
   if C_Container and C_Container.UseContainerItem then
-    hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot) aimed(slotLink(bag, slot)) end)
+    hooksecurefunc(C_Container, "UseContainerItem", aimBagSlot)
   end
-  if UseContainerItem then hooksecurefunc("UseContainerItem", function(bag, slot) aimed(slotLink(bag, slot)) end) end
+  if UseContainerItem then hooksecurefunc("UseContainerItem", aimBagSlot) end
   if SpellTargetItem then
     hooksecurefunc("SpellTargetItem", function(item)
       if type(item) == "string" and item:find("item:", 1, true) then aimed(item)
