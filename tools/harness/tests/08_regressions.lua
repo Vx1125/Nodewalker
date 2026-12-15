@@ -239,3 +239,19 @@ T.case("regression: a step whose recipe is not known shows its source and no Cre
   T.ok(n > 0, "steps whose recipe isn't known: " .. n)
   T.eq(#T.errorsSince(), 0, "no Lua errors")
 end)
+
+-- Guards: the game spells "Double-stitched Woolen Shoulders" with a small s, the data with a
+-- capital. A player who knew it was told "Learn at trainer" and had no Create (15 Dec).
+T.case("regression: a recipe the game spells in another letter case is still known", function()
+  SC.character{ profs = { tailoring = { rank = 95, max = 150 } }, known = { tailoring = "trainer" }, money = 500000 }
+  WOW.trade.spell = { ["Double-Stitched Woolen Shoulders"] = "Double-stitched Woolen Shoulders" }
+  local NW = SC.load()
+  SC.open("tailoring")
+  SC.settle(1)
+  T.ok(NW.charDB.known.tailoring["Double-Stitched Woolen Shoulders"] == true, "known under the data's name")
+  T.ok(NW.charDB.known.tailoring["Double-stitched Woolen Shoulders"] == nil, "not kept twice")
+  local e = NW.charDB.recipeScan.tailoring["Double-Stitched Woolen Shoulders"]
+  T.ok(e and e.learned and e.id, "the scan has it, learned, with the game's ID")
+  WOW.trade.spell = nil
+  T.eq(#T.errorsSince(), 0, "no Lua errors")
+end)

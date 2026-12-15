@@ -78,6 +78,24 @@ end
 -- Does this recipe name belong to a profession, going by the recipe lists?
 -- true: yes; false: only to other professions; nil: not in the lists at all
 local ownerOf
+-- The game's own spelling of a recipe can differ from the data's in letter case
+-- ("Double-stitched Woolen Shoulders"): the data's name for it, so what you know is found.
+local canonOf
+function NW.CanonRecipeName(key, name)
+  if type(name) ~= "string" then return name end
+  if not canonOf then
+    canonOf = {}
+    for _, src in ipairs({ NW.RECIPES, NW.CATALOG }) do
+      for k, list in pairs(src) do
+        canonOf[k] = canonOf[k] or {}
+        for _, r in ipairs(list) do canonOf[k][r.name:lower()] = canonOf[k][r.name:lower()] or r.name end
+      end
+    end
+  end
+  local t = canonOf[key]
+  return t and t[name:lower()] or name
+end
+
 function NW.RecipeBelongs(name, key)
   if not ownerOf then
     ownerOf = {}
@@ -408,7 +426,8 @@ local function modernScan()
   end
   for _, id in ipairs(ids) do
     local ok, info = pcall(T.GetRecipeInfo, id)
-    if ok and info and info.name and not info.isDummyRecipe and not info.isRecraft and mine(id, info.name) then
+    local rname = ok and info and info.name and NW.CanonRecipeName(key, info.name)
+    if rname and not info.isDummyRecipe and not info.isRecraft and mine(id, rname) then
       local e = { id = id, icon = info.icon, learned = info.learned and true or false, diff = info.relativeDifficulty }
       if info.categoryID and T.GetCategoryInfo then
         local cname = catNames[info.categoryID]
@@ -439,9 +458,9 @@ local function modernScan()
         local okt, text = pcall(T.GetRecipeSourceText, id)
         if okt and type(text) == "string" and text ~= "" then e.source = text end
       end
-      if e.learned then remember(key, info.name) end
-      if e.learned and info.relativeDifficulty ~= nil and noteColor(key, info.name, info.relativeDifficulty, skillNow) then colorsChanged = true end
-      scan[info.name] = e
+      if e.learned then remember(key, rname) end
+      if e.learned and info.relativeDifficulty ~= nil and noteColor(key, rname, info.relativeDifficulty, skillNow) then colorsChanged = true end
+      scan[rname] = e
     end
   end
   local first = NW.charDB.recipeScanAt[key] == nil
@@ -2988,7 +3007,7 @@ local function knownRecipe(key, r)
   local ok, ids = pcall(T.GetAllRecipeIDs)
   for _, id in ipairs(ok and ids or {}) do
     local ok2, info = pcall(T.GetRecipeInfo, id)
-    if ok2 and info and info.name == r.name and info.learned then
+    if ok2 and info and info.learned and info.name and NW.CanonRecipeName(key, info.name) == r.name then
       local found = { id = id, icon = info.icon, learned = true, diff = info.relativeDifficulty }
       if scan then scan[r.name] = found end
       return found

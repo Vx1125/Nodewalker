@@ -455,7 +455,7 @@ def("C_TradeSkillUI", {
     -- (a test can make the game report its own count: WOW.trade.numAvailable[id] = n)
     local over = WOW.trade.numAvailable and WOW.trade.numAvailable[id]
     if over then can = over end
-    return { recipeID = id, name = r.name, icon = r.icon or (r.item and itemRec(r.item).icon) or 134400, learned = isLearned(r),
+    return { recipeID = id, name = (WOW.trade.spell and WOW.trade.spell[r.name]) or r.name, icon = r.icon or (r.item and itemRec(r.item).icon) or 134400, learned = isLearned(r),
       categoryID = r.category and categoryID(r.category) or nil, relativeDifficulty = difficultyOf(r, s.rank),
       craftable = isLearned(r) and can > 0, numAvailable = can, disabled = false, favorite = false, isRecraft = false,
       isDummyRecipe = false, hyperlink = r.item and api.link(r.item) or nil, sourceType = r.source and 1 or 0, numSkillUps = 1,
