@@ -24,10 +24,15 @@ local COL_X = { SIDE_X + SIDE_W + 22, SIDE_X + SIDE_W + 22 + COL_W + 34 }
 local page, cols
 local CATS = {}   -- the sidebar's rows, in order
 local LABELS = {} -- setting key -> its label (presets name your changes with it)
+local indexed, focusSerial, highlighted = {}, 0, nil
 local syncNav     -- (set once the sidebar exists)
 local function newPage(key, label, icon, child)
   page = UI.AddTab(key, label, function() refreshAll(); if syncNav then syncNav() end end, nil, nil, "Settings")
-  page:HookScript("OnHide", function() if syncNav then syncNav() end end)
+  page.searchKey, page.searchLabel = key, label
+  page:HookScript("OnHide", function(self)
+    if highlighted and highlighted.page == self then highlighted.mark:Hide() end
+    if syncNav then syncNav() end
+  end)
   page.keys = {} -- what its Defaults button puts back
   cols = { { y = -10 }, { y = -10 } }
   CATS[#CATS + 1] = { key = key, label = label, icon = icon, child = child, page = page }
@@ -46,6 +51,40 @@ local function heading(col, text, w)
   if cols[col].y < -10 then cols[col].y = cols[col].y - 10 end
   return place(col, UI.Heading(page, text, w or COL_W), 26)
 end
+local function searchable(key, widget, tip, checkbox)
+  indexed[#indexed + 1] = {
+    key = key, label = key == "tipDisenchant" and "Disenchanting tooltips" or LABELS[key],
+    page = page, widget = widget, checkbox = checkbox, hint = type(tip) == "string" and tip or "",
+  }
+  return widget
+end
+
+function NW.SearchableOptions() return indexed end
+
+function NW.OpenSearchOption(entry)
+  if not NW.window:IsShown() then
+    NW.db.settings.lastTab = entry.page.searchKey
+    NW.window:Show()
+  else
+    NW.ShowTab(entry.page.searchKey)
+  end
+  if not entry.widget:IsVisible() then return false end
+  if highlighted then highlighted.mark:Hide() end
+  if not entry.mark then
+    local mark = entry.page:CreateTexture(nil, "ARTWORK", nil, -4)
+    mark:SetPoint("TOPLEFT", entry.widget, "TOPLEFT", -3, 3)
+    mark:SetPoint("BOTTOMRIGHT", entry.checkbox and entry.widget.label or entry.widget, "BOTTOMRIGHT", 4, -3)
+    mark:SetColorTexture(1, 0.78, 0.28, 0.24)
+    entry.mark = mark
+  end
+  highlighted = entry
+  entry.mark:Show()
+  focusSerial = focusSerial + 1
+  local serial = focusSerial
+  C_Timer.After(4, function() if serial == focusSerial then entry.mark:Hide() end end)
+  return true
+end
+
 local function track(key, label, noReset)
   LABELS[key] = label
   if not noReset then page.keys[#page.keys + 1] = key end
@@ -65,20 +104,20 @@ local function noteTweak(key, v)
 end
 local function check(col, label, key, tip, after, noReset)
   track(key, label, noReset)
-  return place(col, UI.Check(page, label, function() return s()[key] end,
-    function(v) s()[key] = v; noteTweak(key, v); changed(); refreshAll(); if after then after(v) end end, tip), 24, 2)
+  return searchable(key, place(col, UI.Check(page, label, function() return s()[key] end,
+    function(v) s()[key] = v; noteTweak(key, v); changed(); refreshAll(); if after then after(v) end end, tip), 24, 2), tip, true)
 end
 local function slider(col, label, minV, maxV, step, fmt, key, after, tip)
   track(key, label)
-  return place(col, UI.Slider(page, COL_W, label, minV, maxV, step, fmt,
-    function() return s()[key] end, function(v) s()[key] = v; noteTweak(key, v); if after then after(v) end end, tip), 44)
+  return searchable(key, place(col, UI.Slider(page, COL_W, label, minV, maxV, step, fmt,
+    function() return s()[key] end, function(v) s()[key] = v; noteTweak(key, v); if after then after(v) end end, tip), 44), tip)
 end
 -- A second check on the row just placed
 local function checkBeside(col, label, key, tip, after)
   track(key, label)
   cols[col].y = cols[col].y + 24
-  return place(col, UI.Check(page, label, function() return s()[key] end,
-    function(v) s()[key] = v; noteTweak(key, v); changed(); refreshAll(); if after then after(v) end end, tip), 24, 190)
+  return searchable(key, place(col, UI.Check(page, label, function() return s()[key] end,
+    function(v) s()[key] = v; noteTweak(key, v); changed(); refreshAll(); if after then after(v) end end, tip), 24, 190), tip, true)
 end
 -- Greyed out (value kept) while another setting is off
 local function dependsOn(widget, key, want)
@@ -442,18 +481,18 @@ local function whileTerrain(widget)
   return widget
 end
 track("tint", "Terrain colour")
-place(1, UI.Dropdown(page, COL_W, "Terrain colour", {
+searchable("tint", place(1, UI.Dropdown(page, COL_W, "Terrain colour", {
   { "natural", "Natural" }, { "slate", "Slate" }, { "muted", "Muted" }, { "silhouette", "Silhouette (dark)" },
   { "gold", "Gold tint" }, { "blue", "Blue tint" }, { "none", "Off (icons and route only)" },
-}, function() return s().tint end, function(v) s().tint = v; noteTweak("tint", v); changed(); refreshAll() end, 190), 30)
+}, function() return s().tint end, function(v) s().tint = v; noteTweak("tint", v); changed(); refreshAll() end, 190), 30), "terrain color tint")
 whileTerrain(slider(1, "Terrain opacity", 0.1, 1, 0.05, pct, "opacity", function() presetMark.Refresh() end,
   "How strongly the map shows under your icons and route."))
 slider(1, "Map zoom", 0.5, 3, 0.1, function(v) return ("%.1fx"):format(v) end, "scale", function() changed() presetMark.Refresh() end)
 track("terrainSource", "Map style")
-whileTerrain(place(1, UI.Dropdown(page, COL_W, "Map style", {
+whileTerrain(searchable("terrainSource", place(1, UI.Dropdown(page, COL_W, "Map style", {
   { "minimap", "Detailed (minimap tiles)" }, { "zonemap", "World map art" },
 }, function() return s().terrainSource end, function(v) s().terrainSource = v; changed() end, 190,
-  "With Terrain colour off, no map is drawn."), 30))
+  "With Terrain colour off, no map is drawn."), 30), "minimap tiles world map terrain"))
 -- says why the two above do nothing while it's off
 local terrainNote = UI.Text(page, 11, S.dim)
 terrainNote:SetText("Terrain off: opacity and map style don't apply.")

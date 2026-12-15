@@ -75,32 +75,62 @@ local function normalize(text)
   return (text:lower():gsub("[%p%s]+", " "):match("^%s*(.-)%s*$"))
 end
 
+local function wordScore(text, token)
+  local partial = false
+  for word in text:gmatch("%S+") do
+    if word == token then return 3 end
+    if word:sub(1, #token) == token then partial = true end
+  end
+  if partial then return 2 end
+  return text:find(token, 1, true) and 1 or 0
+end
+
+local optionTools
+local function searchableSettings()
+  if optionTools then return optionTools end
+  optionTools = {}
+  for _, entry in ipairs(NW.SearchableOptions and NW.SearchableOptions() or {}) do
+    optionTools[#optionTools + 1] = { entry.label, "Settings › " .. entry.page.searchLabel, entry.hint,
+      function() return NW.OpenSearchOption(entry) end }
+  end
+  return optionTools
+end
+
 local function matches(text)
-  local query = normalize(text)
-  local found = {}
-  for index, tool in ipairs(tools) do
-    if (not tool[5] or tool[5]()) and (query ~= "" or index <= 5) then
-      local name = normalize(tool[1])
-      local haystack = name .. " " .. normalize(tool[2] .. " " .. tool[3])
-      local match = true
-      for token in query:gmatch("%S+") do
-        if not haystack:find(token, 1, true) then match = false break end
-      end
-      if match then
-        local rank = name == query and 0 or (name:find(query, 1, true) == 1 and 1 or 2)
-        found[#found + 1] = { tool = tool, rank = rank, index = index }
-      end
+  local query, found = normalize(text), {}
+  local tokens = {}
+  for token in query:gmatch("%S+") do tokens[#tokens + 1] = token end
+  local function include(tool)
+    if not tool.words then tool.words = { normalize(tool[1]), normalize(tool[2]), normalize(tool[3]) } end
+    local name, path, aliases = unpack(tool.words)
+    local score = 0
+    for _, token in ipairs(tokens) do
+      local best = math.max(wordScore(name, token) * 4, wordScore(aliases, token) * 2, wordScore(path, token))
+      if best == 0 then return end
+      score = score + best
     end
+    if query ~= "" then
+      if name == query then score = score + 100
+      elseif name:sub(1, #query) == query then score = score + 15 end
+    end
+    found[#found + 1] = { tool = tool, score = score, index = #found + 1 }
+  end
+
+  for index, tool in ipairs(tools) do
+    if (not tool[5] or tool[5]()) and (query ~= "" or index <= 5) then include(tool) end
+  end
+  if query ~= "" then
+    for _, tool in ipairs(searchableSettings()) do include(tool) end
   end
   table.sort(found, function(a, b)
-    if a.rank ~= b.rank then return a.rank < b.rank end
+    if a.score ~= b.score then return a.score > b.score end
     return a.index < b.index
   end)
-  return found
+  return found, query
 end
 
 local WIDTH, HEIGHT, ROW_H = 480, 360, 36
-local win, input, status, scroll, child
+local win, input, status, scroll, child, clear
 local rows, selected, results = {}, 1, {}
 
 local function selectResult(index)
@@ -129,7 +159,12 @@ local function activate(index)
 end
 
 local function refresh()
-  results = matches(input:GetText() or "")
+  local query
+  local text = input:GetText() or ""
+  results, query = matches(text)
+  if clear then clear:SetShown(text ~= "") end
+  -- Keep the input in place while the results pane grows or shrinks underneath it.
+  win:SetHeight(math.min(HEIGHT, 130 + math.max(1, #results) * ROW_H))
   for i, result in ipairs(results) do
     local row = rows[i]
     if not row then
@@ -148,7 +183,13 @@ local function refresh()
       row:SetScript("OnClick", function(self) activate(self.index) end)
       rows[i] = row
     end
-    row:SetText(result.tool[1])
+    local title = result.tool[1]
+    local a = query ~= "" and title:lower():find(query, 1, true)
+    if a then
+      local b = a + #query - 1
+      title = title:sub(1, a - 1) .. "|cffffefba" .. title:sub(a, b) .. "|r" .. title:sub(b + 1)
+    end
+    row:SetText(title)
     row.path:SetText(result.tool[2])
     row:Show()
   end
@@ -157,8 +198,8 @@ local function refresh()
   scroll:SetVerticalScroll(0)
   selectResult(1)
   if #results == 0 then
-    status:SetText("No tools found. Try \"disenchant\", \"routes\", or \"overlay\".")
-  elseif normalize(input:GetText() or "") == "" then
+    status:SetText("No matches. Try a shorter term or a setting name.")
+  elseif query == "" then
     status:SetText("Suggested tools")
   else
     status:SetText(("%d result%s"):format(#results, #results == 1 and "" or "s"))
@@ -167,7 +208,7 @@ end
 
 local function build()
   win = UI.Panel("NodewalkerFeatureSearch", UIParent, WIDTH, HEIGHT)
-  win:SetPoint("CENTER")
+  win:SetPoint("TOP", UIParent, "CENTER", 0, 180)
   win:SetFrameStrata("DIALOG")
   win:SetToplevel(true)
   win:SetClampedToScreen(true)
@@ -182,12 +223,24 @@ local function build()
   input = UI.EditBox(win, WIDTH - 36, 26, true)
   input:SetPoint("TOPLEFT", 18, -42)
   input:SetMaxLetters(80)
-  if input.Instructions then input.Instructions:SetText("Try disenchant, routes, or leveling") end
+  if input.Instructions then input.Instructions:SetText("Try disenchant, routes, or terrain opacity") end
+  if not input.ClearButton then
+    input:SetWidth(WIDTH - 64)
+    clear = UI.Close(win, function()
+      input:SetText("")
+      input:SetFocus()
+    end, 22)
+    clear:SetPoint("LEFT", input, "RIGHT", 4, 0)
+    UI.Tip(clear, "Clear search")
+  end
   status = UI.Text(win, 11, S.dim)
   status:SetPoint("TOPLEFT", 18, -77)
   scroll = CreateFrame("ScrollFrame", nil, win)
   scroll:SetPoint("TOPLEFT", 18, -99)
-  scroll:SetPoint("BOTTOMRIGHT", -30, 14)
+  scroll:SetPoint("BOTTOMRIGHT", -30, 29)
+  local keys = UI.Text(win, 11, S.dim)
+  keys:SetPoint("BOTTOMLEFT", 18, 9)
+  keys:SetText("Up/Down to select  ·  Enter to open  ·  Esc to close")
   child = CreateFrame("Frame", nil, scroll)
   child:SetSize(WIDTH - 50, 1)
   scroll:SetScrollChild(child)

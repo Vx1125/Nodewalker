@@ -71,3 +71,39 @@ T.case("search tools: disenchant goes from another profession to the ledger", fu
   T.eq(state.view, "profit", "opens Profit")
   T.eq(state.sel.profit, "led:all", "lands on the exact ledger row")
 end)
+
+T.case("search tools: live narrowing, exact settings and keyboard navigation", { templates = false }, function()
+  SC.character{profs={}}
+  local NW = SC.load()
+  NW.OpenFeatureSearch()
+  local panel = NodewalkerFeatureSearch
+  local input = searchInput(panel)
+  T.ok(SC.button("Leveling plan", panel), "empty input shows tool suggestions")
+  for _, typed in ipairs({"d", "di", "dis", "disen", "disenchant"}) do
+    input:SetText(typed)
+    T.ok(SC.button("Disenchanting ledger", panel), "ledger appears as soon as the query matches: " .. typed)
+  end
+  T.ok(not SC.button("Leveling plan", panel), "unrelated default suggestion disappears on typing")
+  input:SetText("disenchanting tooltips")
+  T.ok(SC.button("Disenchanting tooltips", panel), "indexes the exact option independently of the ledger")
+  input:SetText("terrain opacity")
+  local result = SC.button("Terrain opacity", panel)
+  if not T.ok(result, "search finds the setting by its label") then return end
+  local original = NW.db.settings.opacity
+  input:GetScript("OnEnterPressed")(input)
+  T.eq(NW.CurrentTab(), "map", "Enter opens the result's settings page")
+  T.eq(NW.db.settings.opacity, original, "opening a setting leaves its value alone")
+  local entry
+  for _, option in ipairs(NW.SearchableOptions()) do if option.key == "opacity" then entry = option break end end
+  T.ok(entry and entry.mark and entry.mark:IsShown(), "the exact setting is highlighted")
+  NW.ShowTab("general")
+  T.ok(entry and not entry.mark:IsShown(), "the highlight clears when leaving the page")
+
+  NW.OpenFeatureSearch()
+  local arrow = input:GetScript("OnArrowPressed")
+  arrow(input, "DOWN")
+  input:GetScript("OnEnterPressed")(input)
+  SC.settle(0.5)
+  T.eq(NW.Native.Debug().view, "leveling", "Down then Enter opens the second suggested result")
+  T.eq(#T.errorsSince(), 0, "no Lua errors")
+end)

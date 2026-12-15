@@ -11,7 +11,7 @@ The first time you open Nodewalker or a profession, a short tour explains the ma
 
 ## Search for a tool
 
-Click **Search tools** in the Nodewalker or Professions title bar. Type **disenchant** and press Enter to open the ledger. You can also search for **routes**, **overlay**, or **quick tour**.
+Click **Search tools** in the Nodewalker or Professions title bar. Results update as you type. Try **disenchant** for the ledger or **terrain opacity** to go straight to that setting. Click a result, or use Up and Down to select it and Enter to open it.
 
 ## Start gathering
 
