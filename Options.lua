@@ -445,7 +445,15 @@ preview = UI.Button(page, "Preview overlay", 150, function()
   C_Timer.After(20, function() if preview.pid == id then endPreview() end end)
 end, 24)
 place(1, preview, 30, 2)
-UI.Tip(preview, "Preview overlay", "Shows the overlay for 20 seconds, even where it would be hidden, so you can see your changes. Ends when you leave this page; Show overlay stays as you set it.")
+NW.EndOverlayPreview = endPreview
+local overlayStatus = UI.Text(page, 12, S.gold)
+overlayStatus:SetPoint("LEFT", preview, "RIGHT", 8, 0)
+overlayStatus:SetWidth(COL_W - 164)
+function NW.UpdateOverlayStatus(status)
+  overlayStatus:SetText(status)
+end
+mapPage:HookScript("OnShow", function() NW.UpdateVisibility() end)
+UI.Tip(preview, "Preview overlay", "Shows the overlay for 20 seconds, even where it would be hidden, so you can see your changes. Ends in combat or when you leave this page; Show overlay stays as you set it.")
 mapPage:HookScript("OnHide", endPreview)
 
 heading(2, "Visibility")

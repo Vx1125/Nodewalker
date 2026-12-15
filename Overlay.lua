@@ -1324,36 +1324,43 @@ local inCombat = false
 local function trackingOn()
   if not C_Minimap or not C_Minimap.GetNumTrackingTypes then return true end
   local ok, n = pcall(C_Minimap.GetNumTrackingTypes)
-  if not ok or not n then return true end
+  if not ok or type(n) ~= "number" or not C_Minimap.GetTrackingInfo then return true end
   for i = 1, n do
-    local info = C_Minimap.GetTrackingInfo(i)
+    local valid, info, _, enabled = pcall(C_Minimap.GetTrackingInfo, i)
+    if not valid then return true end
     local name, active
     if type(info) == "table" then name, active = info.name, info.active
-    else local _; name, _, active = C_Minimap.GetTrackingInfo(i) end
+    else name, active = info, enabled end
     if active and name and NW.TRACKING_NAMES[name] then return true end
   end
   return false
 end
 
-function NW.OverlayShouldShow()
+local function overlayState()
   local s = NW.db.settings
   -- Settings' Preview: shown for a moment whatever the visibility rules say (never in combat);
   -- your own on/off setting isn't touched, so the overlay goes back as it was
-  if NW.overlayPreview and not inCombat then return true end
-  if not s.overlayShown then return false end
-  if s.hideCombat and inCombat then return false end
-  if s.hideResting and IsResting() then return false end
-  if s.hideInstances and IsInInstance() then return false end
-  if s.onlyTracking and not trackingOn() then return false end
-  return true
+  if NW.overlayPreview and not inCombat then return true, "Preview" end
+  if not s.overlayShown then return false, "Off" end
+  if s.hideCombat and inCombat then return false, "Hidden in combat" end
+  if s.hideResting and IsResting() then return false, "Hidden while resting" end
+  if s.hideInstances and IsInInstance() then return false, "Hidden in instance" end
+  if s.onlyTracking and not trackingOn() then return false, "Needs herb or ore tracking" end
+  return true, "Visible"
+end
+
+function NW.OverlayShouldShow()
+  return (overlayState())
 end
 
 local function updateVisibility()
-  local show = NW.OverlayShouldShow()
+  local show, status = overlayState()
+  if NW.UpdateOverlayStatus then NW.UpdateOverlayStatus(status) end
   overlay:SetShown(show)
   NW.SetLive(show and NW.db.settings.liveDots)
   if NW.compass then NW.compass:SetShown(show and NW.db.settings.showCompass) end
   if NW.sessionPanel then NW.sessionPanel:SetShown(show and NW.db.settings.showSession) end
+  return status
 end
 NW.UpdateVisibility = updateVisibility
 
@@ -1382,7 +1389,11 @@ overlay:SetScript("OnUpdate", function(_, dt)
   end
 end)
 
-NW.On("PLAYER_REGEN_DISABLED", function() inCombat = true; updateVisibility() end)
+NW.On("PLAYER_REGEN_DISABLED", function()
+  inCombat = true
+  if NW.overlayPreview and NW.EndOverlayPreview then NW.EndOverlayPreview()
+  else updateVisibility() end
+end)
 NW.On("PLAYER_REGEN_ENABLED", function() inCombat = false; updateVisibility() end)
 NW.On("PLAYER_UPDATE_RESTING", updateVisibility)
 NW.On("ZONE_CHANGED_NEW_AREA", function() tileMapID = nil; updateVisibility() end)
@@ -1394,9 +1405,9 @@ NW.On("MINIMAP_UPDATE_TRACKING", updateVisibility)
 function NW.ToggleOverlay()
   NW.db.settings.overlayShown = not NW.db.settings.overlayShown
   NW.RecentreOverlay()
-  updateVisibility()
+  local reason = updateVisibility()
   if NW.db.settings.overlayShown and not overlay:IsShown() then
-    NW.Print("Overlay is on, but hidden right now (combat, a city or inn, an instance, or tracking is off). See /nw options.")
+    NW.Print("Overlay is on. " .. reason .. ". See /nw options.")
   end
 end
 
