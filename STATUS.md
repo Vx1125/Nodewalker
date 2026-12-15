@@ -24,7 +24,7 @@ Target client is WoW Forever, Interface 16001. The review ZIP installs under `In
 
 ## Validation commands
 
-- `python3 tools/harness/suite.py` exercises the mock. Set `NODEWALKER_BLIZZARD_ROOT` and `NODEWALKER_TEMPLATES_FILE` to test against a matching local UI export.
+- `python3 tools/harness/suite.py` exercises the mock. It uses `lua5.1` when available and falls back to the Lua 5.1 runtime in an installed Lupa wheel. Set `NODEWALKER_LUA=lupa` to select that fallback explicitly. Set `NODEWALKER_BLIZZARD_ROOT` and `NODEWALKER_TEMPLATES_FILE` to test against a matching local UI export.
 - `python3 tools/verify_source_rebuild.py --cmangos PATH --pfquest PATH` reproduces the material database from pinned checkouts and checks each rejected row.
 - `python3 tools/package_review.py` builds an installable ZIP from tracked files and validates the TOC, assets, and archive.
 

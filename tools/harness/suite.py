@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Run the Nodewalker mock suite from a checkout with Lua 5.1.
 
-An optional filename substring selects matching suites. Set NODEWALKER_LUA
-to choose a different Lua 5.1 executable. NODEWALKER_BLIZZARD_ROOT and
-NODEWALKER_TEMPLATES_FILE optionally enable the matching client export.
+An optional filename substring selects matching suites. The runner uses lua5.1
+when available and Lupa's Lua 5.1 runtime otherwise. Set NODEWALKER_LUA to
+choose an executable or use "lupa" to select the embedded runtime explicitly.
+NODEWALKER_BLIZZARD_ROOT and NODEWALKER_TEMPLATES_FILE optionally enable the
+matching client export.
 """
 import argparse
 import os
@@ -43,9 +45,43 @@ os.exit(#T.failures > 0 and 1 or 0)
 """
 
 
+# Keep each case in a fresh process on both backends. The harness writes to
+# Lua streams and uses os.exit, so a child process preserves both behaviors.
+LUPA_WORKER = r"""
+import sys
+from lupa.lua51 import LuaRuntime
+
+lua = LuaRuntime()
+lua.globals().arg = lua.table_from(dict(enumerate(sys.argv)))
+lua.execute(sys.stdin.read(), name="<harness>")
+"""
+
+
+def lua_command():
+    selected = os.environ.get("NODEWALKER_LUA")
+    if selected != "lupa":
+        executable = shutil.which(selected or "lua5.1")
+        if executable:
+            return [executable, "-"]
+        if selected:
+            raise ValueError(f"Lua 5.1 executable not found: {selected}")
+
+    try:
+        from lupa.lua51 import LuaRuntime
+    except ImportError as error:
+        raise ValueError(
+            "Lua 5.1 is unavailable. Use an existing lua5.1 executable or "
+            "install a prebuilt Lupa wheel with "
+            "'python -m pip install --only-binary=:all: lupa' where permitted."
+        ) from error
+    if LuaRuntime().eval("_VERSION") != "Lua 5.1":
+        raise ValueError("Lupa's lua51 module must provide Lua 5.1")
+    return [sys.executable, "-c", LUPA_WORKER]
+
+
 def run(lua, script, *args):
     return subprocess.run(
-        [lua, "-", *args], cwd=ROOT, input=SETUP + script,
+        [*lua, *args], cwd=ROOT, input=SETUP + script,
         text=True, capture_output=True, check=False,
     )
 
@@ -54,9 +90,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("filter", nargs="*", help="only run matching filenames")
     args = parser.parse_args()
-    lua = os.environ.get("NODEWALKER_LUA", "lua5.1")
-    if not shutil.which(lua):
-        parser.error(f"Lua 5.1 executable not found: {lua}")
+    try:
+        lua = lua_command()
+    except ValueError as error:
+        parser.error(str(error))
     cases, failures = 0, 0
     tests = sorted(ROOT.glob("tools/harness/tests/*.lua"))
     tests += [
