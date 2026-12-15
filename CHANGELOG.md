@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Search for Nodewalker tools by name or related terms. Searching for disenchant opens the ledger.
+- The first profession or Nodewalker window offers a short tour. Empty gathering maps explain how to record spots and offer optional import.
+- Pause and resume disenchant lots while keeping queued bag gear.
+
 - Right-click a profession recipe and choose **Farm missing materials**. Nodewalker accounts for learned components, saves farming targets and offers a way back to the recipe.
 - **Gathering first** gives leveling plans a way to favor recipes with directly farmable ingredients.
 - The compass points toward off-screen stops. Completed route legs fade, the next-stop label has more contrast, and the window fits smaller displays.

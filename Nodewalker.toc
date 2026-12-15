@@ -58,4 +58,6 @@ Consumes.lua
 Tracker.lua
 Tooltips.lua
 Options.lua
+FeatureSearch.lua
+QuickTour.lua
 ArtProbe.lua

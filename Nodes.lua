@@ -536,19 +536,17 @@ function NW.ImportGatherMate2Now(GM)
 end
 
 ------------------------------------------------------------------------
--- Routes and the Farm Guide need known spots. With hardly any, a warning
--- over the page says how to get them from GatherMate2, with the import button.
+-- Optional import help opened from the gathering empty states or /nw import help.
 ------------------------------------------------------------------------
-local FEW_NODES = 200
-local promptFrame, promptSkip
+local promptFrame
 local function addonState(name)
   local info = (C_AddOns and C_AddOns.GetAddOnInfo) or GetAddOnInfo
   if not info then return "unknown" end
   local ok, _, _, _, loadable, reason = pcall(info, name)
   if not ok then return "unknown" end
   if reason == "MISSING" then return "missing" end
-  local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded)(name)
-  if loaded then return "on" end
+  local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  if isLoaded and isLoaded(name) then return "on" end
   return loadable and "off" or "disabled"
 end
 local function knownNodes()
@@ -561,48 +559,49 @@ local function buildPrompt()
   local UI, S = NW.UI, NW.STYLE
   local f = CreateFrame("Frame", nil, NW.window)
   f:EnableMouse(true) -- the page underneath can't be clicked while it's up
+  f:SetScript("OnHide", function(self)
+    if self:IsShown() then self:Hide() end
+  end)
   local shade = f:CreateTexture(nil, "BACKGROUND")
   shade:SetAllPoints()
   shade:SetColorTexture(0, 0, 0, 0.6)
   local box = CreateFrame("Frame", nil, f, "BackdropTemplate")
   box:SetSize(520, 300)
   box:SetPoint("CENTER", 0, 10)
-  UI.Flat(box, S.bg, { 0.85, 0.2, 0.15, 1 })
+  UI.Flat(box, S.bg, { S.gold[1], S.gold[2], S.gold[3], 1 })
   local bar = box:CreateTexture(nil, "ARTWORK")
   bar:SetPoint("TOPLEFT", 1, -1)
   bar:SetPoint("TOPRIGHT", -1, -1)
   bar:SetHeight(3)
-  bar:SetColorTexture(0.85, 0.2, 0.15, 1)
+  bar:SetColorTexture(S.gold[1], S.gold[2], S.gold[3], 1)
   local icon = box:CreateTexture(nil, "ARTWORK")
   icon:SetSize(32, 32)
   icon:SetPoint("TOPLEFT", 20, -20)
-  icon:SetTexture("Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew")
-  local title = UI.Text(box, 17, { 1, 0.35, 0.3, 1 })
+  icon:SetTexture("Interface\\Icons\\Trade_Herbalism")
+  local title = UI.Text(box, 17, S.gold)
   title:SetPoint("LEFT", icon, "RIGHT", 12, 0)
-  title:SetText("No herb and ore spots yet")
+  title:SetText("Get gathering spots")
   local body = UI.Text(box, 12, S.text)
   body:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -14)
   body:SetWidth(480)
   body:SetJustifyV("TOP")
   body:SetSpacing(5)
-  body:SetText("Routes and the Farm Guide are built from known spots. Get thousands of them from GatherMate2:\n\n"
-    .. "|cffd6b2661.|r  Install |cffd6b266GatherMate2|r and |cffd6b266GatherMate2_Data|r from CurseForge.\n"
-    .. "|cffd6b2662.|r  Enable both at character select, then log in.\n"
-    .. "|cffd6b2663.|r  Click |cffd6b266Import now|r below. Afterwards you can turn GatherMate2 off.")
+  body:SetText("Gather herbs or mine ore in the zone. Nodewalker records those spots as you gather.\n\n"
+    .. "To start with more spots, install GatherMate2 and GatherMate2_Data, enable them at character select, then click Import now after logging in.")
   f.status = UI.Text(box, 12, S.dim)
   f.status:SetPoint("TOPLEFT", body, "BOTTOMLEFT", 0, -14)
   f.status:SetWidth(480)
   f.status:SetSpacing(3)
   f.import = UI.Button(box, "Import now", 150, function()
+    local before = knownNodes()
     NW.ImportGatherMate2(function()
-      if knownNodes() >= FEW_NODES then f:Hide() else f:Refresh() end
+      if NW.RefreshFinder then NW.RefreshFinder() end
+      if knownNodes() > before then f:Hide() else f:Refresh() end
     end)
   end, 26, "primary")
   f.import:SetPoint("BOTTOMLEFT", 20, 18)
-  local later = UI.Button(box, "Not now", 110, function() promptSkip = true f:Hide() end, 26)
-  later:SetPoint("LEFT", f.import, "RIGHT", 8, 0)
-  local never = UI.Button(box, "Don't show again", 150, function() NW.db.importPromptOff = true f:Hide() end, 26)
-  never:SetPoint("BOTTOMRIGHT", -20, 18)
+  local close = UI.Button(box, "Close", 110, function() f:Hide() end, 26)
+  close:SetPoint("BOTTOMRIGHT", -20, 18)
   function f:Refresh()
     local gm, data = addonState("GatherMate2"), addonState("GatherMate2_Data")
     local function line(name, st)
@@ -618,13 +617,9 @@ local function buildPrompt()
   return f
 end
 
--- Called when Route or the Farm Guide opens
+-- Open only when the player asks for help importing spots.
 function NW.MaybeImportPrompt(page, force)
-  if not (NW.db and page) then return end
-  if not force and (NW.db.importPromptOff or promptSkip or knownNodes() >= FEW_NODES) then
-    if promptFrame then promptFrame:Hide() end
-    return
-  end
+  if not (force and NW.db and page) then return end
   promptFrame = promptFrame or buildPrompt()
   promptFrame:SetParent(page)
   promptFrame:SetAllPoints(page)

@@ -1,19 +1,25 @@
 # Nodewalker quick start
 
-Type `/nw prof` to open the window, or click the Nodewalker button on your minimap or in the AddOns menu.
+Type `/nw prof` to open Professions. Right-click the Nodewalker minimap button to open the addon window.
 
 ## First time
 
-1. Install **Auctionator** and scan the auction house once. That gives you prices.
+The first time you open Nodewalker or a profession, a short tour explains the main tools. Dismiss it with **Done**, or replay it from **Settings → General → Quick tour**.
+
+1. Optional: install **Auctionator** and scan the auction house once. That gives you prices.
 2. Optional: install **GatherMate2** and **GatherMate2_Data**, log in, and type `/nw import`. That gives you thousands of known herb and ore spots at once. You can turn GatherMate2 off afterwards.
+
+## Search for a tool
+
+Click **Search tools** in the Nodewalker or Professions title bar. Type **disenchant** and press Enter to open the ledger. You can also search for **routes**, **overlay**, or **quick tour**.
 
 ## Start gathering
 
 1. Type `/nw guide` (Material Finder).
 2. Pick **Herbs** or **Ore** on the left, then an herb or ore.
-3. Click a zone in the list. The map shows its loop.
+3. Click a zone. If it has no recorded spots, gather in the zone or choose **Import spots** to use GatherMate2 data.
 4. Click **Build route**. Routes opens with the loop to review; press **Start**.
-5. Go to that zone and type `/nw` to show the overlay.
+5. Go to that zone. If the overlay is off, click **Show overlay**.
 6. Follow the cyan line. Your minimap's dots show what's up now; faded icons are spots seen before.
 
 When you enter a zone without a route, Nodewalker builds one by itself. To rebuild a route or steer it away from somewhere, open Material Finder › **Routes** (`/nw plan`), then use **Optimize loop** or **Draw avoid zone**.
@@ -59,7 +65,7 @@ Costs and craft counts are estimates. Prices move and skill-ups are random.
 2. Click **Add from bags** and add the gear you want to track. The first item starts a lot if none is open.
 3. Close the picker and use **Disenchant** in the open lot. Each item takes your own click. The ledger tracks the materials with that lot.
 
-Use **Bag queue** in the lot to add or remove gear. Found items have zero purchase cost. The queue follows item instances when the client exposes their identities.
+Use **Bag queue** in the lot to add or remove gear. **Pause lot** keeps your selections. Choose the saved lot and click **Resume lot** to continue. Found items have zero purchase cost. The queue follows item instances when the client exposes their identities.
 
 ## Find crafts worth making
 

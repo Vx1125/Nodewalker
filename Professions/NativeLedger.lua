@@ -121,14 +121,21 @@ function NV.Delete(id)
   local function go() if LG.DeleteLot(id) then N.ext.select("led:all", true) end end
   if not (StaticPopupDialogs and StaticPopup_Show) then return go() end
   StaticPopupDialogs.NODEWALKER_LOT_DELETE = {
-    text = "Delete %s?", button1 = DELETE or "Delete", button2 = CANCEL or "Cancel",
+    text = l.bagGear and #l.bagGear > 0 and "Delete %s and release its bag queue? The items stay in your bags."
+      or "Delete %s?", button1 = DELETE or "Delete", button2 = CANCEL or "Cancel",
     OnAccept = function(_, data) if data then data() end end, timeout = 0, whileDead = true, hideOnEscape = true,
     showAlert = true, preferredIndex = 3 }
   StaticPopup_Show("NODEWALKER_LOT_DELETE", l.name, nil, go)
 end
 function NV.NewLot()
-  local l = LG.NewLot()
-  if l then N.ext.select("led:" .. l.id, true) end
+  local previous = LG.OpenLot()
+  local l, why = LG.NewLot()
+  if l then
+    if previous and previous.bagGear and #previous.bagGear > 0 then st().ledgerHistory = true end
+    N.ext.select("led:" .. l.id, true)
+  elseif why then
+    NW.Print(why)
+  end
 end
 
 ------------------------------------------------------------------------
@@ -216,7 +223,10 @@ local function pipeline(R, s, what)
 end
 
 local function lotSub(l)
-  if l.closed then return ("Closed %s  ·  from %s"):format(day(l.closed), day(l.t)) end
+  if l.closed then
+    local state = l.bagGear and #l.bagGear > 0 and "Paused" or "Closed"
+    return ("%s %s  ·  from %s"):format(state, day(l.closed), day(l.t))
+  end
   return ("Open  ·  from %s"):format(day(l.t))
 end
 
@@ -225,11 +235,16 @@ local function lotDetail(id)
   if not l or l.id == 0 then return nil end
   local s = LG.Summary(id)
   local d = { icon = ICON, title = l.name, sub = lotSub(l), head = "", rows = {}, sum = totals(s) }
+  local queued = #(l.bagGear or {})
   if not l.closed then
-    d.rows[#d.rows + 1] = { "Bag queue", #(l.bagGear or {}) .. " queued", click = NV.Bags,
+    d.rows[#d.rows + 1] = { "Bag queue", queued .. " queued", click = NV.Bags,
       tip = function(tt)
         tipLines(tt, "Manage items from your bags", { { "Add gear you found or remove it from this lot." } })
       end }
+    d.rows[#d.rows + 1] = "gap"
+  elseif queued > 0 then
+    d.rows[#d.rows + 1] = { "Saved bag queue", queued .. " queued",
+      tip = function(tt) tipLines(tt, "Saved bag queue", { { "Resume this lot to disenchant its queued gear. Your current lot will keep its queue too." } }) end }
     d.rows[#d.rows + 1] = "gap"
   end
   pipeline(d.rows, s, "lot")
@@ -239,7 +254,16 @@ local function lotDetail(id)
   left = left or 0
   if not l.closed then
     d.b1 = { left > 0 and ("%s [%d]"):format(LG.DisenchantName(), left) or LG.DisenchantName(), left > 0 and function() end or nil }
-    d.b2 = { "Close lot", function() LG.CloseLot(id); N.Refresh() end }
+    d.b2 = { queued > 0 and "Pause lot" or "Close lot", function()
+      if queued > 0 then st().ledgerHistory = true end
+      LG.CloseLot(id)
+      N.Refresh()
+    end }
+  elseif queued > 0 then
+    d.b1 = { "Resume lot", function()
+      if LG.ResumeLot(id) then N.ext.select("led:" .. id, true) end
+    end }
+    d.b2 = { DELETE or "Delete", function() NV.Delete(id) end }
   else
     d.b1 = { DELETE or "Delete", function() NV.Delete(id) end }
   end
@@ -263,6 +287,20 @@ local function allDetail()
   elseif #lots == 0 then
     R[#R + 1] = { "Add gear from your bags or buy gear on the auction house to start a lot." }
   else
+    local open, savedCount = LG.OpenLot(), 0
+    for _, l in ipairs(lots) do
+      if l.closed then savedCount = savedCount + #(l.bagGear or {}) end
+    end
+    R[#R + 1] = { head = "Disenchant queue" }
+    if open then
+      local _, _, _, ready = LG.NextGear(open.id)
+      R[#R + 1] = { "Ready in bags", tostring(ready or 0),
+        click = function() N.ext.select("led:" .. open.id, true) end }
+    else
+      R[#R + 1] = { "No active lot" }
+    end
+    if savedCount > 0 then R[#R + 1] = { "Saved in paused lots", tostring(savedCount) } end
+    R[#R + 1] = "gap"
     R[#R + 1] = { head = "All lots" }
     if s.bought > 0 or s.added == 0 then R[#R + 1] = { "Bought", countMoney(s.bought, s.paid) } end
     if s.added > 0 then R[#R + 1] = { "Added from bags", tostring(s.added) } end
@@ -286,10 +324,11 @@ local function allDetail()
   end
   -- what no lot accounts for
   local u = LG.Summary(0)
-  local anyU = u.de + u.soldN + u.inBags + u.onAH + u.used + u.ret
+  local anyU = u.bought + u.de + u.soldN + u.inBags + u.onAH + u.used + u.ret
   if anyU > 0 then
     R[#R + 1] = "gap"
     R[#R + 1] = { head = "Untracked" }
+    if u.bought > 0 then R[#R + 1] = { "Bought outside a lot", countMoney(u.bought, u.paid) } end
     if u.de > 0 then R[#R + 1] = { "Disenchanted", tostring(u.de) } end
     if u.inBags > 0 then R[#R + 1] = { "In bags", ("%d  ·  %s"):format(u.inBags, approx(u.inBagsVal, u.unknown)) } end
     if u.onAH > 0 then R[#R + 1] = { "On auction", tostring(u.onAH) } end
@@ -404,14 +443,14 @@ local function drawBags(message)
       row.action = UI.Button(row, "Add", 84, function()
         local pick = row.item
         local wasOpen = LG.OpenLot()
-        local updated
+        local updated, why
         if pick.queued then
           updated = LG.RemoveBagItem(pick.guid)
         else
-          updated = LG.QueueBagItem(pick.bag, pick.slot, pick.guid)
+          updated, why = LG.QueueBagItem(pick.bag, pick.slot, pick.guid)
         end
         if updated and not wasOpen then N.ext.select("led:" .. updated.id, true) end
-        drawBags(not updated and "That item could not be updated. The list has been refreshed." or nil)
+        drawBags(not updated and (why or "That item could not be updated. The list has been refreshed.") or nil)
       end, 22)
       row.action:SetPoint("RIGHT")
       row:SetScript("OnEnter", function(self)
@@ -424,7 +463,7 @@ local function drawBags(message)
       win.rows[i] = row
     end
     row.item = item
-    row.tex:SetTexture(NW.ItemIcon(item.id) or "Interface\Icons\INV_Misc_QuestionMark")
+    row.tex:SetTexture(NW.ItemIcon(item.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
     row.tex:SetDesaturated(item.missing or false)
     local name = item.link:match("%[(.-)%]") or NW.ItemName(item.id) or ("Item " .. item.id)
     row.label:SetText(name .. (item.missing and " (away)" or ""))

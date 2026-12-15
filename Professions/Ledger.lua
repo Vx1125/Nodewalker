@@ -173,17 +173,34 @@ local function trimLots()
   local d = db()
   while #d.lots > LG.MAX_LOTS do
     local drop
-    for i, l in ipairs(d.lots) do if l.closed then drop = i break end end
+    for i, l in ipairs(d.lots) do
+      if l.closed and not (l.bagGear and #l.bagGear > 0) then drop = i break end
+    end
     if not drop then break end
     table.remove(d.lots, drop) -- (its queued gear and materials read as untracked from now on)
   end
 end
 
--- a new open lot (the one open now is closed)
+local function pauseOpenLots(d)
+  for _, l in ipairs(d.lots) do if not l.closed then l.closed = now() end end
+end
+
+-- Only lots without queued bag gear can age out of history.
+-- Refuse a new lot when every saved lot is holding a queue.
+local function roomForLot(d)
+  if #d.lots < LG.MAX_LOTS then return true end
+  for _, l in ipairs(d.lots) do
+    if not l.bagGear or #l.bagGear == 0 then return true end
+  end
+  return false
+end
+
+-- A new open lot pauses the current lot and keeps its queue.
 function LG.NewLot(name)
   local d = db()
   if not d then return nil end
-  for _, l in ipairs(d.lots) do if not l.closed then l.closed = now(); l.bagGear = nil end end
+  if not roomForLot(d) then return nil, "Resume a saved lot or remove its queued gear before starting a new one." end
+  pauseOpenLots(d)
   local id = d.next
   d.next = id + 1
   local lot = newBucket(id, name or ("Lot %d"):format(id))
@@ -203,7 +220,17 @@ end
 
 function LG.CloseLot(id)
   local l = lotByID(id)
-  if l and l.id ~= 0 and not l.closed then l.closed = now(); l.bagGear = nil; changed() return true end
+  if l and l.id ~= 0 and not l.closed then l.closed = now(); changed() return true end
+end
+
+function LG.ResumeLot(id)
+  local d = db()
+  local l = d and lotByID(id)
+  if not l or l.id == 0 or not l.closed then return nil end
+  pauseOpenLots(d)
+  l.closed = nil
+  changed()
+  return l
 end
 
 function LG.RenameLot(id, name)
@@ -240,7 +267,9 @@ function LG.Bought(link, price, how)
     return
   end
   if not ok then return end
-  local lot = LG.OpenLot() or LG.NewLot()
+  -- At the history limit, record the purchase as unassigned rather than
+  -- overwriting a saved bag queue.
+  local lot = LG.OpenLot() or LG.NewLot() or d.un
   local k = gearKey(id, suffix)
   local q = d.gear[k]
   if not q then q = {}; d.gear[k] = q end
@@ -367,21 +396,32 @@ local function findBagGear(lot, guid)
   end
 end
 
+local function bagOwners()
+  local owners = {}
+  local d = db()
+  for _, lot in ipairs(d and d.lots or {}) do
+    for _, entry in ipairs(lot.bagGear or {}) do owners[entry.guid] = lot end
+  end
+  return owners
+end
+
 function LG.BagCandidates()
   local out, found, unavailable = {}, {}, false
   local lot = LG.OpenLot()
   local nslots = C_Container and C_Container.GetContainerNumSlots
   if not (active() and nslots) then return out end
+  local owners = bagOwners()
   for bag = 0, NUM_BAG_SLOTS or 4 do
     for slot = 1, nslots(bag) or 0 do
       local it = bagItem(bag, slot)
       if it and it.hyperlink and (it.stackCount or 1) == 1 then
         local guid = bagGUID(bag, slot, it)
-        local queued = guid and findBagGear(lot, guid)
-        if queued or (not it.isLocked and NW.DisenchantTable and NW.DisenchantTable(it.itemID) and not pendingPurchase(it.itemID)) then
+        local owner = guid and owners[guid]
+        local queued = owner and owner == lot
+        if queued or (not owner and not it.isLocked and NW.DisenchantTable and NW.DisenchantTable(it.itemID) and not pendingPurchase(it.itemID)) then
           if guid then
             found[guid] = true
-            out[#out + 1] = { id = it.itemID, link = it.hyperlink, guid = guid, bag = bag, slot = slot, queued = queued ~= nil }
+            out[#out + 1] = { id = it.itemID, link = it.hyperlink, guid = guid, bag = bag, slot = slot, queued = queued and true or false }
           else
             unavailable = true
           end
@@ -407,8 +447,10 @@ function LG.QueueBagItem(bag, slot, guid)
   local it = bagItem(bag, slot)
   if not it or it.isLocked or not it.hyperlink or (it.stackCount or 1) ~= 1
     or guid ~= bagGUID(bag, slot, it) or not eligible(it.itemID) or pendingPurchase(it.itemID) then return nil end
-  local lot = LG.OpenLot() or LG.NewLot()
-  if not lot then return nil end
+  if bagOwners()[guid] then return nil, "This item is already queued in a saved lot." end
+  local lot, why = LG.OpenLot()
+  if not lot then lot, why = LG.NewLot() end
+  if not lot then return nil, why end
   lot.bagGear = lot.bagGear or {}
   if findBagGear(lot, guid) or #lot.bagGear >= LG.MAX_BUYS then return nil end
   lot.bagGear[#lot.bagGear + 1] = { id = it.itemID, guid = guid, link = it.hyperlink }
@@ -431,11 +473,12 @@ end
 
 local function aimBagSlot(bag, slot)
   local link = slotLink(bag, slot)
-  local lot = LG.OpenLot()
-  if link and lot and lot.bagGear and SpellIsTargeting and SpellIsTargeting() then
+  if link and SpellIsTargeting and SpellIsTargeting() then
     local item = bagItem(bag, slot)
     local guid = item and bagGUID(bag, slot, item)
-    if guid and findBagGear(lot, guid) then
+    local lot = guid and bagOwners()[guid]
+    local _, entry = findBagGear(lot, guid)
+    if entry and entry.id == item.itemID then
       LG.MarkDisenchantTarget(link, guid, lot.id)
       return
     end
@@ -451,7 +494,13 @@ local function lockedItem()
   for bag = 0, NUM_BAG_SLOTS or 4 do
     for slot = 1, nslots(bag) or 0 do
       local ok, it = pcall(info, bag, slot)
-      if ok and type(it) == "table" and it.isLocked and it.hyperlink then return it.hyperlink end
+      if ok and type(it) == "table" and it.isLocked and it.hyperlink then
+        local guid = bagGUID(bag, slot, it)
+        local lot = guid and bagOwners()[guid]
+        local _, entry = findBagGear(lot, guid)
+        if entry and entry.id == it.itemID then return it.hyperlink, guid, lot.id end
+        return it.hyperlink
+      end
     end
   end
 end
@@ -525,9 +574,14 @@ NW.On("UNIT_SPELLCAST_SENT", function(unit, a2, a3, a4)
   local target = cand and clock() - cand.at < 5 and cand or nil
   local link = target and target.link
   local how = link and "click" or nil
-  if not link then link = lockedItem(); how = link and "lock" or nil end
+  local bagID, lotID = target and target.bagGUID, target and target.bagLot
+  if not link then
+    link, bagID, lotID = lockedItem()
+    how = link and "lock" or nil
+  end
   cand = nil
-  d.pend = { link = link, guid = type(a3) == "string" and a3 or nil, stage = "sent", t = now(), how = how, bagGUID = target and target.bagGUID, bagLot = target and target.bagLot }
+  d.pend = { link = link, guid = type(a3) == "string" and a3 or nil, stage = "sent", t = now(),
+    how = how, bagGUID = bagID, bagLot = lotID }
 end)
 
 local function castEnded(unit, guid)
@@ -763,16 +817,18 @@ function LG.NextGear(lotID)
     for i = 1, #q, 3 do if id and (not lotID or q[i] == lotID) then want[id] = (want[id] or 0) + q[i + 2] end end
   end
   local open = LG.OpenLot()
-  local queued = {}
-  for _, row in ipairs(open and open.bagGear or {}) do queued[row.guid] = row.id end
+  local owners = bagOwners()
   local bag1, slot1, link1, n = nil, nil, nil, 0
   local bagManual, slotManual, linkManual, guidManual
   for bag = 0, NUM_BAG_SLOTS or 4 do
     for slot = 1, nslots(bag) or 0 do
       local ok, it = pcall(info, bag, slot)
-      local guid = ok and type(it) == "table" and next(queued) and bagGUID(bag, slot, it)
-      if guid and queued[guid] == it.itemID then
-        if (not lotID or lotID == open.id) and not it.isLocked and it.hyperlink then
+      local guid = ok and type(it) == "table" and next(owners) and bagGUID(bag, slot, it)
+      local owner = guid and owners[guid]
+      if owner then
+        local _, entry = findBagGear(owner, guid)
+        if owner == open and (not lotID or lotID == open.id) and entry.id == it.itemID
+          and not it.isLocked and it.hyperlink then
           n = n + 1
           if not bagManual then bagManual, slotManual, linkManual, guidManual = bag, slot, it.hyperlink, guid end
         end

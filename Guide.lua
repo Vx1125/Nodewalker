@@ -24,7 +24,6 @@ page = UI.AddTab("guide", "Item Finder", function()
     if R.Wanted() then R.Open() return end
   end
   refresh()
-  if NW.MaybeImportPrompt then NW.MaybeImportPrompt(page) end
 end, function() if NW.Routes then NW.Routes.Leave() end end,
 function() if NW.Routes then NW.Routes.Tick() end end)
 NW.ItemFinderPage = page -- (Compare crafts, Professions/UI.lua, lives on it)
@@ -1556,7 +1555,12 @@ local function viewNodes(e)
   W.colName:SetText("Zone   |cffd6b266*|r guide pick")
   setCols({ "Spots", "Loop", "g/h" }, (by == "gold" and 3) or (by == "loop" and 2) or 1)
   local pick = rows[1]
-  for _, row in ipairs(rows) do if sel.zone and row.name == sel.zone then pick = row end end
+  for _, row in ipairs(rows) do
+    if sel.zone and row.name == sel.zone then
+      pick = row
+      if row.mapID then break end
+    end
+  end
   tableRows(rows)
   for _, r in ipairs(W.zrows) do
     local row = r.row
@@ -1570,7 +1574,7 @@ local function viewNodes(e)
       r.onClick = function(self, button)
         sel.zone = self.row.name
         refresh()
-        if button == "RightButton" and W.mainClick then W.mainClick() end
+        if button == "RightButton" and self.row.count > 0 and W.mainClick then W.mainClick() end
       end
       r.onEnter = function(self)
         local rw = self.row
@@ -1679,8 +1683,18 @@ local function viewNodes(e)
     action(W.second, "Edit route", function() NW.ShowRoutes(row.mapID) end, "Edit route",
       "This zone's saved route in Routes: avoid zones, Optimize loop, Restart.")
   end
+  if not row or row.count == 0 then
+    local guidance = both and "Gather herbs or mine ore to record spots." or
+      (e.nodeKind == "ore" and "Mine this ore to record its spots." or "Gather this herb to record its spots.")
+    W.caption:SetText(guidance)
+    if NW.MaybeImportPrompt then
+      action(W.main, "Import spots", function() NW.MaybeImportPrompt(page, true) end,
+        "Import gathering spots", "Optional. Bring in GatherMate2 spots, or gather the material yourself to start recording.")
+    end
+    return
+  end
   action(W.main, "Build route", function()
-    if not (row and row.mapID and row.count > 0) then return end
+    if not row.mapID then return end
     -- Routes builds, reviews and starts it; the saved route stays until then
     NW.ProposeRoute({ kind = "nodes", item = e.id, src = sel.src, zone = row.name, map = row.mapID,
       opts = both and {} or { focus = focusOf(entry), alsoOthers = st().guideAlsoOthers } })

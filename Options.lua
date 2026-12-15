@@ -179,6 +179,10 @@ barBtn = UI.Button(page, "Action bar button", 170, function()
 end, 24)
 place(1, barBtn, 30, 2)
 UI.Tip(barBtn, "Action bar button", "Drop it on an action bar. Left-click: this window. Right-click: the overlay.")
+local tourBtn = UI.Button(page, "Quick tour", 170, function() if NW.OpenQuickTour then NW.OpenQuickTour() end end, 24)
+place(1, tourBtn, 30, 2)
+UI.Tip(tourBtn, "Quick tour", "Replay the short introduction to professions, routes and feature search.")
+
 -- a button made before right-click did anything: give it the overlay too
 local function upgradeBarMacro()
   local idx = GetMacroIndexByName and GetMacroIndexByName("Nodewalker") or 0

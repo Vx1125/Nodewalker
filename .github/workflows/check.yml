@@ -34,4 +34,4 @@ jobs:
       - name: Verify the installable review ZIP
         run: python3 tools/package_review.py --output "$RUNNER_TEMP/nodewalker-review"
       - name: Exercise the profession and overlay mock journeys
-        run: python3 tools/harness/suite.py 00_mock 01_load 07_window 08_regressions 09_plan_states 11_guide 12_recipe_farming 23_bag_gear test_overlay test_reagent test_shopping
+        run: python3 tools/harness/suite.py 00_mock 01_load 07_window 08_regressions 09_plan_states 11_guide 12_recipe_farming 13_gather_start 13_feature_search 20_ledger 21_ledger_edges 22_ledger_layout 23_bag_gear 24_quick_tour test_overlay test_reagent test_shopping

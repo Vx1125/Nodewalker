@@ -479,6 +479,8 @@ SlashCmdList.NODEWALKER = function(msg)
     if NW.ToggleFishHUD then NW.ToggleFishHUD() end
   elseif msg == "window" or msg == "open" then
     NW.ToggleWindow()
+  elseif msg == "search" or msg:match("^search%s+") then
+    if NW.OpenFeatureSearch then NW.OpenFeatureSearch(raw:match("^%S+%s+(.+)$")) end
   elseif msg == "options" or msg == "config" then
     NW.OpenOptions()
   elseif msg == "import" then

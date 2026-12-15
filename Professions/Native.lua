@@ -2894,6 +2894,7 @@ local function buildAll()
   if not ok then view = "recipes" end
   buildTabs()
   buildPage()
+  if NW.AttachFeatureSearchButton then NW.AttachFeatureSearchButton(f) end
   f:HookScript("OnShow", queueSync)
   -- closed: the overview is the overview again next time
   f:HookScript("OnHide", function()
@@ -2956,6 +2957,20 @@ function N.Open(key, v, fishingToo)
   end
   local ok, res = pcall(T.OpenTradeSkill, line)
   if not ok or res == false then wantView = nil return false end
+  return true
+end
+
+-- Open an exact extension row, clearing any filter that would leave it out.
+function N.OpenFeatureRow(key, targetView, id)
+  if InCombatLockdown and InCombatLockdown() then return false end
+  if searchBox then searchBox:SetText("") end
+  search = ""
+  sel[targetView] = id
+  if W.scroll then W.scroll:SetVerticalScroll(0) end
+  forcedFrom = nil
+  if tradeKey() == key then browse = nil end
+  if not N.Open(key, targetView) then return false end
+  if page and page:IsVisible() and view == targetView and pageKey() == key then N.Refresh() end
   return true
 end
 

@@ -177,6 +177,12 @@ local function optimize()
 end
 local btnOptimize = UI.Button(side, "Optimize loop", SIDE_W, optimize, 28, "primary")
 btnOptimize:SetPoint("TOPLEFT", stats, "BOTTOMLEFT", 0, -8)
+local btnSpotHelp = UI.Button(side, "Import spots", SIDE_W, function()
+  if NW.MaybeImportPrompt then NW.MaybeImportPrompt(page, true) end
+end, 28, "primary")
+btnSpotHelp:SetAllPoints(btnOptimize)
+UI.Tip(btnSpotHelp, "Import gathering spots", "Optional. Import GatherMate2 spots, or gather herbs and ore here to record your own.")
+btnSpotHelp:Hide()
 
 local btnAvoid = UI.Button(side, "Draw avoid zone", SIDE_W, function() setDrawMode(not drawMode) end)
 btnAvoid:SetPoint("TOPLEFT", btnOptimize, "BOTTOMLEFT", 0, -6)
@@ -382,6 +388,8 @@ function DR.mode(d)
   hRoute:ClearAllPoints()
   if hunt then hRoute:SetPoint("TOPLEFT") else hRoute:SetPoint("TOPLEFT", merge, "BOTTOMLEFT", 0, -12) end
   btnOptimize:SetText(hunt and "Reverse loop" or "Optimize loop")
+  btnOptimize:Show()
+  btnSpotHelp:Hide()
   -- avoid zones belong to the zone's saved route, so they're edited without a proposal open
   -- (a proposal is built around the ones already there)
   if d and drawMode then setDrawMode(false) end
@@ -565,7 +573,11 @@ refresh = function()
       end
     end
   end
-  empty:SetText(#nodes == 0 and "No nodes known here yet.\nGather a few, or import GatherMate2 in Settings › Routes." or "")
+  local noSpots = #nodes == 0
+  empty:SetText(noSpots and "No gathering spots recorded here.\nGather herbs or mine ore to record their locations." or "")
+  local canImport = noSpots and not draft and NW.MaybeImportPrompt ~= nil
+  btnOptimize:SetShown(not canImport)
+  btnSpotHelp:SetShown(canImport)
   btnOptimize:SetEnabled(wantedCount > 0)
   bigOptimize:SetEnabled(wantedCount > 0)
 
@@ -654,10 +666,13 @@ refresh = function()
     end
     stats:SetText(table.concat(lines, "\n"))
   else
-    stats:SetText(dim .. "No route here yet.\nPress Optimize loop.|r")
+    stats:SetText(dim .. (noSpots and "Record or import spots to build a route." or "No route here yet.\nPress Optimize loop.") .. "|r")
   end
 end
 NW.RefreshPlanner = function() if page:IsVisible() or big:IsShown() then refresh() end end
+table.insert(NW.gatherListeners, function(zone, nodeIndex)
+  if nodeIndex and zone == mapID() then NW.RefreshPlanner() end
+end)
 
 -- Hover a stop: which one it is and what's there
 local hoverStop
@@ -903,7 +918,6 @@ function NW.Routes.Open()
   if finder then finder.page:Hide() end
   page:Show()
   refresh()
-  if NW.MaybeImportPrompt then NW.MaybeImportPrompt(page) end
 end
 -- back to the Finder
 function NW.Routes.Close()
