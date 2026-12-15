@@ -84,6 +84,24 @@ T.case("recipe farming: from a native plan step to Item Finder and back", functi
   end
   NW.Routes.Close()
   SC.settle(0.5)
+  local selection, widgets = NW.MaterialSelection()
+  T.eq(selection.cat, "recipeNeeds", "returning from the route keeps this recipe's reagents")
+  local chosen = selection.id
+  local other
+  for _, material in ipairs(widgets.rows) do
+    if material:IsShown() and material.e and material.e.id ~= chosen then
+      other = material
+      break
+    end
+  end
+  if not T.ok(other, "another missing reagent is visible alongside the first") then return end
+  local second = other.e.id
+  other:Click()
+  T.eq(selection.id, second, "selects the second material")
+  T.ok(selection.need and selection.need > 0, "selecting a reagent keeps its own remaining amount")
+  WOW.giveItem(second, selection.need)
+  SC.settle(0.5)
+  T.eq(selection.need, 0, "the recipe shortage updates when the player gets the reagent")
   local back = SC.button("‹ Recipe", NW.window)
   if not T.ok(back, "Item Finder shows the recipe return button") then return end
   back:Click()

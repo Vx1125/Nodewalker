@@ -296,7 +296,7 @@ search:HookScript("OnTextChanged", function(self, userInput)
     -- typed by you: a new browse (code clears the search through clearSearch)
     if userInput ~= false then
       W.listOffset = 0
-      sel.hist, sel.from, sel.returnTo, sel.linkedID = nil, nil, nil, nil
+      sel.hist, sel.from, sel.linkedID = nil, nil, nil
     end
     if NW.SetFindText then NW.SetFindText(t) end
     refresh()
@@ -317,7 +317,7 @@ function W.setSearch(t)
 end
 
 -- Category: a button that opens the list of categories
-local CAT_H, CAT_N = 24, 14
+local CAT_H, CAT_N = 24, 15
 local CAT_BTN_W = L_W - 106
 W.catBtn = UI.Button(page, "", CAT_BTN_W, nil, 22)
 W.catBtn:SetPoint("TOPLEFT", 16, -38)
@@ -366,8 +366,8 @@ for i = 1, CAT_N do
   b.text:SetWordWrap(false)
   b:SetScript("OnClick", function(self)
     sel.cat = self.key
-    st().matCat = self.key
-    sel.hist, sel.from, sel.returnTo, sel.linkedID = nil, nil, nil, nil
+    if self.key ~= "recipeNeeds" then st().matCat = self.key end
+    sel.hist, sel.from, sel.linkedID = nil, nil, nil
     W.listOffset = 0
     catBox:Hide()
     clearSearch()
@@ -460,7 +460,7 @@ for i = 1, LROW_MAX do
   r:SetScript("OnClick", function(self)
     if not self.e then return end
     if IsShiftKeyDown() and type(self.e.id) == "number" and NW.ChatLink and NW.ChatLink(self.e.id, nil, true) then return end
-    sel.id, sel.src, sel.zone, sel.hist, sel.from, sel.returnTo, sel.linkedID = self.e.id, nil, nil, nil, nil, nil, nil
+    sel.id, sel.src, sel.zone, sel.hist, sel.from, sel.linkedID = self.e.id, nil, nil, nil, nil, nil
     st().matSel = self.e.id
     refresh()
   end)
@@ -565,7 +565,13 @@ W.back = UI.Button(right, "", 120, function()
       return
     end
   end
-  if sel.returnTo then sel.returnTo() return end
+  if sel.returnTo then
+    local go = sel.returnTo
+    sel.returnTo, sel.recipe, sel.from, sel.need, sel.needFor = nil, nil, nil, nil, nil
+    if sel.cat == "recipeNeeds" then sel.cat = st().matCat or "herb" end
+    go()
+    return
+  end
   if sel.from == "consumes" then NW.ShowTab("consumes") return end
   if sel.from and NW.OpenProfession then NW.OpenProfession(sel.from) end
 end, 22)
@@ -2862,7 +2868,10 @@ function W.drawRows()
 
       local g = type(x.id) == "number" and M.Goal(x.id)
       local txt
-      if g then
+      if sel.cat == "recipeNeeds" and searchText == "" and sel.recipe and sel.recipe.totals[x.id] then
+        local missing = math.max(0, sel.recipe.totals[x.id] - NW.ItemCount(x.id))
+        txt = missing > 0 and tostring(missing) or "Ready"
+      elseif g then
         txt = ownedText(x)
       else
         -- one detail: the price (a recipe's skill is on its sheet)
@@ -2889,6 +2898,10 @@ refresh = function()
   local counts = M.Counts()
   local catList = {}
   local goals = M.Goals()
+  if sel.recipe then
+    catList[#catList + 1] = { key = "recipeNeeds", label = "Recipe reagents", n = #sel.recipe.ids,
+      icon = "Interface\Icons\INV_Misc_Note_01" }
+  end
   if #goals > 0 then catList[#catList + 1] = { key = "tracked", label = "Tracked", n = #goals, icon = "Interface\\Icons\\INV_Misc_Note_01" } end
   catList[#catList + 1] = { key = "all", label = "All materials", n = counts.all, icon = "Interface\\Icons\\INV_Misc_Bag_10" }
   for _, c in ipairs(M.CATS) do
@@ -2921,7 +2934,17 @@ refresh = function()
     W.catBtn.count:SetText(curCat and curCat.n or "")
   end
   -- materials
-  local list = M.Search(searchText, sel.cat)
+  local recipeList = sel.cat == "recipeNeeds" and searchText == "" and sel.recipe
+  local list
+  if recipeList then
+    list = {}
+    for _, id in ipairs(recipeList.ids) do
+      local item = M.Get(id)
+      if item then list[#list + 1] = item end
+    end
+  else
+    list = M.Search(searchText, sel.cat)
+  end
   -- a search: finished items and recipe scrolls too, unless filtered out
   if searchText ~= "" and (s.ifNoMade or s.ifNoRecipes) then
     local f = {}
@@ -2930,7 +2953,7 @@ refresh = function()
     end
     list = f
   end
-  if s.matHave or s.matPriced or s.matCan then
+  if not recipeList and (s.matHave or s.matPriced or s.matCan) then
     local f = {}
     for _, x in ipairs(list) do
       local ok = type(x.id) == "number"
@@ -2941,7 +2964,7 @@ refresh = function()
     end
     list = f
   end
-  local by = s.matSort
+  local by = not recipeList and s.matSort
   if by then
     local key = {}
     for _, e in ipairs(list) do
@@ -2980,7 +3003,10 @@ refresh = function()
     W.zoneOffset = 0
   end
   if sel.id ~= nil then s.matSel = sel.id end
-  if sel.needFor ~= sel.id then sel.need = nil end -- a shopping list's amount belongs to its material
+  if sel.recipe and e and sel.recipe.totals[e.id] then
+    sel.need = math.max(0, sel.recipe.totals[e.id] - NW.ItemCount(e.id))
+    sel.needFor = e.id
+  elseif sel.needFor ~= sel.id then sel.need = nil end -- a shopping list's amount belongs to its material
   if W.shownID ~= sel.id then W.shownID = sel.id; W.expanded = false; W.goalOpen = false end
   local srcs = e and (e.id == "both" and { "nodes" } or M.Sources(e)) or {}
   local okSrc = false
@@ -3007,9 +3033,9 @@ refresh = function()
   end
   mid:SetHeight(shownN * LROW_H + 4)
   local tgt = sel.cat == "tracked" and searchText == ""
-  W.midCap:SetText(tgt and "Target" or "Price")
+  W.midCap:SetText(recipeList and "Needed" or tgt and "Target" or "Price")
   -- the sort arrow (the auction house's): down = most gold first
-  local by2 = not tgt and (s.matSort == "price" or s.matSort == "priceAsc") and s.matSort
+  local by2 = not recipeList and not tgt and (s.matSort == "price" or s.matSort == "priceAsc") and s.matSort
   W.midArrow:SetShown(by2 and true or false)
   if by2 == "price" then W.midArrow:SetTexCoord(0, 0.5625, 0, 1) else W.midArrow:SetTexCoord(0, 0.5625, 1, 0) end
   W.midCap:ClearAllPoints()
@@ -3065,7 +3091,7 @@ refresh = function()
   local hist = sel.hist
   local prev = hist and hist[#hist]
   local fromP = sel.from and (sel.from == "consumes" and { name = "Consumes" } or NW.PROF_BY_KEY[sel.from])
-  W.back:SetShown(prev ~= nil or fromP ~= nil)
+  W.back:SetShown(prev ~= nil or fromP ~= nil or sel.returnTo ~= nil)
   if prev then
     local pe = M.Get(prev.id)
     W.back:SetText("‹ " .. (pe and M.Name(pe) or "Back"))
@@ -3323,12 +3349,23 @@ local function open()
 end
 -- Open on one material: from a profession's shopping list (from = its key,
 -- need = what's missing, offered as a target), or anywhere else
-function NW.FindMaterial(id, from, need, returnTo)
+function NW.FindMaterial(id, from, need, returnTo, recipeEntries)
   local e = M.Get(id)
   if not e then return false end
   sel.id, sel.src, sel.zone, sel.from, sel.need, sel.needFor, sel.hist = id, nil, nil, from, need, id, nil
   sel.returnTo, sel.linkedID = returnTo, id
-  sel.cat = e.cat
+  sel.recipe = nil
+  if returnTo and recipeEntries then
+    local recipe = { ids = {}, totals = {} }
+    for _, entry in ipairs(recipeEntries) do
+      if M.Get(entry.id) then
+        recipe.ids[#recipe.ids + 1] = entry.id
+        recipe.totals[entry.id] = entry.remain + NW.ItemCount(entry.id)
+      end
+    end
+    if #recipe.ids > 0 then sel.recipe = recipe end
+  end
+  sel.cat = sel.recipe and "recipeNeeds" or e.cat
   clearSearch()
   open()
   return true
@@ -3345,7 +3382,7 @@ W.goTo = function(id, need)
   local curE = sel.id and M.Get(sel.id)
   if sel.id and sel.id ~= id then
     -- where you were: the item, its view, the amount, and the search and list position
-    hist[#hist + 1] = { id = sel.id, src = sel.src, cat = curE and curE.cat or sel.cat, need = sel.need, search = searchText, off = W.listOffset, linkedID = sel.linkedID }
+    hist[#hist + 1] = { id = sel.id, src = sel.src, cat = sel.cat or (curE and curE.cat), need = sel.need, search = searchText, off = W.listOffset, linkedID = sel.linkedID }
   end
   while #hist > 5 do table.remove(hist, 1) end
   sel.hist = hist
@@ -3358,9 +3395,9 @@ end
 function NW.FindMaterialAt(id, src, zone)
   local e = M.Get(id)
   if not e then return false end
-  if sel.id ~= id then sel.from, sel.need, sel.needFor, sel.hist, sel.returnTo = nil, nil, id, nil, nil end -- same material: keep its shopping target and trail
+  if sel.id ~= id then sel.from, sel.need, sel.needFor, sel.hist = nil, nil, id, nil end -- same material: keep its shopping target and trail
   sel.id, sel.src, sel.zone, sel.linkedID = id, src, zone, id
-  sel.cat = e.cat
+  sel.cat = sel.recipe and sel.recipe.totals[id] and "recipeNeeds" or e.cat
   W.zoneOffset = 0
   clearSearch()
   open()
@@ -3373,6 +3410,7 @@ function NW.GuideSelectHerb(name)
 end
 -- Open on a category, optionally a material and a source (Skinning's ranges)
 function NW.FindMaterials(cat, id, src)
+  sel.recipe = nil
   sel.cat, sel.from, sel.need, sel.hist, sel.returnTo, sel.linkedID = cat, nil, nil, nil, nil, id
   if id then sel.id = id end
   sel.src, sel.zone = src, nil

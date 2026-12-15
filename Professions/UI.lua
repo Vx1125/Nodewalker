@@ -6562,9 +6562,9 @@ function MS.openRecipeFarm(key, recipe, crafts, returnTo)
   NW.Print(summary)
   if first then
     if M.Goal(first) and M.SetActive then M.SetActive(first) end
-    NW.FindMaterial(first, key, firstNeed, returnTo)
+    NW.FindMaterial(first, key, firstNeed, returnTo, entries)
   elseif fallback then
-    NW.FindMaterial(fallback, key, fallbackNeed, returnTo)
+    NW.FindMaterial(fallback, key, fallbackNeed, returnTo, entries)
   end
 end
 

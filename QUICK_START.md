@@ -31,7 +31,7 @@ Creature spawns and drop chances are WoW Classic data and may differ in WoW Fore
 ## Farm for a recipe
 
 1. Select a recipe with missing reagents. Click **Farm materials** beside Reagents, or right-click the recipe and choose **Farm missing materials**.
-2. Review the targets and sources in Item Finder. Learned component recipes use your recorded stock and batch yields.
+2. Use **Recipe reagents** in Item Finder to switch between materials and check what you still need. Learned component recipes use your recorded stock and batch yields.
 3. Pick a source and review its route. Start the route and use the overlay for navigation.
 4. Use **Back** in Item Finder to return to the recipe. Craft any required components, then the final recipe.
 
