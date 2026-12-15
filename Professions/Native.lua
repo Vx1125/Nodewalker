@@ -1385,6 +1385,7 @@ function detail.leveling(key, rank, row)
     local e, pr = row.prep, row.prep.recipe
     local forName = row.step.recipe and row.step.recipe.name or ""
     setHead(recipeIcon(pr), pr.name, nil, "For " .. forName, pr.item, pr.spell, pr.yield)
+    W.reagentsLabel:SetText(("Reagents for %d crafts"):format(e.crafts))
     fillItems(reagentItems(pr, e.crafts))
     W.stats:SetText(("|cffffd100Crafts:|r  %d"):format(e.crafts))
     local can = NW.CanCraft(key, pr)
@@ -1473,6 +1474,7 @@ function detail.leveling(key, rank, row)
     end
     return
   end
+  W.reagentsLabel:SetText((stp.crafts or 0) > 1 and ("Reagents for %d crafts"):format(stp.crafts) or REAGENTS)
   fillItems(reagentItems(r, stp.crafts))
   W.stats:SetText(table.concat(l, "\n"))
   -- a step you can't craft yet: where its recipe comes from (no Create until you know it);
@@ -1494,7 +1496,7 @@ function detail.leveling(key, rank, row)
       -- none at all: say which reagent, and whether it's only in the bank
       local id, have, per, bank = NW.CraftShort(r)
       if id then
-        W.note:SetText((HEX.red .. "%d/%d %s in bags%s|r"):format(have, per, NW.ItemName(id) or "",
+        W.note:SetText((HEX.red .. "One craft needs %d %s (%d in bags%s)|r"):format(per, NW.ItemName(id) or "", have,
           bank > 0 and (", %d in bank"):format(bank) or ""))
       end
     end

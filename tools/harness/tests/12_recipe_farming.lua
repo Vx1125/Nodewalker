@@ -52,6 +52,11 @@ T.case("recipe farming: from a native plan step to Item Finder and back", functi
     and r.step.recipe.name == "Elixir of Minor Defense" end)
   if not T.ok(row, "the Elixir of Minor Defense step is displayed") then return end
   local origin = row.id
+  local controls = NW.Native.Debug().W
+  T.ok(controls.reagentsLabel:GetText():find("Reagents for %d+ crafts"), "step quantities are labeled as a batch")
+  T.ok(controls.note:GetText():find("One craft needs", 1, true), "the craft blocker identifies the single-craft quantity")
+  NW.db.settings.overlayShown = false
+  NW.db.settings.liveDots = false
   local farm = SC.button("Farm materials", ProfessionsFrame)
   if not T.ok(farm and farm:IsEnabled(), "missing reagents expose a visible farming action") then return end
   farm:Click()
@@ -69,6 +74,14 @@ T.case("recipe farming: from a native plan step to Item Finder and back", functi
   start:Click()
   SC.settle(0.5)
   T.ok(NW.db.routes[1429] and #NW.db.routes[1429].stops >= 2, "start saves the gathering route")
+  T.eq(NW.db.settings.overlayShown, false, "starting a route respects the overlay preference")
+  local showOverlay = SC.button("Show overlay", NW.window)
+  if T.ok(showOverlay, "the route offers to show a hidden overlay") then
+    showOverlay:Click()
+    SC.settle(0.5)
+    T.eq(NW.db.settings.overlayShown, true, "the explicit click enables the overlay")
+    T.ok(not showOverlay:IsShown(), "the action goes away once enabled")
+  end
   NW.Routes.Close()
   SC.settle(0.5)
   local back = SC.button("‹ Recipe", NW.window)

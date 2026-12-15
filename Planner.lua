@@ -13,7 +13,7 @@ local SMALL_W, SMALL_H = 735, 490
 local MAP_W, MAP_H = SMALL_W, SMALL_H
 local SIDE_X, SIDE_W = 16 + SMALL_W + 2 + 18, 1020 - (16 + SMALL_W + 2 + 18) - 16
 
-local refresh
+local refresh, updateStartFeedback
 local finder -- the Item Finder's page and refresh, set by Guide.lua
 local editorKeep -- Routes' own view, while the editor is opened from the Finder
 NW.Routes = NW.Routes or {}
@@ -119,6 +119,7 @@ local function setDrawMode(on)
   for _, b in ipairs(avoidButtons) do b:SetText(drawMode and "Done drawing" or "Draw avoid zone") end
   drawHint:SetText(drawMode and "Drag a box over the area to skip. Right-click a box to remove it." or "")
   if NW.BigMapHint then NW.BigMapHint(drawHint:GetText()) end
+  if updateStartFeedback then updateStartFeedback() end
 end
 
 ------------------------------------------------------------------------
@@ -214,14 +215,57 @@ local function startDraft(d)
   NW.routeDraft = nil
   return true
 end
--- Start makes the route the zone's (or the hunt); the overlay stays as you have it
+local startedMap
+local routeFeedback = UI.Text(page, 12, S.gold)
+routeFeedback:SetWidth(SMALL_W - 124)
+routeFeedback:Hide()
+local showOverlay = UI.Button(page, "Show overlay", 112, function()
+  if not s().overlayShown and NW.ToggleOverlay then NW.ToggleOverlay() end
+  refresh()
+end, 20)
+showOverlay:SetPoint("TOPLEFT", mapFrame, "BOTTOMLEFT", 0, -6)
+showOverlay:Hide()
+
+updateStartFeedback = function()
+  local visible = startedMap and not NW.routeDraft and not drawMode
+  routeFeedback:SetShown(visible and true or false)
+  showOverlay:Hide()
+  if not visible then return end
+
+  local _, status = NW.GetOverlayState()
+  if status == "Preview" then status = s().overlayShown and "Visible" or "Off" end
+  local info = C_Map.GetMapInfo(startedMap)
+  local zone = info and info.name or "the route's zone"
+  local message = "Route started."
+  if NW.PlayerPos() ~= startedMap then message = "Route saved. Travel to " .. zone .. "." end
+  if status ~= "Visible" then message = message .. " Overlay " .. status:lower() .. "." end
+  routeFeedback:SetText(message)
+  routeFeedback:ClearAllPoints()
+  if status == "Off" and NW.ToggleOverlay then
+    showOverlay:Show()
+    routeFeedback:SetPoint("LEFT", showOverlay, "RIGHT", 10, 0)
+  else
+    routeFeedback:SetPoint("TOPLEFT", mapFrame, "BOTTOMLEFT", 0, -10)
+  end
+end
+
+for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_UPDATE_RESTING",
+    "ZONE_CHANGED_NEW_AREA", "MINIMAP_UPDATE_TRACKING" }) do
+  NW.On(event, function() if page:IsVisible() then updateStartFeedback() end end)
+end
+
+-- Starting saves the route. Overlay settings change only through the player's Show overlay click.
 local btnStart = UI.Button(side, "Start route", SIDE_W, function()
   local d = NW.routeDraft
   if d then
     if not startDraft(d) then return end
+    startedMap = d.map
   else
     local id = mapID()
-    if id then NW.ResetProgress(id) end
+    if id and NW.db.routes[id] then
+      NW.ResetProgress(id)
+      startedMap = id
+    end
   end
   if NW.DrawOverlay then NW.DrawOverlay() end
   refresh()
@@ -360,7 +404,8 @@ function DR.mode(d)
   else
     btnStart:SetText("Restart route")
   end
-  btnStart:SetEnabled(not d or hunt or d.route ~= nil)
+  local id = not d and mapID()
+  btnStart:SetEnabled(hunt or (d and d.route ~= nil) or (id ~= nil and NW.db.routes[id] ~= nil) or false)
 end
 
 function DR.backText()
@@ -471,6 +516,8 @@ refresh = function()
   if not page:IsVisible() and not big:IsShown() then return end
   resetDots(); resetLines(); resetBoxes()
   local draft = NW.routeDraft
+  if draft then startedMap = nil end
+  updateStartFeedback()
   DR.mode(draft)
   if NW.Routes.pickerText then NW.Routes.pickerText() end
   local id, ppx, ppy = NW.PlayerPos()

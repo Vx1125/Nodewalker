@@ -1376,6 +1376,8 @@ local function overlayState()
   return true, "Visible"
 end
 
+NW.GetOverlayState = overlayState
+
 function NW.OverlayShouldShow()
   return (overlayState())
 end
