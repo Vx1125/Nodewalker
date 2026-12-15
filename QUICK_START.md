@@ -17,7 +17,7 @@ Click **Search tools** in the Nodewalker or Professions title bar. Results updat
 
 1. Type `/nw guide` (Material Finder).
 2. Pick **Herbs** or **Ore** on the left, then an herb or ore.
-3. Click a zone. If it has no recorded spots, gather in the zone or choose **Import spots** to use GatherMate2 data.
+3. Click a zone. Use **Larger map** to compare nearby spots and loop times while keeping the zone list visible. If no spots are recorded, gather in the zone or choose **Import spots**.
 4. Click **Build route**. Routes opens with the loop to review; press **Start**.
 5. Go to that zone. If the overlay is off, click **Show overlay**.
 6. Follow the cyan line. Your minimap's dots show what's up now; faded icons are spots seen before.

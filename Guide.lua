@@ -838,22 +838,19 @@ W.plate = plate(preview)
 W.plate:SetPoint("TOPLEFT", 8, -8)
 W.plate.text = UI.Text(W.plate, 12, S.gold)
 W.plate.text:SetPoint("LEFT", 8, 0)
+W.plate.text:SetWordWrap(false)
 W.plate:SetHeight(20)
 -- map modes and Expand, small, on the map's top right
-local MODES_MAP = { { "known", "Known" }, { "mine", "History" }, { "route", "Route" }, { "heat", "Heatmap" } }
+local MODES_MAP = { { "known", "Spots" }, { "mine", "History" }, { "route", "Route" }, { "heat", "Heatmap" } }
 W.mapTabs = {}
-W.expand = UI.Button(preview, "Expand", 58, function()
-  -- on a zone's route, Expand opens the full-size route editor
-  if W.routeEdit and not W.expanded then W.routeEdit() return end
+W.expand = UI.Button(preview, "Larger map", 96, function()
   W.expanded = not W.expanded
   refresh()
 end, 20)
 W.expand:SetFrameLevel(pvArt:GetFrameLevel() + 6)
 W.expand.label:SetFont(UI.FONT, 11, "")
 W.expand:SetPoint("TOPRIGHT", -8, -8)
-UI.Tip(W.expand, function() return W.routeEdit and not W.expanded and "Route editor" or "Expand map" end,
-  function() return W.routeEdit and not W.expanded and "This zone's route, full size: avoid zones, Optimize loop, Start."
-    or "The same map, larger. Click again to restore." end)
+UI.Tip(W.expand, "Larger map", "Inspect the selected zone at a larger scale. The source list and route action remain available.")
 local prevTab = W.expand
 for i = #MODES_MAP, 1, -1 do
   local m = MODES_MAP[i]
@@ -960,19 +957,45 @@ local getHot, resetHots = UI.Pool(function()
   return b
 end, "Finder ground hover areas")
 local function px(x, y) return x * MAP_W, -y * MAP_H end
+W.previewPlayer = pvArt:CreateTexture(nil, "OVERLAY", nil, 7)
+W.previewPlayer:SetTexture("Interface\Minimap\MinimapArrow")
+W.previewPlayer:SetSize(21, 21)
+W.previewPlayer:Hide()
+W.previewPlayerLabel = UI.Text(pvArt, 11, S.gold, "CENTER", "OUTLINE")
+W.previewPlayerLabel:SetPoint("TOP", W.previewPlayer, "BOTTOM", 0, -2)
+W.previewPlayerLabel:SetText("You")
+W.previewPlayerLabel:Hide()
 local function clearMap()
   resetDots(); resetCells(); resetLines(); resetNums(); resetHots()
   for _, t in ipairs(pvTiles) do t:Hide() end
   if pvTiles.reveal then for _, t in ipairs(pvTiles.reveal) do t:Hide() end end
+  W.previewMapID = nil
+  W.previewPlayer:Hide()
+  W.previewPlayerLabel:Hide()
   W.plate:Hide(); W.legend:Hide(); W.mapNone:SetText("")
 end
 local function drawArt(mapID, title)
   clearMap()
-  if mapID then UI.DrawZoneArt(mapID, pvArt, pvTiles, MAP_W, MAP_H, true) end
+  W.previewMapID = mapID
+  if mapID then
+    UI.DrawZoneArt(mapID, pvArt, pvTiles, MAP_W, MAP_H, true)
+    local here, x, y = NW.PlayerPos()
+    if here == mapID and x and y then
+      W.previewPlayer:ClearAllPoints()
+      W.previewPlayer:SetPoint("CENTER", pvArt, "TOPLEFT", px(x, y))
+      W.previewPlayer:SetRotation(NW.Facing())
+      W.previewPlayer:Show()
+      W.previewPlayerLabel:Show()
+    end
+  end
   if title then
     W.plate:Show()
-    W.plate.text:SetText(title)
-    W.plate:SetWidth(W.plate.text:GetStringWidth() + 16)
+    local label = W.expanded and sel.id and M.Get(sel.id)
+    W.plate.text:SetWidth(0)
+    W.plate.text:SetText(label and (M.Name(label) .. "  ·  " .. title) or title)
+    local width = math.min(MAP_W - 32, W.plate.text:GetStringWidth() or 0)
+    W.plate.text:SetWidth(width)
+    W.plate:SetWidth(width + 16)
   end
 end
 local function heat(t)
@@ -1493,8 +1516,19 @@ local function mapTabs(avail, default)
   local mode = st().huntMap or default
   if not avail[mode] then mode = default end
   if not avail[mode] then for _, m in ipairs(MODES_MAP) do if avail[m[1]] then mode = m[1] break end end end
-  for _, b in ipairs(W.mapTabs) do
+  local count, anchor = 0, W.expand
+  for _, b in ipairs(W.mapTabs) do if avail[b.key] then count = count + 1 end end
+  W.plate:ClearAllPoints()
+  W.plate:SetPoint("TOPLEFT", 8, count > 1 and -32 or -8)
+  for i = #W.mapTabs, 1, -1 do
+    local b = W.mapTabs[i]
     b.ok = avail[b.key] and true or false
+    b:SetShown(count > 1 and b.ok)
+    if b:IsShown() then
+      b:ClearAllPoints()
+      b:SetPoint("RIGHT", anchor, "LEFT", -3, 0)
+      anchor = b
+    end
     b:SetEnabled(b.ok)
     b.mark:SetShown(b.key == mode)
     if b.ok then b.label:SetTextColor(unpack(b.key == mode and S.gold or S.dim)) end
@@ -1553,8 +1587,17 @@ local function viewNodes(e)
   W.tblHead.text:SetText("Zones")
   W.nodeSort:Show()
   W.colName:SetText("Zone   |cffd6b266*|r guide pick")
-  setCols({ "Spots", "Loop", "g/h" }, (by == "gold" and 3) or (by == "loop" and 2) or 1)
+  local goldSort = by == "gold"
+  local compareLoop = W.expanded and not goldSort and by ~= "loop"
+  setCols({ compareLoop and "Spots · Loop" or "Spots", "Loop", goldSort and "Max g/h" or nil },
+    goldSort and 3 or (by == "loop" and 2) or 1)
+  local here = NW.PlayerPos()
   local pick = rows[1]
+  if not sel.zone and not by and here then
+    for _, row in ipairs(rows) do
+      if row.mapID == here and row.count > 0 then pick = row break end
+    end
+  end
   for _, row in ipairs(rows) do
     if sel.zone and row.name == sel.zone then
       pick = row
@@ -1567,7 +1610,9 @@ local function viewNodes(e)
     if row then
       zoneText(r.name, row.recommended and "|cffd6b266*|r " or "", row.name)
       r.name:SetTextColor(unpack(row.count > 0 and S.text or S.dim))
-      r.cells[1]:SetText(row.count > 0 and row.count or dash())
+      local spotText = row.count > 0 and tostring(row.count) or dash()
+      if compareLoop and row.loop then spotText = spotText .. " · " .. fmtTime(row.loop / NW.MOUNT_YPS) end
+      r.cells[1]:SetText(spotText)
       r.cells[2]:SetText(row.loop and fmtTime(row.loop / NW.MOUNT_YPS) or dash())
       r.cells[3]:SetText(row.gold and ("~" .. NW.Money(row.gold, true) .. (row.goldPartial and "|cffd17665+|r" or "")) or dash())
       r:SetSelected(row == pick)
@@ -1583,8 +1628,13 @@ local function viewNodes(e)
         if rw.recommended then GameTooltip:AddLine("Recommended by farming guides" .. (rw.note and (": " .. rw.note) or ""), S.gold[1], S.gold[2], S.gold[3], true)
         elseif not rw.missing then GameTooltip:AddLine("Found in your own node data", S.dim[1], S.dim[2], S.dim[3]) end
         if rw.missing then GameTooltip:AddLine("Not on your client's map list", S.dim[1], S.dim[2], S.dim[3]) end
-        GameTooltip:AddLine("Theoretical g/h: as if every known spot had a node on every lap, two items each, at Auctionator prices, mounted, no time to gather. Known spots are where nodes have spawned, not nodes up at once: real income is lower.", S.dim[1], S.dim[2], S.dim[3], true)
-        if rw.goldPartial then GameTooltip:AddLine("Some nodes here have no price yet (+): left out, not counted as zero.", S.bad[1], S.bad[2], S.bad[3], true) end
+        if goldSort then
+          GameTooltip:AddLine("Theoretical maximum assumes every spot is up each lap, two items per spot, Auctionator prices and no gathering time.", S.dim[1], S.dim[2], S.dim[3], true)
+        else
+          GameTooltip:AddLine("Spots are recorded locations. Loop time estimates mounted travel before gathering.", S.dim[1], S.dim[2], S.dim[3], true)
+        end
+        if rw.mapID and rw.mapID == here then GameTooltip:AddLine("You are in this zone", C.next[1], C.next[2], C.next[3]) end
+        if goldSort and rw.goldPartial then GameTooltip:AddLine("Some nodes here have no price yet (+): left out, not counted as zero.", S.bad[1], S.bad[2], S.bad[3], true) end
         if rw.mapID and rw.count > 0 then GameTooltip:AddLine("Right-click: build its route", S.dim[1], S.dim[2], S.dim[3]) end
         GameTooltip:Show()
       end
@@ -1668,16 +1718,11 @@ local function viewNodes(e)
     sideStat("Known spots", tostring(row.count) .. (all > row.count and (DIM .. " of " .. all .. "|r") or ""))
     if row.rate then
       sideStat("Loop", fmtTime(row.loop / NW.MOUNT_YPS))
-      sideStat("Spots per minute", ("%.1f"):format(row.rate))
-      sideStat("Theoretical g/h", row.gold and ("~" .. NW.Money(row.gold, true) .. (row.goldPartial and " |cffd17665+?|r" or "")) or DIM .. "no prices|r")
+      if goldSort then sideStat("Theoretical max g/h", row.gold and ("~" .. NW.Money(row.gold, true) .. (row.goldPartial and " |cffd17665+?|r" or "")) or DIM .. "no prices|r") end
     end
     if isFocus then sideStat("Your route", ("%d stops"):format(#route.stops)) end
     local mine = NW.GatherLog and row.mapID and NW.GatherLog.ZoneCount(row.mapID, not both and e.id or nil) or 0
     if mine > 0 then sideStat("You gathered here", TEAL .. mine .. "|r") end
-  end
-  if row and row.mapID and mode == "route" then
-    local zid = row.mapID
-    W.routeEdit = function() NW.OpenRouteEditor(zid) end
   end
   if route and #route.stops > 1 then
     action(W.second, "Edit route", function() NW.ShowRoutes(row.mapID) end, "Edit route",
@@ -2905,7 +2950,6 @@ end
 
 refresh = function()
   if not page:IsVisible() then return end
-  W.routeEdit = nil
   local s = st()
   sel.cat = sel.cat or s.matCat or "herb"
   -- category menu
@@ -3220,7 +3264,15 @@ refresh = function()
   -- hunting with the map hidden: the place, the buttons and the creatures take its column
   local flat = W.huntCollapsed
   if flat then ws:Hide() end
-  local colW = flat and (MAP_W + 2) or R_W
+  local noMap = ws:IsShown() and preview:IsShown() and W.previewMapID == nil
+  ws:SetHeight(noMap and 100 or (MAP_H + 2))
+  preview:SetHeight(noMap and 100 or (MAP_H + 2))
+  if noMap then
+    for _, button in ipairs(W.mapTabs) do button:Hide() end
+    W.plate:Hide()
+    if (W.mapNone:GetText() or "") == "" then W.mapNone:SetText("No map available for this source.") end
+  end
+  local colW = (flat or noMap) and (MAP_W + 2) or R_W
   W.strip:SetWidth(colW); W.fold:SetWidth(colW)
   for _, r in ipairs(W.crows) do r:SetWidth(colW) end
   W.strip:ClearAllPoints()
@@ -3228,13 +3280,15 @@ refresh = function()
   -- the map, larger: the same map frame scaled up over the whole page
   local mapView = ws:IsShown() and preview:IsShown()
   if not mapView then W.expanded = false end
-  local big = W.expanded and mapView
+  local mayExpand = mapView and W.previewMapID ~= nil
+  if not mayExpand then W.expanded = false end
+  local big = W.expanded and mayExpand
   local leftSide = { search, W.routes, W.catBtn, W.filters, W.midHead, W.midCap, mid, W.midCount }
   local head = { W.iconBox, W.name, W.sub, W.nameHit, W.subHit }
   if big then
     for _, f in ipairs(leftSide) do f:Hide() end
     for _, f in ipairs(head) do f:Hide() end
-    for _, f in ipairs({ tbl, W.ah, W.back, W.goalBar, W.req, W.strip, W.fold, W.mapBtn }) do f:Hide() end
+    for _, f in ipairs({ W.ah, W.back, W.goalBar, W.req, W.strip, W.fold, W.mapBtn }) do f:Hide() end
     for _, r in ipairs(W.crows) do r:Hide() end
     for _, k in ipairs(SRC_ORDER) do W.srcBtns[k]:Hide() end
   else
@@ -3245,7 +3299,12 @@ refresh = function()
   preview:ClearAllPoints()
   if big then
     ws:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -8)
-    local sc = math.min((UI.CONTENT_W - 32) / (MAP_W + 2), (pageH - 8 - 6 - 22 - 12) / (MAP_H + 2))
+    local sourceWidth = tbl:IsShown() and (C_W + 18) or 0
+    local sc = math.min((UI.CONTENT_W - 32 - sourceWidth) / (MAP_W + 2), (pageH - 8 - 6 - 22 - 12) / (MAP_H + 2))
+    if tbl:IsShown() then
+      tbl:ClearAllPoints()
+      tbl:SetPoint("TOPLEFT", ws, "TOPLEFT", (MAP_W + 2) * sc + 18, 0)
+    end
     preview:SetScale(sc)
     preview:SetPoint("TOPLEFT", ws, "TOPLEFT", 0, 0)
   else
@@ -3253,8 +3312,8 @@ refresh = function()
     preview:SetScale(1)
     preview:SetPoint("TOPLEFT", 0, 0)
   end
-  W.expand:SetShown(mapView)
-  W.expand:SetText(big and "Restore" or "Expand")
+  W.expand:SetShown(mayExpand)
+  W.expand:SetText(big and "Back to items" or "Larger map")
   -- under the map: the strip, then the buttons, then the table
   local btnTop
   if craft:IsShown() then
@@ -3281,7 +3340,7 @@ refresh = function()
     end
     used = used + b:GetWidth() + 6
   end
-  local rowW = big and (UI.CONTENT_W - 32) or colW
+  local rowW = big and ((MAP_W + 2) * preview:GetScale()) or colW
   W.note:ClearAllPoints()
   if row[1] then
     W.note:SetPoint("LEFT", row[1], "LEFT", used + 4, 0)
