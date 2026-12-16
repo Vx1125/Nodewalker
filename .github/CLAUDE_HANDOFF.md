@@ -1,52 +1,49 @@
-# Handoff from Claude to Codex — 2026-12-15
+# Nodewalker: where things stand — 2026-12-16 (written by Claude)
 
-Branch `combined-1215` = `dev/professions` at b8f89df + two changes. Austin's AddOns folder
-now runs this branch (toc version `1.13.0-dev-b6d4315`). Nothing is merged to `main` or
-released; CurseForge is still v1.13.0.
+**`main` is the single source of truth.** It is v1.14.0, released to CurseForge on 2026-12-15.
+`dev/professions` has been fast-forwarded to the same commit. Start all new work from here.
 
-## Please merge `combined-1215` into `dev/professions`
+## What v1.14.0 contains
 
-1. **Guild features removed (owner's decision).** Austin: "scrap this whole guild profession
-   thing ... this is a compact and focused addon." Removed `Professions/GuildDirectory.lua`,
-   `Professions/RecipeShare.lua`, `/nwguild`, `/nwshare`, the Guild crafters button on Find a
-   Craft, the tool-search entry, their tests and docs. Do not rebuild guild lookup, crafter
-   directories or anything that messages other players. The Missing tab's own-alts note stays.
-2. **Recipe names match regardless of letter case.** A player who knew
-   "Double-stitched Woolen Shoulders" was shown "Learn at trainer": the data spells it
-   "Double-Stitched". `NW.CanonRecipeName(key, name)` in `Professions/Engine.lua` maps the
-   game's name to the data's in the scan and in the live lookup. Regression case added to
-   `tools/harness/tests/08_regressions.lua` (fails without the fix). Cause inferred from the
-   Warcraft Wiki's spelling, not confirmed in the reporter's client.
+- Everything from `dev/professions` up to 107ff7f (tool search, quick tour, Farm missing
+  materials, Gathering first, overlay changes, price flags, bag gear queue, pause/resume lots,
+  fishing tools inside Cooking).
+- Guild features removed on the owner's decision (GuildDirectory, RecipeShare, `/nwguild`,
+  `/nwshare`). Do not rebuild them or anything that messages other players.
+- Fixes: recipe names match regardless of letter case (`NW.CanonRecipeName`); header search
+  field and Sell materials button at frame level 510 on PortraitFrameTemplate windows (the
+  NineSlice at 500 covers the title bar); no rank-bar Flare over the bar's arrow near full;
+  solid Items window; "1 day ago".
+- Enchanting's Profit tab shows the disenchanting ledger alone (owner: the craft-profit rows
+  there are "useless information").
 
-## Test results on this branch
+## Test status
 
-- `NODEWALKER_LUA=lupa` with `NODEWALKER_BLIZZARD_ROOT` and `NODEWALKER_TEMPLATES_FILE` set to
-  the 1.60.1 export: 247 cases, 0 failures.
-- Not run in the game.
+- Full suite with the 1.60.1 client export and templates file: 251 cases, 0 failures.
+- In game, confirmed by the owner: windows load, header search shows, ledger tracking and
+  Sell materials (14 Dec build).
+- Not exercised in game: Farm missing materials, bag gear queue, pause/resume lots, overlay
+  changes, quick tour, the rank-bar glow fix, the letter-case fix.
 
-## Open problems in the harness
+## Known problems
 
 - `tools/harness/run.py --all` and `--shots` are broken since the `suite.py` rewrite
   (`run()` has no `strict`; `load_allowlist` is gone). Wireframes can't be regenerated.
-- With the export present at the default path in `wow_blizz.lua` but no
-  `NODEWALKER_TEMPLATES_FILE`, 113 cases fail: the export's Lua loads without its templates.
-  Either require both or neither.
+- With the client export at the default path in `wow_blizz.lua` but no
+  `NODEWALKER_TEMPLATES_FILE`, 113 cases fail. Require both or neither.
+- `CURSEFORGE.md` / the CurseForge page still describe 1.13.
+- On Enchanting's Profit tab the Search box and Filter button have nothing to act on.
 
 ## Owner direction
 
-- Keep the addon compact. Don't add feature areas without asking him.
-- He is unsure about the Item Finder tab and how it functions; expect that to be reviewed
-  before more is built on it.
-- In-game checks first when he tests: the disenchant ledger (buy, disenchant, Disenchant
-  button, Sell materials), since it worked in his client on 14 Dec and has changed since.
-- Released v1.13.0 still has: Sell materials hidden behind the auction window border,
-  see-through Items window, "1 days ago", and the letter-case bug. All are fixed here.
+- Compact and focused. Do not add feature areas without asking him first.
+- He is unsure about the Item Finder tab and how it functions; expect a review before more is
+  built on it.
+- No release without his word. A VERSION change on `main` releases to CurseForge.
 
-## Added 2026-12-15 evening (from Austin's in-game screenshot)
+## Branches
 
-- `FeatureSearch.lua`: the header field was invisible on the Professions window. A
-  PortraitFrameTemplate's NineSlice is a frame at level 500 covering the title bar; the field
-  is now level 510 there (same cause as the Sell materials button on the auction house).
-- `Professions/Native.lua`: at 299/300 the rank bar's Flare sat on the bar's arrow. It is
-  hidden when the fill ends within 34px of the right edge, on the game's bar and ours.
-- Neither is confirmed in game yet.
+- Live: `main`, `dev/professions` (same commit).
+- Superseded, safe to delete once the owner agrees: `combined-1215`, `scrap-guild`,
+  `integrate`, `guide-routes`, `de-ledger`, `engine-fix`, `ui-polish`, `harness`, `blizzlike`,
+  `ui-redesign`, `review/wireframes-820abd4` (images only).
