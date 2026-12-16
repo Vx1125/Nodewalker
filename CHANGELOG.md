@@ -1,34 +1,42 @@
 # Changelog
 
-## Unreleased
+## 1.14.0
+Farm what a recipe is missing, find any tool by typing, a clearer map overlay, and a fuller disenchanting ledger.
 
-- Cooking's Leveling tab now includes the Fishing + Cooking plan, fish lookup and catch journal in its plan menu.
-- Profession reagent names stay readable while Item Finder loads item data.
-- Settings sidebar highlights fit inside each category row.
-- The overlay sits above the character so the player marker leaves the character visible.
-- Search tools and settings directly from the Nodewalker or Professions window. Results appear as you type.
-- The first profession or Nodewalker window offers a short tour. Empty gathering maps explain how to record spots and offer optional import.
-- Pause and resume disenchant lots while keeping queued bag gear.
+**Professions window**
+- Search tools and settings from the title bar of the Professions or Nodewalker window. Results appear as you type.
+- Right-click a recipe and choose **Farm missing materials**: farming targets for what you lack, a route, and a way back to the recipe.
+- **Gathering first**: a leveling strategy that favors recipes with ingredients you can farm.
+- Cooking's Leveling tab holds the Fishing + Cooking plan, fish lookup and catch journal in its plan menu.
+- Missing shows how many recipes you know and which of your alts can craft one.
+- A short tour the first time a window opens (`/nwtour`).
 
-- Right-click a profession recipe and choose **Farm missing materials**. Nodewalker accounts for learned components, saves farming targets and offers a way back to the recipe.
-- **Gathering first** gives leveling plans a way to favor recipes with directly farmable ingredients.
-- The compass points toward off-screen stops. Completed route legs fade, the next-stop label has more contrast, and the window fits smaller displays.
-- Saved gathering spots can show your recent re-gather intervals after enough observations. The session panel separates measured gathering pace from estimated gold.
-- Missing Recipes shows completion and recorded alt crafters. Profit keeps incomplete costs out of return-on-investment rankings.
+**Shopping lists and prices**
+- Missing prices show `?` and estimates `~` on materials and totals; incomplete costs stay out of profit rankings.
+- Vendor items use the vendor price on every shopping view.
+- An alt's auction search leaves out what you can already mail.
+- Sourcing tips on Pristine Leather, Pristine Hide, Fel Leather, Malleable Essence of Nature and Large Brilliant Shard.
 
-- The Characters and Leveling tabs now flag incomplete costs. Vendor items use the vendor price across shopping views. Missing recipes distinguish full reagent cost from what you still need to buy.
-- Hover over Pristine Leather, Pristine Hide, Fel Leather, Malleable Essence of Nature or Large Brilliant Shard in reagent lists for a Forever sourcing tip.
-- Long route legs stay visible when both stops are outside the overlay. Direction arrows leave room for the player marker.
+**Disenchanting ledger**
+- Enchanting's Profit tab is the ledger alone.
+- Queue gear already in your bags into a lot, not only auction purchases.
+- Pause and resume lots; a lot with queued gear is kept.
 
-- Shopping lists flag missing prices with ? and estimates with ~ on materials and totals. Fully stocked materials no longer affect these warnings.
+**Map overlay**
+- The next stop and active leg are gold, finished legs fade, and arrows reverse on the way back.
+- The compass points to stops off screen and shares the destination.
+- Slate terrain tint and an optional next-stop distance label.
+- The overlay sits above your character and fits smaller displays.
+- Session panel: measured gathering pace apart from estimated gold; re-gather intervals on saved spots.
 
-- The map overlay frames the player arrow, marks the next stop and active leg in gold, and reverses arrows on the return trip. The compass shares the destination.
-- Map & Overlay settings now offer a Slate terrain tint and an optional next-stop distance label. Zone art retries if it was unavailable during loading.
-
-- Keep known recipes while Forever loads incomplete profession data and avoid refreshing hidden tabs.
-- Subtract mail-ready materials from alt auction searches and keep Fishing details aligned with filters.
-- Preserve route progress through nearby stops and retry map sizing when the client is still loading.
-- Improve ledger readability and keep Sell Materials above the auction window border.
+**Fixes**
+- A recipe the game spells in another letter case is known (Double-stitched Woolen Shoulders showed "Learn at trainer").
+- Sell materials shows on the auction house; it was hidden behind the window's border.
+- The lot's Items window has a solid background.
+- No glow over the rank bar's arrow near a full bar.
+- Known recipes are kept while the game is still loading profession data.
+- Route progress is kept through nearby stops.
+- "1 day ago".
 
 ## 1.13.0
 Leveling plans now follow the WoW Forever guides at wow-professions.com, the shopping list is a buy-once list that stays put, and Enchanting gets a disenchanting ledger.
