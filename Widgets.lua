@@ -688,8 +688,8 @@ end
 ------------------------------------------------------------------------
 -- As the recipe list's rows (RecipeList.xml:191-204): hover at half alpha on HIGHLIGHT, the
 -- selection on OVERLAY 2, both their atlas's own size centred 1 px down; a selected row shows no
--- hover. A row wider than the art (most lists outside the Professions window) stretches it instead.
-function UI.RowHighlight(row)
+-- hover. Wider rows and narrow sidebars fit the art to their row bounds.
+function UI.RowHighlight(row, fitRow)
   local hl = row:CreateTexture(nil, "HIGHLIGHT")
   local sel = row:CreateTexture(nil, "OVERLAY", nil, 2)
   local gameHl = atlas(hl, "Professions_Recipe_Hover", true)
@@ -711,7 +711,7 @@ function UI.RowHighlight(row)
     local w = self:GetWidth() or 0
     for _, t in ipairs(art) do
       t:ClearAllPoints()
-      if artW > 0 and w <= artW + 8 then
+      if not fitRow and artW > 0 and w <= artW + 8 then
         t:SetPoint("CENTER", 0, -1)
       else
         t:SetAllPoints()

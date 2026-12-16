@@ -11,11 +11,9 @@ local HEX = S.HEX -- (the colour scheme: red short/unmet/loss, green ready/done/
 local N = {}
 NW.Native = N
 
-local VIEWS = { "recipes", "leveling", "missing", "profit", "finder", "journal", "combined", "cooldowns", "characters" }
-local LABELS = { leveling = "Leveling", missing = "Missing", profit = "Profit", cooldowns = "Cooldowns", characters = "Characters",
-  finder = "Fish", journal = "Journal", combined = "Fish + Cook" }
--- Fishing's own tabs; the recipe tabs it has no use for
-local FISH_ONLY = { finder = true, journal = true, combined = true }
+local VIEWS = { "recipes", "leveling", "missing", "profit", "cooldowns", "characters" }
+local LABELS = { leveling = "Leveling", missing = "Missing", profit = "Profit", cooldowns = "Cooldowns", characters = "Characters" }
+local COOK_MODES = { combined = "Fishing + Cooking", finder = "Find fish", journal = "Catch journal" }
 local CRAFT_ONLY = { missing = true, profit = true }
 -- Mining, Herbalism, Skinning: a gathering plan on Leveling, no recipes to miss or sell
 local function isGather(key)
@@ -23,9 +21,8 @@ local function isGather(key)
   return p ~= nil and key ~= "fishing" and p.kind ~= "craft"
 end
 local function viewOK(key, v)
-  if key == "fishing" then return not CRAFT_ONLY[v] end
-  if isGather(key) then return not CRAFT_ONLY[v] and not FISH_ONLY[v] end
-  return not FISH_ONLY[v]
+  if COOK_MODES[v] then return key == "cooking" end
+  return not (CRAFT_ONLY[v] and (key == "fishing" or isGather(key)))
 end
 local resync -- (set below: lay the tabs and page out again)
 local layoutButtons -- (set below: the bottom buttons right to left)
@@ -673,7 +670,8 @@ end
 -- items = { { id, have, need, cost }, ... }; what's short goes to W.short for Search AH
 -- an item name not loaded yet: ask once, redraw once it arrives (never ask twice,
 -- so an item the game can't load doesn't keep the page redrawing)
-local asked = {}
+local asked, reagentNames = {}, {}
+local retrieving = RETRIEVING_ITEM_INFO or "Retrieving item information"
 local function wantItem(id)
   -- asked once; again after a while if it still hasn't come (a busy server drops requests)
   local now = GetTime and GetTime() or 0
@@ -717,13 +715,24 @@ local function fillItems(items)
       if it.buy then W.short[#W.short + 1] = { it.buy, 1 } end
     else
       r.tex:SetTexture(NW.ItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
-      local name = NW.ItemName(id)
-      if not name then wantItem(id) end
+      local name = reagentNames[id]
+      if not name then
+        local loaded = NW.ItemName(id)
+        if loaded and loaded ~= "" and loaded ~= retrieving then
+          reagentNames[id], name = loaded, loaded
+        else
+          wantItem(id)
+        end
+      end
+      local material = not name and NW.Mat and NW.Mat.Get(id)
+      local known = material and material.name
+      if known == "" or known == retrieving then known = nil end
+      local label = name or known or (material and material.static) or ("Item #%d"):format(id)
       -- "have/need Name", as the reagent slot writes it (ReagentSlot.lua: TRADESKILL_REAGENT_COUNT)
       local ok, count = pcall(string.format, TRADESKILL_REAGENT_COUNT or "%d/%d", have, need)
       if not ok then count = ("%d/%d"):format(have, need) end
       if have < need then count = HEX.red .. count .. "|r" end
-      r.text:SetText(count .. " " .. (name or (HEX.dim .. (RETRIEVING_ITEM_INFO or "Retrieving item information") .. "|r")))
+      r.text:SetText(count .. " " .. label)
       local buy = it.remaining or math.max(0, need - have)
       if buy > 0 then W.needsReagents = true end
       -- what you'd pay for the part you're short; in grey, what the ones you have are worth
@@ -2050,9 +2059,15 @@ function N.Refresh()
 
   if not viewOK(key, view) then view = "leveling" end
   if holder.layout then holder.layout(key) end
-  local guide = key == "fishing" and view ~= "cooldowns" and view ~= "characters"
+  local cookLeveling = key == "cooking" and (view == "leveling" or COOK_MODES[view] ~= nil)
+  local guide = (key == "fishing" and view == "leveling") or COOK_MODES[view] ~= nil
   local gather = view == "leveling" and isGather(key)
   local ck = guide and ("f:" .. view) or gather and "g:leveling" or view
+  W.cookMode:SetShown(cookLeveling)
+  if cookLeveling then W.cookMode:Refresh() end
+  controls.leveling[1]:SetPoint("TOPLEFT", 13, cookLeveling and -36 or -6)
+  controls.leveling[2]:SetPoint("TOPRIGHT", -8, cookLeveling and -39 or -9)
+  searchBox:SetPoint("TOPLEFT", 13, cookLeveling and -38 or -8)
   for v, list in pairs(controls) do
     if v ~= ck then for _, c in ipairs(list) do c:Hide() end end
   end
@@ -2061,9 +2076,11 @@ function N.Refresh()
     if c.Refresh then c:Refresh() end
   end
   local searching = view == "missing" or view == "profit" or (guide and (view == "finder" or view == "journal"))
-  if searchBox then searchBox:SetShown(searching) end
+  searchBox:SetShown(searching)
+  if searching then searchBox:SetPoint("RIGHT", controls[ck][1], "LEFT", -4, 0) end
   -- no controls on this tab: the list starts at the top
-  W.scroll:SetPoint("TOPLEFT", 8, (searching or #(controls[ck] or {}) > 0) and -35 or -8)
+  local listTop = (searching or #(controls[ck] or {}) > 0) and -35 or -8
+  W.scroll:SetPoint("TOPLEFT", 8, listTop - (cookLeveling and 30 or 0))
 
   -- prices of what this profession makes are its own plan's (made, not bought): set them before
   -- every page, whichever profession another tab or window planned last (Engine keeps one at a time)
@@ -2094,9 +2111,14 @@ end
 -- the fishing guide's own buttons redraw it: redraw here too (never from inside a redraw)
 local fishQueued
 fishRefresh = function()
-  if fishQueued or view == "recipes" or not (page and page:IsVisible()) or pageKey() ~= "fishing" then return end
+  if fishQueued or not (page and page:IsVisible()) then return end
+  if not (COOK_MODES[view] or (view == "leveling" and pageKey() == "fishing")) then return end
   fishQueued = true
   C_Timer.After(0, function() fishQueued = false; N.Refresh() end)
+end
+
+function N.FishJournalChanged()
+  if view == "journal" then fishRefresh() end
 end
 
 ------------------------------------------------------------------------
@@ -2268,7 +2290,15 @@ local function buildControls(list)
   end)
   planOpts:SetPoint("TOPRIGHT", -8, -9)
   controls.leveling = { levelTo, planOpts }
-  -- Fishing's guide: each tab's choices in one menu
+
+  W.cookMode = menuButton(list, 210, false, function() return COOK_MODES[view] or "Cooking plan" end, function(root)
+    for _, mode in ipairs({ "leveling", "combined", "finder", "journal" }) do
+      root:CreateRadio(COOK_MODES[mode] or "Cooking plan", function() return view == mode end, function() N.SetView(mode) end)
+    end
+  end)
+  W.cookMode:SetPoint("TOPLEFT", 13, -6)
+
+  -- Fishing Leveling and the fishing tools inside Cooking Leveling.
   local function fcfg() return NW.FISHING.cfg() end
   local function fishTitle(text)
     local f = CreateFrame("Frame", nil, list)
@@ -2296,7 +2326,7 @@ local function buildControls(list)
     root:CreateCheckbox("In my Fishing + Cooking plan", function() return fcfg().fPlan end, function() fcfg().fPlan = not fcfg().fPlan or nil; N.Refresh() end)
   end, function() local c = fcfg(); return not (c.fNow or c.fCook or c.fPlan) end,
   function() local c = fcfg(); c.fNow, c.fCook, c.fPlan = nil, nil, nil end)
-  finderFilter:SetPoint("TOPRIGHT", -8, -9)
+  finderFilter:SetPoint("TOPRIGHT", -8, -39)
   controls["f:finder"] = { finderFilter }
   local journalFilter = menuButton(list, 90, true, function() return FILTER or "Filter" end, function(root)
     radios(root, "Show", { { "fish", "Collection" }, { "zones", "Zones" }, { "sessions", "Sessions" } },
@@ -2307,7 +2337,7 @@ local function buildControls(list)
       { "value", "Value" }, { "cook", "Cooking uses" } }, function() return fcfg().jSort or "n" end, function(v) fcfg().jSort = v end)
   end, function() local c = fcfg(); return (c.jView or "fish") == "fish" and (c.jScope or "char") == "char" and (c.jSort or "n") == "n" end,
   function() local c = fcfg(); c.jView, c.jScope, c.jSort = nil, nil, nil; NW.FISHING.sel = nil end)
-  journalFilter:SetPoint("TOPRIGHT", -8, -9)
+  journalFilter:SetPoint("TOPRIGHT", -8, -39)
   controls["f:journal"] = { journalFilter }
   local caps = { { 75, "75" }, { 150, "150" }, { 225, "225" }, { 300, "300" } }
   local comboOpts = menuButton(list, 100, true, function() return "Options" end, function(root)
@@ -2320,8 +2350,8 @@ local function buildControls(list)
     root:CreateCheckbox("Recipes to buy", function() return not fcfg().noRecipes end, function() fcfg().noRecipes = not fcfg().noRecipes or nil; N.Refresh() end)
     root:CreateCheckbox("Vendor supplies", function() return not fcfg().noVendor end, function() fcfg().noVendor = not fcfg().noVendor or nil; N.Refresh() end)
   end)
-  comboOpts:SetPoint("TOPRIGHT", -8, -9)
-  controls["f:combined"] = { fishTitle("Fishing + Cooking plan"), comboOpts }
+  comboOpts:SetPoint("TOPRIGHT", -8, -39)
+  controls["f:combined"] = { comboOpts }
 
   -- Missing and Profit: the recipe list's search box and Filter button
   local function setSources(fn)
@@ -2429,7 +2459,7 @@ local function buildPage()
       -- (Cooldowns and Characters are every profession's: a profession picked there opens its Leveling)
       if wide then view = "leveling" end
       if p.key == open then browse = nil; resync()
-      elseif rank and not isGather(p.key) and N.Open(p.key, view, true) then browse = nil
+      elseif rank and not isGather(p.key) and N.Open(p.key, view) then browse = nil
       else
         -- one you can't open (not learned, gathering): its pages all the same
         browse = p.key
@@ -2769,7 +2799,7 @@ local function sync()
     if not frame.CraftingPage:IsShown() then frame.CraftingPage:Show() end
     return
   end
-  if wantView then view, wantView = wantView, nil end
+  if wantView then view, wantView, forcedFrom = wantView, nil, nil end
   if not book and openKey ~= key then openKey = key; browse = nil end
   -- (the tabs are the shown profession's: the open one, or one being browsed)
   local pk = pageKey() or key
@@ -2794,7 +2824,8 @@ local function sync()
     elseif not frame.CraftingPage:IsShown() then frame.CraftingPage:Show() end
   end
   if PanelTemplates_SetTab and holder.numTabs then
-    for i, v in ipairs(VIEWS) do if v == view then PanelTemplates_SetTab(holder, i) end end
+    local tabView = COOK_MODES[view] and "leveling" or view
+    for i, v in ipairs(VIEWS) do if v == tabView then PanelTemplates_SetTab(holder, i) end end
   end
 end
 resync = sync
@@ -2856,10 +2887,9 @@ local function buildTabs()
     laidFor = kind
     local first = tabsByView.recipes
     if first then first:SetText(onBook and "Overview" or (PROFESSIONS_RECIPES_TAB_NAME or "Recipes")) end
-    -- the Professions TabSystem's widths (100 to 150); Fishing's seven tabs need 70 to fit
-    local minW = key == "fishing" and 70 or 100
     if PanelTemplates_SetTab and holder.numTabs then
-      for i, v in ipairs(VIEWS) do if v == view then PanelTemplates_SetTab(holder, i) end end
+      local tabView = COOK_MODES[view] and "leveling" or view
+      for i, v in ipairs(VIEWS) do if v == tabView then PanelTemplates_SetTab(holder, i) end end
     end
     local last
     for _, v in ipairs(VIEWS) do
@@ -2868,7 +2898,7 @@ local function buildTabs()
         local on = viewOK(key, v)
         t:SetShown(on)
         if on then
-          if not holder.flat then PanelTemplates_TabResize(t, 0, nil, minW, 150) end
+          if not holder.flat then PanelTemplates_TabResize(t, 0, nil, 100, 150) end
           t:ClearAllPoints()
           if last then t:SetPoint("TOPLEFT", last, "TOPRIGHT", 1, 0) else t:SetPoint("TOPLEFT") end
           last = t
@@ -2889,9 +2919,7 @@ local function buildAll()
   if not (f and f.CraftingPage and f.CraftingPage.Hide) then return false end
   frame = f
   view = NW.db and st().nativeView or "recipes"
-  local ok = false
-  for _, v in ipairs(VIEWS) do if v == view then ok = true end end
-  if not ok then view = "recipes" end
+  if not (LABELS[view] or COOK_MODES[view]) then view = "recipes" end
   buildTabs()
   buildPage()
   if NW.AttachFeatureSearchButton then NW.AttachFeatureSearchButton(f) end
@@ -2931,20 +2959,19 @@ end
 
 -- Open a crafting profession you know in the game's window, on a view (default Leveling).
 -- Returns false when it can't (gathering, not learned): the caller falls back.
-function N.Open(key, v, fishingToo)
+function N.Open(key, v)
   key = key or NW.currentTradeKey
   local p = key and NW.PROF_BY_KEY[key]
   if not p then return false end
   if not ((p.kind == "craft" or key == "fishing") and NW.ProfSkill(key)) then return N.Browse(key, v) end
-  -- (a link to the fishing journal or plan opens that tab)
-  if key == "fishing" and not v and NW.db then
-    local t = st().fishTab
-    v = (t == "journal" or t == "combined") and t or "leveling"
-  end
-  wantView = ((v == "recipes" or LABELS[v]) and viewOK(key, v)) and v or "leveling"
+  wantView = ((v == "recipes" or LABELS[v] or COOK_MODES[v]) and viewOK(key, v)) and v or "leveling"
   local f = _G.ProfessionsFrame
   if f and f:IsShown() and tradeKey() == key and not (f.BookPage and f.BookPage:IsShown()) then
-    if buildAll() then local w = wantView; wantView = nil; N.SetView(w) end
+    if buildAll() then
+      local w = wantView
+      browse, wantView = nil, nil
+      N.SetView(w)
+    end
     return true
   end
   local T = C_TradeSkillUI
@@ -2984,7 +3011,7 @@ function N.Browse(key, v)
   local f = _G.ProfessionsFrame
   if not f and ProfessionsFrame_LoadUI then pcall(ProfessionsFrame_LoadUI); f = _G.ProfessionsFrame end
   if not (f and f.BookPage and f.SelectBookPage and buildAll()) then return false end
-  v = (v and LABELS[v] and viewOK(key, v)) and v or "leveling"
+  v = ((LABELS[v] or COOK_MODES[v]) and viewOK(key, v)) and v or "leveling"
   if not f:IsShown() then
     if not (ShowUIPanel and pcall(ShowUIPanel, f) and f:IsShown()) then return false end
     if not f.BookPage:IsShown() then pcall(f.SelectBookPage, f) end
@@ -3170,7 +3197,7 @@ local function later()
   pending = true
   -- the fishing guide re-plans on every catch: at most once in 15 seconds
   local wait = 0.4
-  if pageKey() == "fishing" and FISH_ONLY[view] then wait = math.max(0.4, 15 - (GetTime() - lastGuide)) end
+  if view == "combined" then wait = math.max(0.4, 15 - (GetTime() - lastGuide)) end
   C_Timer.After(wait, function()
     pending = nil
     lastGuide = GetTime()

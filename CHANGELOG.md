@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Cooking's Leveling tab now includes the Fishing + Cooking plan, fish lookup and catch journal in its plan menu.
+- Profession reagent names stay readable while Item Finder loads item data.
+- Settings sidebar highlights fit inside each category row.
+- The overlay sits above the character so the player marker leaves the character visible.
 - Search for Nodewalker tools by name or related terms. Searching for disenchant opens the ledger.
 - The first profession or Nodewalker window offers a short tour. Empty gathering maps explain how to record spots and offer optional import.
 - Pause and resume disenchant lots while keeping queued bag gear.

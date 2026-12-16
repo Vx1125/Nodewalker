@@ -12,7 +12,7 @@ It looks and behaves like the rest of the game, because it is made from the game
 
 ## Inside the Professions window
 
-- **Tabs under the window:** Recipes (the game's own page), Leveling, Missing, Profit, Cooldowns, Characters. Fishing adds Fish, Journal and Fish + Cook
+- **Tabs under the window:** Recipes (the game's own page), Leveling, Missing, Profit, Cooldowns, Characters. Cooking's Leveling menu includes the Fishing + Cooking plan, fish lookup and catch journal
 - **Any profession from one window:** the menu at the top opens the ones you know and shows the plan, recipes and profit for the ones you don't
 - Works with no profession open, from the overview page
 
@@ -114,7 +114,7 @@ The whole fishing guide lives in the Fishing window.
 - **Where to fish** by skill range, with the zone on a map, what bites there and the lure to use
 - **Fish:** where each fish is caught and what it cooks
 - **Journal:** every catch, by fish, by zone and by session
-- **Fish + Cook:** one plan that levels both from the fish you catch
+- **Fishing + Cooking (Cooking, Leveling):** one plan that levels both from the fish you catch
 - **Smart Fishing:** one key puts your fishing gear on, then your lure, then casts; the same key reels in. Every action is your key press
 - Fishing HUD: skill, lure time, catches and their value
 

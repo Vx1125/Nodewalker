@@ -958,7 +958,7 @@ local getHot, resetHots = UI.Pool(function()
 end, "Finder ground hover areas")
 local function px(x, y) return x * MAP_W, -y * MAP_H end
 W.previewPlayer = pvArt:CreateTexture(nil, "OVERLAY", nil, 7)
-W.previewPlayer:SetTexture("Interface\Minimap\MinimapArrow")
+W.previewPlayer:SetTexture("Interface\\Minimap\\MinimapArrow")
 W.previewPlayer:SetSize(21, 21)
 W.previewPlayer:Hide()
 W.previewPlayerLabel = UI.Text(pvArt, 11, S.gold, "CENTER", "OUTLINE")
@@ -2958,7 +2958,7 @@ refresh = function()
   local goals = M.Goals()
   if sel.recipe then
     catList[#catList + 1] = { key = "recipeNeeds", label = "Recipe reagents", n = #sel.recipe.ids,
-      icon = "Interface\Icons\INV_Misc_Note_01" }
+      icon = "Interface\\Icons\\INV_Misc_Note_01" }
   end
   if #goals > 0 then catList[#catList + 1] = { key = "tracked", label = "Tracked", n = #goals, icon = "Interface\\Icons\\INV_Misc_Note_01" } end
   catList[#catList + 1] = { key = "all", label = "All materials", n = counts.all, icon = "Interface\\Icons\\INV_Misc_Bag_10" }

@@ -156,7 +156,7 @@ T.case("regression: fast switching between professions keeps the tabs and the ri
   for _, k in ipairs({ "fishing", "tailoring", "fishing" }) do WOW.openProfession(k); WOW.settle() end
   SC.settle(2)
   T.eq(SC.shown(), "fishing", "the page shows Fishing")
-  T.ok(names():find("Fish + Cook", 1, true) and not names():find("Missing", 1, true), "Fishing's tabs: " .. names())
+  T.eq(names(), "Recipes,Leveling,Cooldowns,Characters", "Fishing keeps its own Leveling page")
   WOW.openProfession("alchemy"); WOW.settle(); WOW.openProfession("tailoring"); WOW.settle(); WOW.openProfession("alchemy")
   SC.settle(2)
   T.eq(names(), "Recipes,Leveling,Missing,Profit,Cooldowns,Characters", "Alchemy's tabs again")
@@ -254,4 +254,103 @@ T.case("regression: a recipe the game spells in another letter case is still kno
   T.ok(e and e.learned and e.id, "the scan has it, learned, with the game's ID")
   WOW.trade.spell = nil
   T.eq(#T.errorsSince(), 0, "no Lua errors")
+end)
+
+T.case("regression: fishing tools live in Cooking Leveling", function()
+  SC.character{ profs = { cooking = 70, fishing = 110 }, known = { cooking = "trainer" } }
+  local NW = SC.load({ savedVariables = { quickTourSeen = true } })
+  SC.open("cooking")
+  SC.tab("Leveling")
+  local W = D().W
+  T.ok(W.cookMode:IsVisible(), "Cooking plan menu is visible")
+  T.eq(#SC.tabs(), 6, "Cooking has the normal crafting tabs")
+  SC.pick(SC.menu(W.cookMode), "Fishing + Cooking")
+  T.eq(D().key, "cooking", "the combined plan stays in Cooking")
+  T.eq(D().view, "combined", "combined plan is open")
+  T.ok(#D().rows > 0, "combined plan has steps")
+  SC.pick(SC.menu(W.cookMode), "Find fish")
+  T.eq(D().view, "finder", "fish lookup is open")
+  T.ok(#D().rows > 0, "fish lookup has results")
+  SC.pick(SC.menu(W.cookMode), "Catch journal")
+  T.eq(D().view, "journal", "catch journal is open")
+  NW.FishJournal.Record(6303, 2, 1, true)
+  SC.settle(0.5)
+  local found
+  for _, row in ipairs(D().rows) do
+    if row.id == "jf6303" and WOW.stripMarkup(row.right) == "2" then found = true end
+  end
+  T.ok(found, "journal shows a catch recorded while open")
+  SC.pick(SC.menu(W.cookMode), "Cooking plan")
+  T.eq(D().view, "leveling", "standard Cooking plan is one choice away")
+  SC.open("fishing")
+  T.ok(not W.cookMode:IsVisible(), "Fishing keeps its own Leveling page")
+  NW.OpenFishJournal()
+  SC.settle(1)
+  T.eq(D().key, "cooking", "journal shortcut opens Cooking")
+  T.eq(D().view, "journal", "journal shortcut opens the journal")
+  T.eq(#T.errorsSince(), 0, "no Lua errors")
+end)
+
+T.case("regression: the combined plan opens before learning Cooking", { templates = false }, function()
+  SC.character{ profs = { fishing = 75 } }
+  local NW = SC.load({ savedVariables = { quickTourSeen = true } })
+  NW.OpenFishCook()
+  SC.settle(1)
+  T.eq(D().key, "cooking", "the shortcut can browse an unlearned profession")
+  T.eq(D().view, "combined", "the combined plan still opens")
+  T.ok(D().W.cookMode:IsVisible(), "the Cooking plan menu is available")
+  T.eq(#T.errorsSince(), 0, "no Lua errors")
+end)
+
+T.case("regression: Profit keeps reagent names while Item Finder loads", function()
+  SC.character{ profs = { alchemy = 300 }, known = { alchemy = "all" } }
+  local NW = SC.load({ savedVariables = { quickTourSeen = true } })
+  SC.open("alchemy")
+  NW.FindMaterial(10620)
+  SC.settle(0.5)
+  local original = NW.ItemName
+  local info = nil
+  NW.ItemName = function(id)
+    if id == 12363 then return info end
+    return original(id)
+  end
+  SC.tab("Profit")
+  local search = SC.findAll(function(f) return f:IsObjectType("EditBox") end, SC.page())[1]
+  search:SetText("Transmute: Arcanite")
+  SC.settle(0.5)
+  local function crystalLabel()
+    for _, r in ipairs(D().W.reagents) do
+      if r.id == 12363 and r:IsVisible() then return txt(r.text) end
+    end
+    return ""
+  end
+  T.ok(crystalLabel():find("Item #12363", 1, true), "uncached reagent without catalog data uses a stable ID label")
+  info = RETRIEVING_ITEM_INFO
+  NW.Native.Refresh()
+  T.ok(crystalLabel():find("Item #12363", 1, true), "loading text does not replace the fallback label")
+  info = "Client Arcane Crystal"
+  NW.Native.Refresh()
+  T.ok(crystalLabel():find(info, 1, true), "client name takes over once it is available")
+  info = nil
+  NW.Native.Refresh()
+  T.ok(crystalLabel():find("Client Arcane Crystal", 1, true), "later cache misses keep the client name")
+  T.eq(#T.errorsSince(), 0, "no Lua errors")
+end)
+
+T.case("regression: Settings selections fit the sidebar row", function()
+  local NW = SC.load({ savedVariables = { quickTourSeen = true } })
+  NW.OpenOptions()
+  SC.settle(0.5)
+  local general
+  SC.walk(NW.window, function(f)
+    if rawget(f, "key") == "general" and f:IsObjectType("Button") then general = f end
+  end)
+  if not T.ok(general, "General category row is visible") then return end
+  local gold
+  for _, region in ipairs({ general:GetRegions() }) do
+    if region:IsObjectType("Texture") and region:GetAtlas() == "Professions_Recipe_Active" then gold = region end
+  end
+  if not T.ok(gold and gold:IsShown(), "General uses the selected recipe art") then return end
+  T.eq(gold:GetLeft(), general:GetLeft(), "selection starts at the left edge of the row")
+  T.eq(gold:GetRight(), general:GetRight(), "selection ends at the right edge of the row")
 end)

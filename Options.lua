@@ -1121,7 +1121,7 @@ local navRows = {}
 for i, c in ipairs(CATS) do
   local b = CreateFrame("Button", nil, nav)
   b:SetSize(SIDE_W - 2, c.child and 24 or NAV_H)
-  UI.RowHighlight(b)
+  UI.RowHighlight(b, true)
   b.name = UI.Text(b, c.child and 11 or 12, c.child and S.dim or S.text)
   if c.icon then
     -- (a child row: a smaller icon, indented under its parent)
