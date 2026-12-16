@@ -2923,6 +2923,20 @@ local function buildAll()
   buildTabs()
   buildPage()
   if NW.AttachFeatureSearch then NW.AttachFeatureSearch(f) end
+  -- The rank bar's glow sits at the end of its fill. Near a full bar (299/300) that is on top of
+  -- the bar's arrow, where it reads as a stray blob: no glow there. The game's bar and ours.
+  local function tameFlare(bar)
+    if not (bar and bar.Flare and bar.Mask and bar.Update and hooksecurefunc) then return end
+    local function fix(self, info)
+      local max, cur = info and tonumber(info.maxSkillLevel), info and tonumber(info.skillLevel)
+      local full = self:GetWidth()
+      if not (max and cur and max > 0 and full and full > 0) then return end
+      if (cur / max) * full > full - 34 then self.Flare:SetAlpha(0) end
+    end
+    hooksecurefunc(bar, "Update", function(self, info) pcall(fix, self, info) end)
+  end
+  pcall(tameFlare, f.CraftingPage.RankBar)
+  pcall(tameFlare, W.bar)
   f:HookScript("OnShow", queueSync)
   -- closed: the overview is the overview again next time
   f:HookScript("OnHide", function()

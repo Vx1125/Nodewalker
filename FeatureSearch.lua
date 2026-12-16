@@ -315,7 +315,8 @@ end
 function NW.AttachFeatureSearch(parent)
   local field = UI.EditBox(parent, 176, 20, true)
   field:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -34, -2)
-  field:SetFrameLevel(parent:GetFrameLevel() + 12)
+  -- (a game window's border art is a frame at level 500 that covers its title bar; its close button is 510)
+  field:SetFrameLevel(parent.NineSlice and 510 or parent:GetFrameLevel() + 12)
   if field.Instructions then field.Instructions:SetText("Search tools and settings") end
   parent.nwFeatureSearch = field
   bindInput(field)
