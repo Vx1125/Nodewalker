@@ -41,3 +41,12 @@ released; CurseForge is still v1.13.0.
   button, Sell materials), since it worked in his client on 14 Dec and has changed since.
 - Released v1.13.0 still has: Sell materials hidden behind the auction window border,
   see-through Items window, "1 days ago", and the letter-case bug. All are fixed here.
+
+## Added 2026-12-15 evening (from Austin's in-game screenshot)
+
+- `FeatureSearch.lua`: the header field was invisible on the Professions window. A
+  PortraitFrameTemplate's NineSlice is a frame at level 500 covering the title bar; the field
+  is now level 510 there (same cause as the Sell materials button on the auction house).
+- `Professions/Native.lua`: at 299/300 the rank bar's Flare sat on the bar's arrow. It is
+  hidden when the fill ends within 34px of the right edge, on the game's bar and ours.
+- Neither is confirmed in game yet.
