@@ -2922,7 +2922,7 @@ local function buildAll()
   if not (LABELS[view] or COOK_MODES[view]) then view = "recipes" end
   buildTabs()
   buildPage()
-  if NW.AttachFeatureSearchButton then NW.AttachFeatureSearchButton(f) end
+  if NW.AttachFeatureSearch then NW.AttachFeatureSearch(f) end
   f:HookScript("OnShow", queueSync)
   -- closed: the overview is the overview again next time
   f:HookScript("OnHide", function()

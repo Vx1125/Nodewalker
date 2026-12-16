@@ -50,7 +50,7 @@ local tools = {
   { "Crafting profit", "Professions › Profit", "auction value gold pricing price cost market", profession("profit") },
   { "Profession cooldowns", "Professions › Cooldowns", "cooldown timer transmute mooncloth salt", profession("cooldowns") },
   { "Characters", "Professions › Characters", "alt account snapshots learned recipes stock shopping list", profession("characters") },
-  { "Fishing journal", "Fishing › Journal", "fish fishing catches locations bait lure", function()
+  { "Fishing journal", "Cooking > Leveling", "fish fishing catches locations bait lure", function()
     if not NW.OpenFishJournal then return false end
     NW.OpenFishJournal()
     return true
@@ -131,6 +131,7 @@ end
 
 local WIDTH, HEIGHT, ROW_H = 480, 360, 36
 local win, input, status, scroll, child, clear
+local activeInput, title, close, keys
 local rows, selected, results = {}, 1, {}
 
 local function selectResult(index)
@@ -160,11 +161,12 @@ end
 
 local function refresh()
   local query
-  local text = input:GetText() or ""
+  local text = activeInput:GetText() or ""
+  local inline = activeInput ~= input
   results, query = matches(text)
-  if clear then clear:SetShown(text ~= "") end
-  -- Keep the input in place while the results pane grows or shrinks underneath it.
-  win:SetHeight(math.min(HEIGHT, 130 + math.max(1, #results) * ROW_H))
+  if clear then clear:SetShown(not inline and text ~= "") end
+  -- Keep the field in place while its results grow underneath it.
+  win:SetHeight(math.min(HEIGHT, (inline and 42 or 130) + math.max(1, #results) * ROW_H))
   for i, result in ipairs(results) do
     local row = rows[i]
     if not row then
@@ -206,23 +208,40 @@ local function refresh()
   end
 end
 
+local function bindInput(field)
+  field:SetMaxLetters(80)
+  field:HookScript("OnTextChanged", function(self)
+    if activeInput == self then refresh() end
+  end)
+  field:SetScript("OnArrowPressed", function(self, direction)
+    if activeInput ~= self then return end
+    if direction == "UP" then selectResult(selected - 1)
+    elseif direction == "DOWN" then selectResult(selected + 1) end
+  end)
+  field:SetScript("OnEnterPressed", function(self)
+    if activeInput == self then activate(selected) end
+  end)
+  field:SetScript("OnEscapePressed", function(self)
+    if activeInput == self then win:Hide() end
+  end)
+end
+
 local function build()
   win = UI.Panel("NodewalkerFeatureSearch", UIParent, WIDTH, HEIGHT)
-  win:SetPoint("TOP", UIParent, "CENTER", 0, 180)
   win:SetFrameStrata("DIALOG")
   win:SetToplevel(true)
   win:SetClampedToScreen(true)
   win:EnableMouse(true)
   win:Hide()
   tinsert(UISpecialFrames, win:GetName())
-  local close = UI.Close(win, function() win:Hide() end)
+  close = UI.Close(win, function() win:Hide() end)
   close:SetPoint("TOPRIGHT", -6, -6)
-  local title = UI.Text(win, 15, S.gold)
+  title = UI.Text(win, 15, S.gold)
   title:SetPoint("TOPLEFT", 16, -14)
   title:SetText("Find a Nodewalker tool")
   input = UI.EditBox(win, WIDTH - 36, 26, true)
   input:SetPoint("TOPLEFT", 18, -42)
-  input:SetMaxLetters(80)
+  bindInput(input)
   if input.Instructions then input.Instructions:SetText("Try disenchant, routes, or terrain opacity") end
   if not input.ClearButton then
     input:SetWidth(WIDTH - 64)
@@ -234,11 +253,8 @@ local function build()
     UI.Tip(clear, "Clear search")
   end
   status = UI.Text(win, 11, S.dim)
-  status:SetPoint("TOPLEFT", 18, -77)
   scroll = CreateFrame("ScrollFrame", nil, win)
-  scroll:SetPoint("TOPLEFT", 18, -99)
-  scroll:SetPoint("BOTTOMRIGHT", -30, 29)
-  local keys = UI.Text(win, 11, S.dim)
+  keys = UI.Text(win, 11, S.dim)
   keys:SetPoint("BOTTOMLEFT", 18, 9)
   keys:SetText("Up/Down to select  ·  Enter to open  ·  Esc to close")
   child = CreateFrame("Frame", nil, scroll)
@@ -250,32 +266,72 @@ local function build()
     local limit = math.max(0, child:GetHeight() - self:GetHeight())
     self:SetVerticalScroll(math.max(0, math.min(limit, self:GetVerticalScroll() - delta * ROW_H)))
   end)
-  input:HookScript("OnTextChanged", refresh)
-  input:SetScript("OnArrowPressed", function(_, direction)
-    if direction == "UP" then selectResult(selected - 1)
-    elseif direction == "DOWN" then selectResult(selected + 1) end
+  win:SetScript("OnEvent", function()
+    for _, focus in ipairs(GetMouseFoci()) do
+      while focus do
+        if focus == win or focus == activeInput then return end
+        focus = focus:GetParent()
+      end
+    end
+    win:Hide()
   end)
-  input:SetScript("OnEnterPressed", function() activate(selected) end)
-  input:SetScript("OnEscapePressed", function() win:Hide() end)
-  win:SetScript("OnHide", function() input:ClearFocus() end)
+  win:SetScript("OnHide", function()
+    win:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+    local field = activeInput
+    activeInput = nil
+    if field then
+      field:ClearFocus()
+      field:SetText("")
+    end
+  end)
+end
+
+local function showResults(field)
+  if activeInput and activeInput ~= field then win:Hide() end
+  activeInput = field
+  local inline = field ~= input
+  win:ClearAllPoints()
+  if inline then
+    win:SetPoint("TOPRIGHT", field, "BOTTOMRIGHT", 0, -5)
+    if GetMouseFoci then win:RegisterEvent("GLOBAL_MOUSE_DOWN") end
+  else
+    win:SetPoint("TOP", UIParent, "CENTER", 0, 180)
+  end
+  input:SetShown(not inline)
+  title:SetShown(not inline)
+  close:SetShown(not inline)
+  keys:SetShown(not inline)
+  status:SetPoint("TOPLEFT", 18, inline and -11 or -77)
+  scroll:SetPoint("TOPLEFT", 18, inline and -27 or -99)
+  scroll:SetPoint("BOTTOMRIGHT", -30, inline and 14 or 29)
+  win:Show()
+  refresh()
 end
 
 function NW.OpenFeatureSearch(query)
   if not NW.db then return end
   if not win then build() end
+  showResults(input)
   input:SetText(query or "")
-  win:Show()
-  refresh()
   input:SetFocus()
   input:HighlightText()
 end
 
-function NW.AttachFeatureSearchButton(parent)
-  local button = UI.Button(parent, "Search tools", 106, function() NW.OpenFeatureSearch() end, 20)
-  button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -33, -2)
-  button:SetFrameLevel(parent:GetFrameLevel() + 12)
-  UI.Tip(button, "Search Nodewalker", "Find a tool or setting by name, then open its page.")
-  return button
+function NW.AttachFeatureSearch(parent)
+  local field = UI.EditBox(parent, 176, 20, true)
+  field:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -34, -2)
+  field:SetFrameLevel(parent:GetFrameLevel() + 12)
+  if field.Instructions then field.Instructions:SetText("Search tools and settings") end
+  parent.nwFeatureSearch = field
+  bindInput(field)
+  field:HookScript("OnEditFocusGained", function(self)
+    if not NW.db then return end
+    if not win then build() end
+    showResults(self)
+  end)
+  parent:HookScript("OnHide", function()
+    if activeInput == field then win:Hide() end
+  end)
 end
 
-NW.AttachFeatureSearchButton(NW.window)
+NW.AttachFeatureSearch(NW.window)
