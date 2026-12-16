@@ -24,6 +24,11 @@ T.case("overlay destination and reuse "..tostring(templates),{templates=template
   NW.progress[85]={index=2,visited={},direction=1}
   local draw=up(up(NW.DrawOverlay,"draw"),"drawInner")
   local view=up(draw,"view")
+  s.overlaySize=1
+  NW.SizeOverlay()
+  local _, _, _, _, lift = view:GetPoint(1)
+  T.ok(lift > 0, "the player marker is raised off the character")
+  T.ok(view:GetHeight() + lift * 2 <= NW.overlay:GetHeight(), "the largest overlay fits the screen")
   view:SetSize(640,420)
   NW.DrawOverlay()
   local label=up(draw,"nextLabel")

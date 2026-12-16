@@ -2654,13 +2654,19 @@ function F.jSessionDetail(i)
   end
 end
 
-function NW.OpenFishJournal()
-  st().fishTab = "journal"
+local function openCookingFishing(mode)
   F.sel = nil
+  if NW.Native and NW.Native.Open("cooking", mode) then return end
+  st().fishTab = mode
   NW.OpenProfession("fishing")
+end
+
+function NW.OpenFishJournal()
+  openCookingFishing("journal")
 end
 table.insert(NW.OnLoad, function()
   JN.OnChange(function()
+    if NW.Native and NW.Native.FishJournalChanged then NW.Native.FishJournalChanged() end
     if not fp:IsVisible() or F.jPending then return end
     F.jPending = true
     C_Timer.After(0.5, function() F.jPending = nil; if fp:IsVisible() then F.Redraw() end end)
@@ -2676,9 +2682,7 @@ end
 
 -- From Cooking, or a fish on a shopping list
 function NW.OpenFishCook()
-  st().fishTab = "combined"
-  F.sel = nil
-  NW.OpenProfession("fishing")
+  openCookingFishing("combined")
 end
 -- Fish open in the Item Finder (its Fish category, the fishing view)
 function NW.OpenFishFinder(id)

@@ -24,7 +24,11 @@ local live = { active = false }
 
 local function sizeView()
   local f = (NW.db and NW.db.settings.overlaySize) or 0.5
-  view:SetSize(overlay:GetWidth() * f, overlay:GetHeight() * math.min(1, f * 1.25))
+  local height = overlay:GetHeight()
+  -- Lift the whole map off the character and keep the raised edge on-screen.
+  local lift = math.min(84, height * 0.09)
+  view:SetPoint("CENTER", overlay, "CENTER", 0, lift)
+  view:SetSize(overlay:GetWidth() * f, math.min(height * f * 1.25, height - 2 * lift))
 end
 NW.SizeOverlay = sizeView
 

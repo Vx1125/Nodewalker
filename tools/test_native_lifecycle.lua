@@ -6,8 +6,8 @@ local NW = {
   On = function(name, fn) events[name] = fn end, Money = tostring,
   db = { settings = {} }, charDB = { known = {} }, STYLE = {},
   UI = { ProfessionBackground = noop, HasAtlas = noop }, ProfSkill = function() return 1 end,
-  PROF_BY_KEY = { alchemy = { kind = "craft" }, fishing = {} },
-  RECIPES = { alchemy = {} }, CATALOG = {}, currentTradeKey = "alchemy",
+  PROF_BY_KEY = { alchemy = { kind = "craft" }, cooking = { kind = "craft" } },
+  RECIPES = { alchemy = {}, cooking = {} }, CATALOG = {}, currentTradeKey = "alchemy",
 }
 C_Timer = { After = function(_, fn) timers[#timers+1] = fn end }
 GetTime = function() return 100 end
@@ -30,6 +30,13 @@ bind(N.Refresh, "holder", {})
 bind(N.Refresh, "W").barText = { SetShown = noop }
 bind(N.Refresh, "W").picker = { SetShown = noop, Refresh = noop }
 bind(N.Refresh, "W").scroll = { SetPoint = noop }
+bind(N.Refresh, "W").cookMode = { SetShown = noop, Refresh = noop }
+local control = { SetShown = noop, SetPoint = noop, Hide = noop, Show = noop }
+bind(N.Refresh, "searchBox", control)
+local controls = bind(N.Refresh, "controls")
+controls.leveling = { control, control }
+controls.profit = { control }
+controls["f:finder"] = { control }
 bind(N.Refresh, "view", "profit")
 local draws = 0
 N.Render = function() draws = draws + 1 end
@@ -61,7 +68,7 @@ local fish = { { fish = 1, selKey = "fish1" }, { fish = 2, selKey = "fish2" } }
 local F = { FISH = { {}, {} }, sel = "fish2", finderItems = function() return fish end,
   W = { empty = { SetText = noop, GetText = function() return "" end } } }
 F.fishDetail = function(id) F.detail("Fish", nil, tostring(id)) end
-NW.FISHING, NW.currentTradeKey = F, "fishing"
+NW.FISHING, NW.currentTradeKey = F, "cooking"
 bind(N.Refresh, "view", "finder")
 local function checkSelection(key, title)
   N.Refresh()
