@@ -1,8 +1,8 @@
 local function searchInput(panel)
-  return SC.findAll(function(widget) return widget:IsObjectType("EditBox") end, panel)[1]
+  return SC.findAll(function(widget) return widget:IsObjectType("EditBox") and widget ~= panel.nwFeatureSearch end, panel)[1]
 end
 
-T.case("search tools: native button finds the ledger even with a recipe filter", function()
+T.case("search tools: native header field finds the ledger even with a recipe filter", function()
   SC.character{ profs = { enchanting = 75 }, known = { enchanting = "trainer" } }
   local NW = SC.load()
   SC.open("enchanting")
@@ -13,11 +13,14 @@ T.case("search tools: native button finds the ledger even with a recipe filter",
   SC.settle(0.4)
   T.eq(NW.Native.Debug().rows[1], nil, "recipe filter would hide the ledger")
 
-  local launch = SC.button("Search tools", ProfessionsFrame)
-  if not T.ok(launch, "native profession title has search") then return end
-  launch:Click()
+  local input = ProfessionsFrame.nwFeatureSearch
+  if not T.ok(input and input:IsVisible(), "the profession title has a visible search field") then return end
+  T.ok(not NodewalkerFeatureSearch, "opening Professions requires no popup")
+  input:SetFocus()
   local panel = NodewalkerFeatureSearch
-  local input = searchInput(panel)
+  local _, anchor = panel:GetPoint(1)
+  T.eq(anchor, input, "suggestions open directly under the field")
+  T.eq(searchInput(panel), nil, "the open results use the same search field")
   T.ok(SC.button("Disenchanting ledger", panel), "empty search suggests the ledger")
   input:SetText("green gear")
   T.ok(SC.button("Disenchanting ledger", panel), "green gear is a ledger alias")
@@ -36,17 +39,29 @@ T.case("search tools: flat window with no results, Escape, and settings link", {
   SC.character{ profs = {} }
   local NW = SC.load()
   NW.OpenOptions()
-  local launch = SC.button("Search tools", NW.window)
-  if not T.ok(launch, "Nodewalker title has search") then return end
-  launch:Click()
+  local input = NW.window.nwFeatureSearch
+  if not T.ok(input and input:IsVisible(), "the Nodewalker title has a visible search field") then return end
+  input:SetFocus()
   local panel = NodewalkerFeatureSearch
-  local input = searchInput(panel)
+  T.eq(searchInput(panel), nil, "the flat layout keeps the field in the title")
   input:SetText("xyzzy")
   T.ok(not SC.button("Disenchanting ledger", panel), "irrelevant results are hidden")
   input:GetScript("OnEnterPressed")(input)
   T.ok(panel:IsShown(), "Enter with no results leaves search open")
   input:GetScript("OnEscapePressed")(input)
   T.ok(not panel:IsShown(), "Escape closes search")
+  T.eq(input:GetText(), "", "Escape restores the search hint")
+  input:SetFocus()
+  input:SetText("overlay")
+  WOW.mouseFocus = SC.button("Map & Overlay", panel)
+  WOW.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+  T.ok(panel:IsShown(), "mouse down on a result keeps it available to click")
+  WOW.mouseFocus = NW.window
+  WOW.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+  T.ok(not panel:IsShown(), "clicking outside dismisses the results")
+  input:SetFocus()
+  NW.window:Hide()
+  T.ok(not panel:IsShown(), "closing the owning window dismisses the results")
   SlashCmdList.NODEWALKER("search overlay")
   T.ok(panel:IsShown(), "slash shortcut opens populated search")
   local result = SC.button("Map & Overlay", panel)
