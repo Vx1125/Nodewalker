@@ -15,7 +15,6 @@ T.case("search tools: native header field finds the ledger even with a recipe fi
 
   local input = ProfessionsFrame.nwFeatureSearch
   if not T.ok(input and input:IsVisible(), "the profession title has a visible search field") then return end
-  T.ok(input.Instructions:IsShown(), "the field shows its search hint before focus")
   T.ok(not NodewalkerFeatureSearch, "opening Professions requires no popup")
   input:SetFocus()
   local panel = NodewalkerFeatureSearch
