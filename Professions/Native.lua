@@ -2096,6 +2096,8 @@ function N.Refresh()
     rows.gather = true
   else
     rows, emptyText = build[view](key, rank)
+    -- Enchanting's Profit tab is the disenchanting ledger alone: its crafts aren't sold for profit
+    if view == "profit" and key == "enchanting" then rows, emptyText = {}, nil end
     -- extensions' rows (N.extensions) on top of the list
     for _, ext in ipairs(N.extensions[view] or {}) do
       local ok, extra = pcall(ext.rows, key, rank, { search = search, browsing = browsing })
