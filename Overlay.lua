@@ -1247,6 +1247,8 @@ local function drawInner(force)
         m.stopInfo = info
         info.title, info.sub, info.stop, info.mapID, info.node = it.label, sub, it.stop, mapID, it.name
         info.n, info.lines = nil, nil
+        -- (a stop of one spot: its tooltip can show that spot's own re-gather times)
+        info.singleStop = (st.count == 1) and st or nil
         m.info = info
       else
         local n, seenAgo = it.node, it.seenAgo
@@ -1257,7 +1259,7 @@ local function drawInner(force)
         m.nodeInfo = info
         info.title, info.node, info.n, info.mapID, info.seenAgo, info.lines = n.name, n.name, n, mapID, seenAgo, nil
         info.sub, info.stop = nil, nil
-        info.singleStop = (st.count == 1) and st or nil
+        info.singleStop = nil
         m.info = info
       end
       m:SetPoint("CENTER", pan, "CENTER", vx, vy)
